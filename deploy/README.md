@@ -26,6 +26,7 @@ Open `http://<host>:3923`.
 
 - The container runs as uid 1000. For uploads the shared folder must be writable by it (`chown -R 1000:1000 /srv/share`) or set `user:` in the stack.
 - Deleted items go to `.trash` inside each volume (hidden in the UI). Empty it by hand for now.
-- Sign-ins live in memory: restarting the container signs everyone out.
+- Sign-ins live in memory: restarting the container signs everyone out (share links stay).
+- Share links are saved in `/config/shares.json`: keep `/config` on a volume or links vanish when the container is recreated.
 - Thumbnails are cached in `/config/cache` (safe to delete).
 - Health check: `GET /api/info`.

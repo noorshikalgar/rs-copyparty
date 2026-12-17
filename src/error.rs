@@ -34,6 +34,12 @@ pub enum ApiError {
     HashMismatch,
     #[error("This upload is no longer known to the server. Start it again.")]
     UploadGone,
+    #[error("This link has expired. Ask whoever shared it for a new one.")]
+    ShareExpired,
+    #[error("This link needs a password.")]
+    ShareLocked,
+    #[error("That password isn’t right.")]
+    BadPassword,
     #[error("{0}")]
     BadRequest(String),
     #[error("Disk error: {0}")]
@@ -60,6 +66,9 @@ impl ApiError {
             ApiError::NoSpace => (StatusCode::INSUFFICIENT_STORAGE, "no_space"),
             ApiError::HashMismatch => (StatusCode::UNPROCESSABLE_ENTITY, "hash_mismatch"),
             ApiError::UploadGone => (StatusCode::GONE, "upload_gone"),
+            ApiError::ShareExpired => (StatusCode::GONE, "share_expired"),
+            ApiError::ShareLocked => (StatusCode::UNAUTHORIZED, "share_locked"),
+            ApiError::BadPassword => (StatusCode::UNAUTHORIZED, "bad_password"),
             ApiError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             ApiError::Io(_) => (StatusCode::INTERNAL_SERVER_ERROR, "io"),
         }

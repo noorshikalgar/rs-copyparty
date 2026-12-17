@@ -642,3 +642,54 @@ test('grid shows small server thumbnails, not whole photos', async ({ page }) =>
   await expect.poll(() => hero.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(640);
   await page.keyboard.press('g');
 });
+
+test('J8: owner shares a folder for 24 h with a password; a visitor opens it read-only; removing it ends it', async ({ page, browser }) => {
+  await page.goto('/Family/');
+  await signIn(page, 'noor', 'noor-demo');
+  await expect(row(page, 'budget-2027.csv')).toBeVisible();
+  // Share the folder on screen from the background menu.
+  await page.locator('.rows').click({ button: 'right', position: { x: 300, y: 300 } });
+  await page.getByRole('menuitem', { name: 'Share this folder…' }).click();
+  const dlg = page.getByRole('dialog', { name: /Share Family/ });
+  await expect(dlg.getByRole('radio', { name: '1 day' })).toHaveAttribute('aria-checked', 'true');
+  await dlg.getByLabel(/Password/).fill('ab');
+  await dlg.getByRole('button', { name: 'Create link' }).click();
+  await expect(dlg).toContainText('at least 4 characters');
+  await dlg.getByLabel(/Password/).fill('eid-2027');
+  await dlg.getByRole('button', { name: 'Create link' }).click();
+  const link = await page.getByLabel('Share link').inputValue();
+  expect(link).toMatch(/\/s\/[\w-]+\/$/);
+  await expect(page.getByRole('dialog')).toContainText('Expires in 24 h');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // A visitor, in a separate browser.
+  const v = await (await browser.newContext()).newPage();
+  await v.goto(link);
+  await expect(v.getByRole('heading', { name: 'Family is protected' })).toBeVisible();
+  await v.getByRole('textbox', { name: 'Password' }).fill('wrong');
+  await v.keyboard.press('Enter');
+  await expect(v.getByRole('alert')).toContainText('isn’t right');
+  await v.getByRole('textbox', { name: 'Password' }).fill('eid-2027');
+  await v.keyboard.press('Enter');
+  await expect(row(v, 'budget-2027.csv')).toBeVisible();
+  await expect(v.getByText('Shared by noor')).toBeVisible();
+  await expect(v.getByRole('complementary', { name: 'Volumes' })).toHaveCount(0);
+  await expect(v.getByRole('button', { name: 'Upload' })).toHaveCount(0);
+  await expect(v.getByRole('button', { name: 'Download all' })).toBeVisible();
+  // The real path stays hidden; the file opens.
+  expect(v.url()).not.toContain('Family');
+  await row(v, 'budget-2027.csv').dblclick();
+  await expect(v.getByRole('dialog')).toContainText('budget-2027.csv');
+  await v.keyboard.press('Escape');
+  await v.keyboard.press('Delete');
+  await expect(v.locator('.toasts')).toContainText('read-only');
+
+  // The owner removes it from "Your shared links"; the visitor's next visit says so.
+  await page.getByRole('button', { name: 'Your shared links' }).click();
+  const mine = page.getByRole('dialog', { name: 'Your shared links' });
+  await mine.getByRole('button', { name: 'Remove link to Family' }).click();
+  await mine.getByRole('button', { name: 'Confirm removing the link to Family' }).click();
+  await expect(page.locator('.toasts')).toContainText('no longer opens');
+  await v.reload();
+  await expect(v.getByRole('heading', { name: 'This link doesn’t work' })).toBeVisible();
+});

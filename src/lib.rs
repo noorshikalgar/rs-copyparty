@@ -4,8 +4,9 @@ pub mod access;
 pub mod auth;
 pub mod config;
 pub mod error;
-pub mod paths;
 mod ops;
+pub mod paths;
+pub mod share;
 mod thumb;
 mod zip;
 mod zipout;
@@ -42,7 +43,9 @@ use crate::{
 };
 
 /// Features this build has. The UI only offers what is listed here.
-pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete", "zip", "thumbs"];
+pub const FEATURES: &[&str] = &[
+    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share",
+];
 
 #[derive(Clone)]
 pub struct AppState {
@@ -50,6 +53,7 @@ pub struct AppState {
     pub auth: Arc<Auth>,
     pub uploads: Arc<upload::Uploads>,
     pub thumbs: Arc<thumb::Thumbs>,
+    pub shares: Arc<share::Shares>,
 }
 
 /// Zero-config app: one folder, read-only for everyone.
@@ -58,8 +62,17 @@ pub fn app(root: PathBuf) -> Router {
 }
 
 pub fn app_with(s: Settings) -> Router {
-    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)), uploads: Arc::default(), thumbs: Arc::default() };
-    Router::new()
+    if let Some(d) = &s.state {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let state = AppState {
+        vfs: Arc::new(s.vfs),
+        auth: Arc::new(Auth::new(s.users, s.groups, s.auth)),
+        uploads: Arc::default(),
+        thumbs: Arc::default(),
+        shares: Arc::new(share::Shares::load(s.state)),
+    };
+    let inner = Router::new()
         .route("/api/info", get(info))
         .route("/api/ls", get(list))
         .route("/api/login", post(login))
@@ -74,9 +87,37 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
         .route("/api/thumb", get(thumb::thumb))
+        .route("/api/shares", get(share::mine).post(share::create))
+        .route("/api/shares/{id}", axum::routing::delete(share::revoke))
+        .route("/api/s/{id}", get(share::info))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
-        .with_state(state)
+        .with_state(state.clone());
+    // Shared links: rewritten onto the routes above with a share::Grant attached.
+    Router::new()
+        .route("/api/s/{id}/{op}", get(share::api).post(share::unlock))
+        .route("/s/{id}", get(share::files))
+        .route("/s/{id}/", get(share::files))
+        .route("/s/{id}/{*rest}", get(share::files))
+        .with_state(share::Ctx {
+            s: state,
+            inner: inner.clone(),
+        })
+        .fallback_service(inner)
+}
+
+/// What `user` (or a share visitor) may do at `path` in `vol`.
+fn perms_at(
+    s: &AppState,
+    parts: &Parts,
+    user: &Option<String>,
+    vol: &vfs::Volume,
+    path: &str,
+) -> Perms {
+    match parts.extensions.get::<share::Grant>() {
+        Some(g) => g.perms(&vol.url, path),
+        None => vol.access.perms_for(user.as_deref(), &s.auth.groups),
+    }
 }
 
 // ---------- who is asking ----------
@@ -109,7 +150,9 @@ fn identify(s: &AppState, parts: &Parts) -> Result<Option<String>, ApiError> {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Basic "))
     {
-        let raw = base64::engine::general_purpose::STANDARD.decode(basic.trim()).map_err(|_| ApiError::BadLogin)?;
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(basic.trim())
+            .map_err(|_| ApiError::BadLogin)?;
         let raw = String::from_utf8(raw).map_err(|_| ApiError::BadLogin)?;
         let (u, p) = raw.split_once(':').ok_or(ApiError::BadLogin)?;
         return match s.auth.verify(client_ip(parts), u, p) {
@@ -123,7 +166,11 @@ fn identify(s: &AppState, parts: &Parts) -> Result<Option<String>, ApiError> {
 
 /// What to say when `perms` don't allow an action.
 fn denied(user: &Option<String>) -> ApiError {
-    if user.is_some() { ApiError::Forbidden } else { ApiError::LoginRequired }
+    if user.is_some() {
+        ApiError::Forbidden
+    } else {
+        ApiError::LoginRequired
+    }
 }
 
 // ---------- /api/info ----------
@@ -159,14 +206,29 @@ async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, Api
         .vfs
         .visible_volumes(user.as_deref(), &s.auth.groups)
         .into_iter()
-        .map(|(v, p)| (v.url.clone(), v.name.clone(), p, v.root.clone(), v.section.clone()))
+        .map(|(v, p)| {
+            (
+                v.url.clone(),
+                v.name.clone(),
+                p,
+                v.root.clone(),
+                v.section.clone(),
+            )
+        })
         .collect();
     let volumes = tokio::task::spawn_blocking(move || {
         let disks = sysinfo::Disks::new_with_refreshed_list();
         vols.into_iter()
             .map(|(url, name, perms, root, section)| {
                 let space = disk_space(&disks, &root);
-                Volume { url, name, perms, section, free: space.map(|x| x.0), total: space.map(|x| x.1) }
+                Volume {
+                    url,
+                    name,
+                    perms,
+                    section,
+                    free: space.map(|x| x.0),
+                    total: space.map(|x| x.1),
+                }
             })
             .collect()
     })
@@ -228,18 +290,32 @@ pub struct Listing {
     pub entries: Vec<Entry>,
 }
 
-async fn list(State(s): State<AppState>, Query(q): Query<LsQuery>, req: Request) -> Result<Json<Listing>, ApiError> {
+async fn list(
+    State(s): State<AppState>,
+    Query(q): Query<LsQuery>,
+    req: Request,
+) -> Result<Json<Listing>, ApiError> {
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
     let path = normalize(&q.path).ok_or(ApiError::BadPath)?;
-    let mounts = s.vfs.visible_children(&path, user.as_deref(), &s.auth.groups);
+    let grant = parts.extensions.get::<share::Grant>().cloned();
+    // Through a share, other volumes are never listed.
+    let mounts = if grant.is_some() {
+        Vec::new()
+    } else {
+        s.vfs
+            .visible_children(&path, user.as_deref(), &s.auth.groups)
+    };
 
     let (perms, mut entries) = match s.vfs.locate(&path) {
         Some((vol, rel)) => {
-            let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+            let perms = perms_at(&s, &parts, &user, vol, &path);
             // A folder that only exists as the way to a deeper mount (e.g. "private" for "/private/noor").
             let on_disk = paths::resolve(&vol.root, &rel);
-            let virtual_only = !mounts.is_empty() && on_disk.as_ref().is_err_and(|e| matches!(e, ApiError::NotFound));
+            let virtual_only = !mounts.is_empty()
+                && on_disk
+                    .as_ref()
+                    .is_err_and(|e| matches!(e, ApiError::NotFound));
             if perms.read && !virtual_only {
                 let dir = on_disk?;
                 if !dir.is_dir() {
@@ -265,9 +341,29 @@ async fn list(State(s): State<AppState>, Query(q): Query<LsQuery>, req: Request)
     // Mounted volumes show as folders and hide a same-named folder on disk, from everyone.
     let hidden = s.vfs.mount_names(&path);
     entries.retain(|e| !hidden.contains(&e.name));
-    entries.extend(mounts.into_iter().map(|(name, _)| Entry { name, kind: Kind::Dir, size: 0, modified: None, mount: true }));
+    entries.extend(mounts.into_iter().map(|(name, _)| Entry {
+        name,
+        kind: Kind::Dir,
+        size: 0,
+        modified: None,
+        mount: true,
+    }));
     sort_entries(&mut entries);
-    Ok(Json(Listing { path, perms, entries }))
+    if let Some(g) = grant {
+        if let Some(only) = &g.only {
+            entries.retain(|e| &e.name == only);
+        }
+        return Ok(Json(Listing {
+            path: g.relative(&path),
+            perms,
+            entries,
+        }));
+    }
+    Ok(Json(Listing {
+        path,
+        perms,
+        entries,
+    }))
 }
 
 fn sort_entries(v: &mut [Entry]) {
@@ -323,18 +419,29 @@ async fn login(State(s): State<AppState>, req: Request) -> Result<Response, ApiE
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("application/json"));
     if !is_json {
-        return Err(ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()));
+        return Err(ApiError::BadRequest(
+            "Send JSON: {\"username\", \"password\"}.".into(),
+        ));
     }
-    let bytes = axum::body::to_bytes(body, 16 * 1024).await.map_err(|_| ApiError::BadRequest("Body too large.".into()))?;
-    let b: LoginBody = serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()))?;
-    let token = s.auth.login(client_ip(&parts), b.username.trim(), &b.password).map_err(|e| match e {
-        LoginError::Bad => ApiError::BadLogin,
-        LoginError::Banned(m) => ApiError::Banned(m),
-    })?;
+    let bytes = axum::body::to_bytes(body, 16 * 1024)
+        .await
+        .map_err(|_| ApiError::BadRequest("Body too large.".into()))?;
+    let b: LoginBody = serde_json::from_slice(&bytes)
+        .map_err(|_| ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()))?;
+    let token = s
+        .auth
+        .login(client_ip(&parts), b.username.trim(), &b.password)
+        .map_err(|e| match e {
+            LoginError::Bad => ApiError::BadLogin,
+            LoginError::Banned(m) => ApiError::Banned(m),
+        })?;
     let max_age = s.auth.session_ttl().as_secs();
     let mut res = StatusCode::NO_CONTENT.into_response();
     let c = format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}");
-    res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).expect("cookie"));
+    res.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&c).expect("cookie"),
+    );
     tracing::info!(user = %b.username.trim(), "signed in");
     Ok(res)
 }
@@ -345,7 +452,10 @@ async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Response {
     }
     let mut res = StatusCode::NO_CONTENT.into_response();
     let c = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
-    res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).expect("cookie"));
+    res.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&c).expect("cookie"),
+    );
     res
 }
 
@@ -357,7 +467,11 @@ fn writable_dir(s: &AppState, user: &Option<String>, dir: &str) -> Result<PathBu
     let (vol, rel) = s.vfs.locate(&dir).ok_or(ApiError::NotFound)?;
     let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
     if !perms.write {
-        return Err(if perms.any() { denied(user) } else { ApiError::NotFound });
+        return Err(if perms.any() {
+            denied(user)
+        } else {
+            ApiError::NotFound
+        });
     }
     let p = paths::resolve(&vol.root, &rel)?;
     if !p.is_dir() {
@@ -366,16 +480,28 @@ fn writable_dir(s: &AppState, user: &Option<String>, dir: &str) -> Result<PathBu
     Ok(p)
 }
 
-async fn json_body<T: serde::de::DeserializeOwned>(body: axum::body::Body, limit: usize) -> Result<T, ApiError> {
-    let bytes = axum::body::to_bytes(body, limit).await.map_err(|_| ApiError::BadRequest("Request too large.".into()))?;
+async fn json_body<T: serde::de::DeserializeOwned>(
+    body: axum::body::Body,
+    limit: usize,
+) -> Result<T, ApiError> {
+    let bytes = axum::body::to_bytes(body, limit)
+        .await
+        .map_err(|_| ApiError::BadRequest("Request too large.".into()))?;
     serde_json::from_slice(&bytes).map_err(|e| ApiError::BadRequest(format!("Bad JSON: {e}")))
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, ApiError> + Send + 'static) -> Result<T, ApiError> {
-    tokio::task::spawn_blocking(f).await.map_err(|e| ApiError::Io(std::io::Error::other(e)))?
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, ApiError> + Send + 'static,
+) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| ApiError::Io(std::io::Error::other(e)))?
 }
 
-async fn up_handshake(State(s): State<AppState>, req: Request) -> Result<Json<upload::HandshakeReply>, ApiError> {
+async fn up_handshake(
+    State(s): State<AppState>,
+    req: Request,
+) -> Result<Json<upload::HandshakeReply>, ApiError> {
     let (parts, body) = req.into_parts();
     let user = identify(&s, &parts)?;
     let h: upload::Handshake = json_body(body, 8 * 1024 * 1024).await?;
@@ -388,14 +514,26 @@ async fn up_handshake(State(s): State<AppState>, req: Request) -> Result<Json<up
     .map(Json)
 }
 
-async fn up_chunk(State(s): State<AppState>, axum::extract::Path((id, i)): axum::extract::Path<(String, usize)>, req: Request) -> Result<Json<upload::ChunkReply>, ApiError> {
+async fn up_chunk(
+    State(s): State<AppState>,
+    axum::extract::Path((id, i)): axum::extract::Path<(String, usize)>,
+    req: Request,
+) -> Result<Json<upload::ChunkReply>, ApiError> {
     let (parts, body) = req.into_parts();
     let user = identify(&s, &parts)?;
-    let data = axum::body::to_bytes(body, upload::MAX_CHUNK as usize).await.map_err(|_| ApiError::BadRequest("Chunk too large.".into()))?;
-    blocking(move || s.uploads.chunk(&user, &id, i, &data)).await.map(Json)
+    let data = axum::body::to_bytes(body, upload::MAX_CHUNK as usize)
+        .await
+        .map_err(|_| ApiError::BadRequest("Chunk too large.".into()))?;
+    blocking(move || s.uploads.chunk(&user, &id, i, &data))
+        .await
+        .map(Json)
 }
 
-async fn up_cancel(State(s): State<AppState>, axum::extract::Path(id): axum::extract::Path<String>, req: Request) -> Result<StatusCode, ApiError> {
+async fn up_cancel(
+    State(s): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    req: Request,
+) -> Result<StatusCode, ApiError> {
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
     blocking(move || {
@@ -444,7 +582,13 @@ async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.contains("text/html"));
-    let fail = |e: ApiError| if wants_html { ui::index(e.status()) } else { e.into_response() };
+    let fail = |e: ApiError| {
+        if wants_html {
+            ui::index(e.status())
+        } else {
+            e.into_response()
+        }
+    };
 
     let path = match percent_decode(parts.uri.path()).map(|p| normalize(&p)) {
         Ok(Some(p)) => p,
@@ -454,25 +598,47 @@ async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
         Ok(u) => u,
         Err(e) => return fail(e),
     };
-    let has_mounts = !s.vfs.visible_children(&path, user.as_deref(), &s.auth.groups).is_empty();
+    let shared = parts.extensions.get::<share::Grant>().is_some();
+    let has_mounts = !shared
+        && !s
+            .vfs
+            .visible_children(&path, user.as_deref(), &s.auth.groups)
+            .is_empty();
     let Some((vol, rel)) = s.vfs.locate(&path) else {
-        return if has_mounts { ui::index(StatusCode::OK) } else { fail(ApiError::NotFound) };
+        return if has_mounts {
+            ui::index(StatusCode::OK)
+        } else {
+            fail(ApiError::NotFound)
+        };
     };
     let target = match paths::resolve(&vol.root, &rel) {
         Ok(t) => t,
         Err(ApiError::NotFound) if has_mounts => return ui::index(StatusCode::OK),
         Err(e) => return fail(e),
     };
+    if shared && target.is_dir() && !perms_at(&s, &parts, &user, vol, &path).read {
+        return fail(ApiError::NotFound);
+    }
     if target.is_dir() {
         // The UI shows sign-in or "no access" itself after asking /api/ls.
         return ui::index(StatusCode::OK);
     }
-    let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+    let perms = perms_at(&s, &parts, &user, vol, &path);
     if !perms.can_download() {
-        return fail(denied(&user));
+        return fail(if shared {
+            ApiError::NotFound
+        } else {
+            denied(&user)
+        });
     }
-    let download = parts.uri.query().is_some_and(|q| q.split('&').any(|p| p == "dl"));
-    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let download = parts
+        .uri
+        .query()
+        .is_some_and(|q| q.split('&').any(|p| p == "dl"));
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let req = Request::from_parts(parts, body);
     let mut res = match ServeFile::new(&target).oneshot(req).await {
         Ok(res) => res.into_response(),
@@ -508,7 +674,13 @@ fn percent_decode(path: &str) -> Result<String, ApiError> {
 fn content_disposition(name: &str) -> String {
     let ascii: String = name
         .chars()
-        .map(|c| if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let mut enc = String::new();
     for b in name.bytes() {
@@ -544,7 +716,10 @@ mod tests {
     #[test]
     fn cookie_parsing() {
         let mut h = HeaderMap::new();
-        h.insert(header::COOKIE, HeaderValue::from_static("a=1; rcp_session=tok; b=2"));
+        h.insert(
+            header::COOKIE,
+            HeaderValue::from_static("a=1; rcp_session=tok; b=2"),
+        );
         assert_eq!(cookie(&h, "rcp_session"), Some("tok"));
         assert_eq!(cookie(&h, "nope"), None);
     }

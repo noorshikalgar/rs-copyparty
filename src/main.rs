@@ -42,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let settings = match &cli.config {
+    let mut settings = match &cli.config {
         Some(c) => rs_copyparty::config::load(c)?,
         None => rs_copyparty::config::quick(&cli.path)?,
     };
@@ -59,6 +59,9 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot listen on {addr} (is the port in use?)"))?;
     tracing::info!("open http://localhost:{port}");
+    if let Some(d) = std::env::var_os("RCP_STATE") {
+        settings.state = Some(d.into());
+    }
     let app = rs_copyparty::app_with(settings).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, app)
         .with_graceful_shutdown(async {

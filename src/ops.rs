@@ -8,11 +8,21 @@
 
 use std::path::{Path, PathBuf};
 
-use axum::{Json, extract::{Request, State}, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Request, State},
+    http::StatusCode,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{AppState, blocking, denied, identify, json_body, writable_dir};
-use crate::{access::Perms, error::ApiError, paths, upload::{free_name, valid_name}, vfs::normalize};
+use crate::{
+    access::Perms,
+    error::ApiError,
+    paths,
+    upload::{free_name, valid_name},
+    vfs::normalize,
+};
 
 struct Item {
     root: PathBuf,
@@ -22,22 +32,42 @@ struct Item {
 }
 
 /// An existing file or folder at URL path `path`, if the user has the permission `need` picks.
-fn item(s: &AppState, user: &Option<String>, path: &str, need: fn(&Perms) -> bool) -> Result<Item, ApiError> {
+fn item(
+    s: &AppState,
+    user: &Option<String>,
+    path: &str,
+    need: fn(&Perms) -> bool,
+) -> Result<Item, ApiError> {
     let path = normalize(path).ok_or(ApiError::BadPath)?;
     let (vol, rel) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
-    if rel.is_empty() || !s.vfs.mount_names(&path).is_empty() || s.vfs.volumes().any(|v| v.url == path) {
-        return Err(ApiError::BadRequest("Volumes and the folders that hold them can’t be changed here.".into()));
+    if rel.is_empty()
+        || !s.vfs.mount_names(&path).is_empty()
+        || s.vfs.volumes().any(|v| v.url == path)
+    {
+        return Err(ApiError::BadRequest(
+            "Volumes and the folders that hold them can’t be changed here.".into(),
+        ));
     }
     let p = vol.access.perms_for(user.as_deref(), &s.auth.groups);
     if !need(&p) {
-        return Err(if p.any() { denied(user) } else { ApiError::NotFound });
+        return Err(if p.any() {
+            denied(user)
+        } else {
+            ApiError::NotFound
+        });
     }
     let abs = paths::resolve(&vol.root, &rel)?;
-    Ok(Item { root: vol.root.clone(), abs, rel })
+    Ok(Item {
+        root: vol.root.clone(),
+        abs,
+        rel,
+    })
 }
 
 fn name_of(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 #[derive(Deserialize)]
@@ -89,11 +119,18 @@ pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Json<Moved>, 
     let user = identify(&s, &parts)?;
     let b: MoveBody = json_body(body, 1024 * 1024).await?;
     let dest = writable_dir(&s, &user, &b.to)?;
-    let items = b.paths.iter().map(|p| item(&s, &user, p, |p| p.mv)).collect::<Result<Vec<_>, _>>()?;
+    let items = b
+        .paths
+        .iter()
+        .map(|p| item(&s, &user, p, |p| p.mv))
+        .collect::<Result<Vec<_>, _>>()?;
     blocking(move || {
         for it in &items {
             if dest.starts_with(&it.abs) {
-                return Err(ApiError::BadRequest(format!("“{}” can’t go inside itself.", name_of(&it.abs))));
+                return Err(ApiError::BadRequest(format!(
+                    "“{}” can’t go inside itself.",
+                    name_of(&it.abs)
+                )));
             }
         }
         let mut names = Vec::new();
@@ -131,7 +168,10 @@ pub struct Trashed {
 fn trash_id() -> String {
     let mut b = [0u8; 4];
     getrandom::getrandom(&mut b).expect("OS random source");
-    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
     format!("{ms}-{:02x}{:02x}{:02x}{:02x}", b[0], b[1], b[2], b[3])
 }
 
@@ -139,7 +179,11 @@ pub async fn delete(State(s): State<AppState>, req: Request) -> Result<Json<Tras
     let (parts, body) = req.into_parts();
     let user = identify(&s, &parts)?;
     let b: PathsBody = json_body(body, 1024 * 1024).await?;
-    let items = b.paths.iter().map(|p| item(&s, &user, p, |p| p.delete)).collect::<Result<Vec<_>, _>>()?;
+    let items = b
+        .paths
+        .iter()
+        .map(|p| item(&s, &user, p, |p| p.delete))
+        .collect::<Result<Vec<_>, _>>()?;
     blocking(move || {
         let mut ids = Vec::new();
         for it in items {
@@ -180,7 +224,8 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
                 return Err(ApiError::BadPath);
             }
             let slot = root.join(".trash").join(&id);
-            let rel = std::fs::read_to_string(slot.join(".origin")).map_err(|_| ApiError::NotFound)?;
+            let rel =
+                std::fs::read_to_string(slot.join(".origin")).map_err(|_| ApiError::NotFound)?;
             let back = paths::resolve(&root, &rel).or_else(|e| match e {
                 // The original is gone (that's the point): resolve its folder and rejoin the name.
                 ApiError::NotFound => {

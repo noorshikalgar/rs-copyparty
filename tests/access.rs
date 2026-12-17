@@ -63,7 +63,10 @@ fn setup(extra_server: &str) -> Env {
         noor = rs_copyparty::auth::hash_password("noor-pw")
     );
     let settings = rs_copyparty::config::parse(&cfg, r).unwrap();
-    Env { _dir: dir, app: rs_copyparty::app_with(settings) }
+    Env {
+        _dir: dir,
+        app: rs_copyparty::app_with(settings),
+    }
 }
 
 struct Res {
@@ -73,13 +76,18 @@ struct Res {
 }
 impl Res {
     fn json<T: serde::de::DeserializeOwned>(&self) -> T {
-        serde_json::from_slice(&self.body).unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&self.body)))
+        serde_json::from_slice(&self.body)
+            .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&self.body)))
     }
     fn text(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
     fn names(&self) -> Vec<String> {
-        self.json::<Listing>().entries.into_iter().map(|e| e.name).collect()
+        self.json::<Listing>()
+            .entries
+            .into_iter()
+            .map(|e| e.name)
+            .collect()
     }
 }
 
@@ -88,7 +96,11 @@ async fn send(app: &axum::Router, req: Request<Body>) -> Res {
     let status = res.status();
     let headers = res.headers().clone();
     let body = res.into_body().collect().await.unwrap().to_bytes().to_vec();
-    Res { status, headers, body }
+    Res {
+        status,
+        headers,
+        body,
+    }
 }
 
 async fn get(app: &axum::Router, uri: &str, auth: Option<(&str, &str)>) -> Res {
@@ -101,14 +113,24 @@ async fn get(app: &axum::Router, uri: &str, auth: Option<(&str, &str)>) -> Res {
 }
 
 async fn get_with_cookie(app: &axum::Router, uri: &str, cookie: &str) -> Res {
-    send(app, Request::get(uri).header(header::COOKIE, cookie).body(Body::empty()).unwrap()).await
+    send(
+        app,
+        Request::get(uri)
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
 }
 
 async fn login(app: &axum::Router, user: &str, pw: &str) -> Res {
     let body = serde_json::json!({ "username": user, "password": pw }).to_string();
     send(
         app,
-        Request::post("/api/login").header(header::CONTENT_TYPE, "application/json").body(Body::from(body)).unwrap(),
+        Request::post("/api/login")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap(),
     )
     .await
 }
@@ -119,7 +141,11 @@ async fn signed_out_sees_public_volumes_only() {
     let info: Info = get(&e.app, "/api/info", None).await.json();
     assert!(info.accounts && info.user.is_none());
     let urls: Vec<_> = info.volumes.iter().map(|v| v.url.as_str()).collect();
-    assert_eq!(urls, ["", "drop"], "music and private are invisible when signed out");
+    assert_eq!(
+        urls,
+        ["", "drop"],
+        "music and private are invisible when signed out"
+    );
     assert_eq!(info.volumes[0].name, "Home");
 
     // Root lists its files plus visible mounts; the "music" folder on disk is shadowed by the
@@ -132,13 +158,19 @@ async fn signed_out_sees_public_volumes_only() {
     let r = get(&e.app, "/api/ls?path=music", None).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     assert!(r.text().contains("login_required"));
-    assert_eq!(get(&e.app, "/music/song.mp3", None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        get(&e.app, "/music/song.mp3", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
     // A shared link while signed out asks to sign in; the content never leaks.
     let r = get(&e.app, "/private/noor/diary.txt", None).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     assert!(!r.text().contains("dear diary"));
     // Folders that don't exist anywhere are still plain 404s.
-    assert_eq!(get(&e.app, "/api/ls?path=nope/deeper", None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        get(&e.app, "/api/ls?path=nope/deeper", None).await.status,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
@@ -148,7 +180,10 @@ async fn get_only_volume_downloads_but_never_lists() {
     assert_eq!(r.status, StatusCode::FORBIDDEN);
     assert!(r.text().contains("get_only"));
     let r = get(&e.app, "/drop/ticket.pdf", None).await;
-    assert_eq!((r.status, r.body.as_slice()), (StatusCode::OK, b"pdf".as_slice()));
+    assert_eq!(
+        (r.status, r.body.as_slice()),
+        (StatusCode::OK, b"pdf".as_slice())
+    );
 }
 
 #[tokio::test]
@@ -157,7 +192,10 @@ async fn family_member_signs_in_with_a_cookie() {
     let r = login(&e.app, "sara", "sara-pw").await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
     let set = r.headers[header::SET_COOKIE].to_str().unwrap().to_string();
-    assert!(set.contains("HttpOnly") && set.contains("SameSite=Lax"), "{set}");
+    assert!(
+        set.contains("HttpOnly") && set.contains("SameSite=Lax"),
+        "{set}"
+    );
     let cookie = set.split(';').next().unwrap().to_string();
 
     let info: Info = get_with_cookie(&e.app, "/api/info", &cookie).await.json();
@@ -173,8 +211,20 @@ async fn family_member_signs_in_with_a_cookie() {
     assert_eq!(r.names(), ["drop", "music", "Photos", "readme.txt"]);
 
     // Sign out: the same cookie no longer works.
-    let out = send(&e.app, Request::post("/api/logout").header(header::COOKIE, &cookie).body(Body::empty()).unwrap()).await;
-    assert!(out.headers[header::SET_COOKIE].to_str().unwrap().contains("Max-Age=0"));
+    let out = send(
+        &e.app,
+        Request::post("/api/logout")
+            .header(header::COOKIE, &cookie)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert!(
+        out.headers[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .contains("Max-Age=0")
+    );
     let info: Info = get_with_cookie(&e.app, "/api/info", &cookie).await.json();
     assert!(info.user.is_none());
 }
@@ -188,9 +238,18 @@ async fn owner_reaches_a_volume_through_a_virtual_folder() {
     let private = get(&e.app, "/api/ls?path=private", me).await;
     assert_eq!(private.status, StatusCode::OK);
     assert_eq!(private.names(), ["noor"]);
-    assert!(!private.json::<Listing>().perms.read, "virtual folder: nothing to do here but open");
-    assert_eq!(get(&e.app, "/api/ls?path=private/noor", me).await.names(), ["diary.txt"]);
-    assert_eq!(get(&e.app, "/private/noor/diary.txt", me).await.body, b"dear diary");
+    assert!(
+        !private.json::<Listing>().perms.read,
+        "virtual folder: nothing to do here but open"
+    );
+    assert_eq!(
+        get(&e.app, "/api/ls?path=private/noor", me).await.names(),
+        ["diary.txt"]
+    );
+    assert_eq!(
+        get(&e.app, "/private/noor/diary.txt", me).await.body,
+        b"dear diary"
+    );
 }
 
 #[tokio::test]
@@ -208,7 +267,12 @@ async fn wrong_password_and_unknown_user_get_the_same_answer() {
     let b = login(&e.app, "nobody", "nope").await;
     assert_eq!(a.status, StatusCode::UNAUTHORIZED);
     assert_eq!(a.text(), b.text());
-    assert!(get(&e.app, "/api/info", Some(("noor", "nope"))).await.text().contains("bad_login"));
+    assert!(
+        get(&e.app, "/api/info", Some(("noor", "nope")))
+            .await
+            .text()
+            .contains("bad_login")
+    );
 }
 
 #[tokio::test]
@@ -229,22 +293,36 @@ async fn login_refuses_form_posts() {
 async fn repeated_failures_lock_the_address_out() {
     let e = setup("login_attempts = 3\nlockout_minutes = 30");
     for _ in 0..2 {
-        assert_eq!(login(&e.app, "noor", "x").await.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            login(&e.app, "noor", "x").await.status,
+            StatusCode::UNAUTHORIZED
+        );
     }
     let r = login(&e.app, "noor", "x").await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
     assert!(r.text().contains("\"retry_minutes\":30"), "{}", r.text());
-    assert_eq!(login(&e.app, "noor", "noor-pw").await.status, StatusCode::TOO_MANY_REQUESTS, "even the right password waits");
+    assert_eq!(
+        login(&e.app, "noor", "noor-pw").await.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "even the right password waits"
+    );
 }
 
 // ---------- P4: uploads ----------
 
 fn hashes(data: &[u8]) -> Vec<String> {
     let c = rs_copyparty::upload::chunk_size(data.len() as u64) as usize;
-    data.chunks(c).map(|x| blake3::hash(x).to_hex().to_string()).collect()
+    data.chunks(c)
+        .map(|x| blake3::hash(x).to_hex().to_string())
+        .collect()
 }
 
-async fn post_json(app: &axum::Router, uri: &str, auth: Option<(&str, &str)>, body: serde_json::Value) -> Res {
+async fn post_json(
+    app: &axum::Router,
+    uri: &str,
+    auth: Option<(&str, &str)>,
+    body: serde_json::Value,
+) -> Res {
     let mut req = Request::post(uri).header(header::CONTENT_TYPE, "application/json");
     if let Some((u, p)) = auth {
         let b = base64::engine::general_purpose::STANDARD.encode(format!("{u}:{p}"));
@@ -253,9 +331,16 @@ async fn post_json(app: &axum::Router, uri: &str, auth: Option<(&str, &str)>, bo
     send(app, req.body(Body::from(body.to_string())).unwrap()).await
 }
 
-async fn put_chunk(app: &axum::Router, id: &str, i: usize, auth: (&str, &str), data: Vec<u8>) -> Res {
+async fn put_chunk(
+    app: &axum::Router,
+    id: &str,
+    i: usize,
+    auth: (&str, &str),
+    data: Vec<u8>,
+) -> Res {
     let b = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", auth.0, auth.1));
-    let req = Request::put(format!("/api/up/{id}/{i}")).header(header::AUTHORIZATION, format!("Basic {b}"));
+    let req = Request::put(format!("/api/up/{id}/{i}"))
+        .header(header::AUTHORIZATION, format!("Basic {b}"));
     send(app, req.body(Body::from(data)).unwrap()).await
 }
 
@@ -268,29 +353,67 @@ async fn family_uploads_in_chunks_resumes_and_never_overwrites() {
     let hs = hashes(&data);
     assert_eq!(hs.len(), 3);
     let body = serde_json::json!({ "dir": "Photos", "name": "big.bin", "size": data.len(), "lmod": 1_700_000_000_000u64, "hashes": hs });
-    let r: rs_copyparty::upload::HandshakeReply = post_json(&e.app, "/api/up", Some(me), body.clone()).await.json();
-    assert_eq!((r.name.as_str(), r.need.clone()), ("big.bin", vec![0, 1, 2]));
+    let r: rs_copyparty::upload::HandshakeReply =
+        post_json(&e.app, "/api/up", Some(me), body.clone())
+            .await
+            .json();
+    assert_eq!(
+        (r.name.as_str(), r.need.clone()),
+        ("big.bin", vec![0, 1, 2])
+    );
     let mib = 1024 * 1024;
 
     // A damaged chunk is refused.
     let mut bad = data[..mib].to_vec();
     bad[7] ^= 1;
-    assert_eq!(put_chunk(&e.app, &r.id, 0, me, bad).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(put_chunk(&e.app, &r.id, 0, me, data[..mib].to_vec()).await.status, StatusCode::OK);
+    assert_eq!(
+        put_chunk(&e.app, &r.id, 0, me, bad).await.status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        put_chunk(&e.app, &r.id, 0, me, data[..mib].to_vec())
+            .await
+            .status,
+        StatusCode::OK
+    );
 
     // Connection drops; asking again lists only what is missing.
-    let again: rs_copyparty::upload::HandshakeReply = post_json(&e.app, "/api/up", Some(me), body.clone()).await.json();
-    assert_eq!((again.id.as_str(), again.need.clone()), (r.id.as_str(), vec![1, 2]));
+    let again: rs_copyparty::upload::HandshakeReply =
+        post_json(&e.app, "/api/up", Some(me), body.clone())
+            .await
+            .json();
+    assert_eq!(
+        (again.id.as_str(), again.need.clone()),
+        (r.id.as_str(), vec![1, 2])
+    );
     // Someone else can't write into sara's upload.
-    assert_eq!(put_chunk(&e.app, &r.id, 1, ("noor", "noor-pw"), data[mib..2 * mib].to_vec()).await.status, StatusCode::GONE);
+    assert_eq!(
+        put_chunk(
+            &e.app,
+            &r.id,
+            1,
+            ("noor", "noor-pw"),
+            data[mib..2 * mib].to_vec()
+        )
+        .await
+        .status,
+        StatusCode::GONE
+    );
 
     put_chunk(&e.app, &r.id, 2, me, data[2 * mib..].to_vec()).await;
-    let last: rs_copyparty::upload::ChunkReply = put_chunk(&e.app, &r.id, 1, me, data[mib..2 * mib].to_vec()).await.json();
+    let last: rs_copyparty::upload::ChunkReply =
+        put_chunk(&e.app, &r.id, 1, me, data[mib..2 * mib].to_vec())
+            .await
+            .json();
     assert!(last.done);
     let got = get(&e.app, "/Photos/big.bin", None).await;
     assert_eq!(got.body, data);
     let ls = get(&e.app, "/api/ls?path=Photos", None).await;
-    assert_eq!(ls.names(), ["big.bin"], "no .part file left, and dot files stay hidden");
+    assert_eq!(
+        ls.names(),
+        ["big.bin"],
+        "no .part file left, and dot files stay hidden"
+    );
 
     // Same name again: a new name, never an overwrite.
     let small = b"hello".to_vec();
@@ -309,16 +432,67 @@ async fn family_uploads_in_chunks_resumes_and_never_overwrites() {
 async fn uploads_and_folders_need_write_access_and_clean_names() {
     let e = setup("");
     let body = serde_json::json!({ "dir": "", "name": "x.txt", "size": 1, "hashes": [blake3::hash(b"x").to_hex().to_string()] });
-    assert_eq!(post_json(&e.app, "/api/up", None, body.clone()).await.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(post_json(&e.app, "/api/up", Some(("guest", "guest-pw")), body).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        post_json(&e.app, "/api/up", None, body.clone())
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        post_json(&e.app, "/api/up", Some(("guest", "guest-pw")), body)
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
     let mk = |name: &str| serde_json::json!({ "dir": "", "name": name });
-    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk("Eid 2027")).await.status, StatusCode::CREATED);
-    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk("Eid 2027")).await.status, StatusCode::CONFLICT);
+    assert_eq!(
+        post_json(
+            &e.app,
+            "/api/mkdir",
+            Some(("sara", "sara-pw")),
+            mk("Eid 2027")
+        )
+        .await
+        .status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        post_json(
+            &e.app,
+            "/api/mkdir",
+            Some(("sara", "sara-pw")),
+            mk("Eid 2027")
+        )
+        .await
+        .status,
+        StatusCode::CONFLICT
+    );
     for bad in [".git", "a/b", "..", "x:y"] {
-        assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk(bad)).await.status, StatusCode::BAD_REQUEST, "{bad}");
+        assert_eq!(
+            post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk(bad))
+                .await
+                .status,
+            StatusCode::BAD_REQUEST,
+            "{bad}"
+        );
     }
-    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), serde_json::json!({ "dir": "../..", "name": "x" })).await.status, StatusCode::BAD_REQUEST);
-    assert!(get(&e.app, "/api/ls", None).await.names().contains(&"Eid 2027".to_string()));
+    assert_eq!(
+        post_json(
+            &e.app,
+            "/api/mkdir",
+            Some(("sara", "sara-pw")),
+            serde_json::json!({ "dir": "../..", "name": "x" })
+        )
+        .await
+        .status,
+        StatusCode::BAD_REQUEST
+    );
+    assert!(
+        get(&e.app, "/api/ls", None)
+            .await
+            .names()
+            .contains(&"Eid 2027".to_string())
+    );
 }
 
 // ---------- P5: rename, move, trash ----------
@@ -327,40 +501,125 @@ async fn uploads_and_folders_need_write_access_and_clean_names() {
 async fn owner_renames_moves_trashes_and_restores() {
     let e = setup("");
     let me = Some(("noor", "noor-pw"));
-    let r = post_json(&e.app, "/api/rename", me, serde_json::json!({ "path": "private/noor/diary.txt", "name": "journal.txt" })).await;
+    let r = post_json(
+        &e.app,
+        "/api/rename",
+        me,
+        serde_json::json!({ "path": "private/noor/diary.txt", "name": "journal.txt" }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    assert_eq!(post_json(&e.app, "/api/mkdir", me, serde_json::json!({ "dir": "private/noor", "name": "Old" })).await.status, StatusCode::CREATED);
-    let r = post_json(&e.app, "/api/move", me, serde_json::json!({ "paths": ["private/noor/journal.txt"], "to": "private/noor/Old" })).await;
+    assert_eq!(
+        post_json(
+            &e.app,
+            "/api/mkdir",
+            me,
+            serde_json::json!({ "dir": "private/noor", "name": "Old" })
+        )
+        .await
+        .status,
+        StatusCode::CREATED
+    );
+    let r = post_json(
+        &e.app,
+        "/api/move",
+        me,
+        serde_json::json!({ "paths": ["private/noor/journal.txt"], "to": "private/noor/Old" }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    assert_eq!(get(&e.app, "/api/ls?path=private/noor/Old", me).await.names(), ["journal.txt"]);
+    assert_eq!(
+        get(&e.app, "/api/ls?path=private/noor/Old", me)
+            .await
+            .names(),
+        ["journal.txt"]
+    );
     // A folder can't go inside itself.
-    let r = post_json(&e.app, "/api/move", me, serde_json::json!({ "paths": ["private/noor/Old"], "to": "private/noor/Old" })).await;
+    let r = post_json(
+        &e.app,
+        "/api/move",
+        me,
+        serde_json::json!({ "paths": ["private/noor/Old"], "to": "private/noor/Old" }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 
-    let t: rs_copyparty::Trashed = post_json(&e.app, "/api/delete", me, serde_json::json!({ "paths": ["private/noor/Old/journal.txt"] })).await.json();
-    assert!(get(&e.app, "/api/ls?path=private/noor/Old", me).await.names().is_empty(), "gone, and .trash stays hidden");
-    assert_eq!(get(&e.app, "/api/ls?path=private/noor", me).await.names(), ["Old"]);
-    let r = post_json(&e.app, "/api/restore", me, serde_json::json!({ "dir": "private/noor/Old", "ids": t.ids })).await;
+    let t: rs_copyparty::Trashed = post_json(
+        &e.app,
+        "/api/delete",
+        me,
+        serde_json::json!({ "paths": ["private/noor/Old/journal.txt"] }),
+    )
+    .await
+    .json();
+    assert!(
+        get(&e.app, "/api/ls?path=private/noor/Old", me)
+            .await
+            .names()
+            .is_empty(),
+        "gone, and .trash stays hidden"
+    );
+    assert_eq!(
+        get(&e.app, "/api/ls?path=private/noor", me).await.names(),
+        ["Old"]
+    );
+    let r = post_json(
+        &e.app,
+        "/api/restore",
+        me,
+        serde_json::json!({ "dir": "private/noor/Old", "ids": t.ids }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text());
-    assert_eq!(get(&e.app, "/private/noor/Old/journal.txt", me).await.body, b"dear diary");
+    assert_eq!(
+        get(&e.app, "/private/noor/Old/journal.txt", me).await.body,
+        b"dear diary"
+    );
 }
 
 #[tokio::test]
 async fn file_ops_respect_permissions_and_protect_volumes() {
     let e = setup("");
     let sara = Some(("sara", "sara-pw")); // rw on "/", no move/delete
-    let r = post_json(&e.app, "/api/rename", sara, serde_json::json!({ "path": "readme.txt", "name": "x.txt" })).await;
+    let r = post_json(
+        &e.app,
+        "/api/rename",
+        sara,
+        serde_json::json!({ "path": "readme.txt", "name": "x.txt" }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
-    let r = post_json(&e.app, "/api/delete", sara, serde_json::json!({ "paths": ["readme.txt"] })).await;
+    let r = post_json(
+        &e.app,
+        "/api/delete",
+        sara,
+        serde_json::json!({ "paths": ["readme.txt"] }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
     let noor = Some(("noor", "noor-pw"));
     for p in ["private/noor", "private", "music"] {
-        let r = post_json(&e.app, "/api/delete", noor, serde_json::json!({ "paths": [p] })).await;
+        let r = post_json(
+            &e.app,
+            "/api/delete",
+            noor,
+            serde_json::json!({ "paths": [p] }),
+        )
+        .await;
         assert_ne!(r.status, StatusCode::OK, "{p}");
     }
-    let r = post_json(&e.app, "/api/rename", noor, serde_json::json!({ "path": "private/noor/diary.txt", "name": "../x" })).await;
+    let r = post_json(
+        &e.app,
+        "/api/rename",
+        noor,
+        serde_json::json!({ "path": "private/noor/diary.txt", "name": "../x" }),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
-    assert_eq!(get(&e.app, "/private/noor/diary.txt", noor).await.status, StatusCode::OK);
+    assert_eq!(
+        get(&e.app, "/private/noor/diary.txt", noor).await.status,
+        StatusCode::OK
+    );
 }
 
 // ---------- zip ----------
@@ -372,16 +631,217 @@ async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
     let r = get(&e.app, "/api/zip?dir=", noor).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(r.body)).unwrap();
-    let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+    let names: Vec<String> = (0..z.len())
+        .map(|i| z.by_index(i).unwrap().name().to_string())
+        .collect();
     assert!(names.iter().any(|n| n == "readme.txt"), "{names:?}");
-    assert!(names.iter().all(|n| !n.split('/').any(|p| p.starts_with('.'))), "no dotfiles: {names:?}");
-    assert!(names.iter().all(|n| !n.starts_with("music") && !n.starts_with("private")), "mounts stay out: {names:?}");
+    assert!(
+        names
+            .iter()
+            .all(|n| !n.split('/').any(|p| p.starts_with('.'))),
+        "no dotfiles: {names:?}"
+    );
+    assert!(
+        names
+            .iter()
+            .all(|n| !n.starts_with("music") && !n.starts_with("private")),
+        "mounts stay out: {names:?}"
+    );
     let mut s = String::new();
     std::io::Read::read_to_string(&mut z.by_name("readme.txt").unwrap(), &mut s).unwrap();
     assert!(!s.is_empty());
     // Picked items only; and a visitor can't zip a private volume.
     let r = get(&e.app, "/api/zip?dir=private/noor&n=diary.txt", noor).await;
-    assert_eq!(zip::ZipArchive::new(std::io::Cursor::new(r.body)).unwrap().len(), 1);
-    assert_eq!(get(&e.app, "/api/zip?dir=private/noor", None).await.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(get(&e.app, "/api/zip?dir=&n=..", noor).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        zip::ZipArchive::new(std::io::Cursor::new(r.body))
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        get(&e.app, "/api/zip?dir=private/noor", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&e.app, "/api/zip?dir=&n=..", noor).await.status,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+// ---------- P7: share links ----------
+
+#[tokio::test]
+async fn share_links_give_read_only_access_and_nothing_more() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    // Visitors can't make links.
+    let r = post_json(
+        &e.app,
+        "/api/shares",
+        None,
+        serde_json::json!({ "path": "private/noor" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    let sh: rs_copyparty::share::ShareOut = post_json(
+        &e.app,
+        "/api/shares",
+        noor,
+        serde_json::json!({ "path": "private/noor", "hours": 24 }),
+    )
+    .await
+    .json();
+    assert!(sh.dir && sh.expires.is_some());
+    let base = format!("/api/s/{}", sh.id);
+
+    // A visitor lists it: the path is relative, the access read-only.
+    let r = get(&e.app, &format!("{base}/ls"), None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let l: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    assert_eq!(l["path"], "");
+    assert_eq!(l["perms"]["write"], false);
+    assert_eq!(r.names(), ["diary.txt"]);
+    assert_eq!(
+        get(&e.app, &format!("/s/{}/diary.txt", sh.id), None)
+            .await
+            .body,
+        b"dear diary"
+    );
+    // Climbing out is refused.
+    assert_ne!(
+        get(&e.app, &format!("{base}/ls?path=.."), None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    assert_ne!(
+        get(&e.app, &format!("/s/{}/../readme.txt", sh.id), None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    // Writes don't exist through a share.
+    assert_eq!(
+        get(&e.app, &format!("{base}/delete"), None).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    // A file share shows only that file, and its zip holds only that file.
+    let f: rs_copyparty::share::ShareOut = post_json(
+        &e.app,
+        "/api/shares",
+        noor,
+        serde_json::json!({ "path": "readme.txt" }),
+    )
+    .await
+    .json();
+    let r = get(&e.app, &format!("/api/s/{}/ls", f.id), None).await;
+    assert_eq!(r.names(), ["readme.txt"]);
+    assert_eq!(
+        get(&e.app, &format!("/s/{}/music", f.id), None)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let z = get(&e.app, &format!("/api/s/{}/zip", f.id), None).await;
+    assert_eq!(
+        zip::ZipArchive::new(std::io::Cursor::new(z.body))
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // The owner lists and removes links; the link then stops working.
+    let mine: Vec<rs_copyparty::share::ShareOut> = get(&e.app, "/api/shares", noor).await.json();
+    assert_eq!(mine.len(), 2);
+    let sara = Some(("sara", "sara-pw"));
+    let del = |who| {
+        Request::delete(format!("/api/shares/{}", sh.id))
+            .header(
+                header::AUTHORIZATION,
+                format!(
+                    "Basic {}",
+                    base64::engine::general_purpose::STANDARD.encode(who)
+                ),
+            )
+            .body(Body::empty())
+            .unwrap()
+    };
+    assert_eq!(
+        send(&e.app, del("sara:sara-pw")).await.status,
+        StatusCode::NOT_FOUND,
+        "only the owner"
+    );
+    let _ = sara;
+    assert_eq!(
+        send(&e.app, del("noor:noor-pw")).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        get(&e.app, &format!("{base}/ls"), None).await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn password_shares_unlock_with_a_cookie() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    let r = post_json(
+        &e.app,
+        "/api/shares",
+        noor,
+        serde_json::json!({ "path": "private/noor", "password": "ab" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "too short");
+    let sh: rs_copyparty::share::ShareOut = post_json(
+        &e.app,
+        "/api/shares",
+        noor,
+        serde_json::json!({ "path": "private/noor", "password": "open-sesame" }),
+    )
+    .await
+    .json();
+    let info: rs_copyparty::share::ShareInfo =
+        get(&e.app, &format!("/api/s/{}", sh.id), None).await.json();
+    assert!(info.locked && info.name == "noor" && info.owner == "noor");
+    assert_eq!(
+        get(&e.app, &format!("/api/s/{}/ls", sh.id), None)
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    let r = post_json(
+        &e.app,
+        &format!("/api/s/{}/unlock", sh.id),
+        None,
+        serde_json::json!({ "password": "nope" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    let r = post_json(
+        &e.app,
+        &format!("/api/s/{}/unlock", sh.id),
+        None,
+        serde_json::json!({ "password": "open-sesame" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let c = r
+        .headers
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        get_with_cookie(&e.app, &format!("/api/s/{}/ls", sh.id), &c)
+            .await
+            .names(),
+        ["diary.txt"]
+    );
 }

@@ -1,5 +1,6 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2 } from '@lucide/svelte';
+import { openShare } from './share.svelte';
 import { isPinned, togglePin } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
@@ -178,8 +179,23 @@ export function toggleRail() {
   app.savePrefs();
 }
 
+/** Signed in, on the normal app (not a share page), and the server can share. */
+export const canShare = () => !!app.user && !api.shareId && !!app.info?.features.includes('share');
+
+/** S: share the item under the cursor (or the selection's first item). */
+export function shareKey() {
+  if (!canShare()) return;
+  const it = app.targets()[0];
+  if (it) openShare(api.join(app.path, it.name), it.name, it.kind === 'dir');
+  else shareHere();
+}
+export function shareHere() {
+  if (canShare() && !app.virtual) openShare(app.path, app.path.split('/').pop() || app.rootName, true);
+}
+
 /** P: pin the folder under the cursor, or the open folder when the cursor is on a file. */
 export function pinKey() {
+  if (api.shareId) return;
   const it = app.items[app.cur];
   if (it?.kind === 'dir') return togglePin(api.join(app.path, it.name), it.name);
   if (app.path && !app.virtual) togglePin(app.path, app.path.split('/').pop()!);
@@ -213,7 +229,8 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   items.push({ label: one?.kind === 'file' ? 'Download' : 'Download as zip', icon: one?.kind === 'file' ? Download : FileArchive, kbd: 'D', run: downloadTargets });
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });
-  if (one?.kind === 'dir') {
+  if (one && canShare()) items.push({ label: 'Share…', icon: Share2, kbd: 'S', run: () => openShare(api.join(app.path, one.name), one.name, one.kind === 'dir') });
+  if (one?.kind === 'dir' && !api.shareId) {
     const p = api.join(app.path, one.name);
     items.push({ label: isPinned(p) ? 'Unpin from sidebar' : 'Pin to sidebar', icon: isPinned(p) ? PinOff : Pin, kbd: 'P', run: () => togglePin(p, one.name) });
   }
@@ -236,7 +253,8 @@ export function bgMenu(x: number, y: number) {
       { label: 'Refresh', icon: RefreshCw, kbd: 'R', run: () => refresh() },
       { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
       { label: 'Download folder as zip', icon: FileArchive, disabled: !app.perms.read || app.virtual, run: downloadFolder },
-      ...(app.path && !app.virtual
+      ...(canShare() && !app.virtual ? [{ label: 'Share this folder…', icon: Share2, run: shareHere }] : []),
+      ...(app.path && !app.virtual && !api.shareId
         ? [{ label: isPinned(app.path) ? 'Unpin this folder' : 'Pin this folder', icon: isPinned(app.path) ? PinOff : Pin, run: () => togglePin(app.path, app.path.split('/').pop()!) }]
         : []),
     ],

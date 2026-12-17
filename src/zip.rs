@@ -20,10 +20,19 @@ use axum::{
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
-use super::{AppState, denied, identify};
-use crate::{error::ApiError, paths, vfs::normalize, zipout::{ZipOut, dos_time}};
+use super::{AppState, denied, identify, perms_at, share::Grant};
+use crate::{
+    error::ApiError,
+    paths,
+    vfs::normalize,
+    zipout::{ZipOut, dos_time},
+};
 
-pub async fn zip(State(s): State<AppState>, RawQuery(q): RawQuery, req: Request) -> Result<Response, ApiError> {
+pub async fn zip(
+    State(s): State<AppState>,
+    RawQuery(q): RawQuery,
+    req: Request,
+) -> Result<Response, ApiError> {
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
     let mut dir = String::new();
@@ -37,10 +46,21 @@ pub async fn zip(State(s): State<AppState>, RawQuery(q): RawQuery, req: Request)
     }
     let url = normalize(&dir).ok_or(ApiError::BadPath)?;
     let (vol, rel) = s.vfs.locate(&url).ok_or(ApiError::NotFound)?;
-    let p = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+    let p = perms_at(&s, &parts, &user, vol, &url);
+    // A file share zips only its file, never the folder around it.
+    if let Some(only) = parts.extensions.get::<Grant>().and_then(|g| g.only.clone()) {
+        names.retain(|n| *n == only);
+        if names.is_empty() {
+            names.push(only);
+        }
+    }
     // Same answers as the listing: a zip would list the folder.
     if !p.read {
-        return Err(if p.get { ApiError::GetOnly } else { denied(&user) });
+        return Err(if p.get {
+            ApiError::GetOnly
+        } else {
+            denied(&user)
+        });
     }
     let base = paths::resolve(&vol.root, &rel)?;
     if !base.is_dir() {
@@ -61,13 +81,19 @@ pub async fn zip(State(s): State<AppState>, RawQuery(q): RawQuery, req: Request)
     }
     let file = match (names.len(), names.first()) {
         (1, Some(n)) => n.clone(),
-        _ => base.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| vol.name.clone()),
+        _ => base
+            .file_name()
+            .map(|x| x.to_string_lossy().into_owned())
+            .unwrap_or_else(|| vol.name.clone()),
     };
 
     let (tx, rx) = mpsc::channel::<io::Result<Vec<u8>>>(8);
     let vfs = s.clone();
     tokio::task::spawn_blocking(move || {
-        let out = Chan { tx: tx.clone(), buf: Vec::with_capacity(CHUNK) };
+        let out = Chan {
+            tx: tx.clone(),
+            buf: Vec::with_capacity(CHUNK),
+        };
         let mut z = ZipOut::new(out);
         let res = (|| {
             for (abs, name, url) in &roots {
@@ -84,7 +110,13 @@ pub async fn zip(State(s): State<AppState>, RawQuery(q): RawQuery, req: Request)
     tracing::info!(dir = %url, items = names.len(), user = ?user, "zip");
     Ok(Response::builder()
         .header(header::CONTENT_TYPE, "application/zip")
-        .header(header::CONTENT_DISPOSITION, format!("attachment; filename*=UTF-8''{}", pct(&format!("{file}.zip"))))
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!(
+                "attachment; filename*=UTF-8''{}",
+                pct(&format!("{file}.zip"))
+            ),
+        )
         .header(header::CACHE_CONTROL, "no-store")
         .body(Body::from_stream(ReceiverStream::new(rx)))
         .expect("valid response"))
@@ -92,12 +124,23 @@ pub async fn zip(State(s): State<AppState>, RawQuery(q): RawQuery, req: Request)
 
 const CHUNK: usize = 256 * 1024;
 
-fn add<W: Write>(s: &AppState, z: &mut ZipOut<W>, abs: &Path, name: &str, url: &str) -> io::Result<()> {
+fn add<W: Write>(
+    s: &AppState,
+    z: &mut ZipOut<W>,
+    abs: &Path,
+    name: &str,
+    url: &str,
+) -> io::Result<()> {
     let meta = std::fs::symlink_metadata(abs)?;
     if meta.file_type().is_symlink() {
         return Ok(());
     }
-    let secs = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let secs = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let when = dos_time(secs);
     if meta.is_dir() {
         if !name.is_empty() {
@@ -111,17 +154,30 @@ fn add<W: Write>(s: &AppState, z: &mut ZipOut<W>, abs: &Path, name: &str, url: &
             .collect();
         kids.sort();
         for (n, p) in kids {
-            let inner = if name.is_empty() { n.clone() } else { format!("{name}/{n}") };
+            let inner = if name.is_empty() {
+                n.clone()
+            } else {
+                format!("{name}/{n}")
+            };
             add(s, z, &p, &inner, &join(url, &n))?;
         }
     } else if meta.is_file() {
-        z.file(name, when, meta.len(), std::fs::File::open(abs)?.take(meta.len()))?;
+        z.file(
+            name,
+            when,
+            meta.len(),
+            std::fs::File::open(abs)?.take(meta.len()),
+        )?;
     }
     Ok(())
 }
 
 fn join(a: &str, b: &str) -> String {
-    if a.is_empty() { b.to_string() } else { format!("{a}/{b}") }
+    if a.is_empty() {
+        b.to_string()
+    } else {
+        format!("{a}/{b}")
+    }
 }
 
 /// Sends bytes to the response in CHUNK-sized pieces. A closed channel means the client went away.
@@ -141,15 +197,23 @@ impl Write for Chan {
     fn flush(&mut self) -> io::Result<()> {
         if !self.buf.is_empty() {
             let out = std::mem::replace(&mut self.buf, Vec::with_capacity(CHUNK));
-            self.tx.blocking_send(Ok(out)).map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "client left"))?;
+            self.tx
+                .blocking_send(Ok(out))
+                .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "client left"))?;
         }
         Ok(())
     }
 }
 
 /// Percent-encode for a Content-Disposition filename*.
-fn pct(s: &str) -> String {
+pub(crate) fn pct(s: &str) -> String {
     s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
         .collect()
 }

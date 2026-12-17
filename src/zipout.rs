@@ -35,7 +35,11 @@ fn le64(h: &mut Vec<u8>, v: u64) {
 
 impl<W: Write> ZipOut<W> {
     pub fn new(w: W) -> Self {
-        Self { w, pos: 0, entries: Vec::new() }
+        Self {
+            w,
+            pos: 0,
+            entries: Vec::new(),
+        }
     }
 
     fn put(&mut self, b: &[u8]) -> io::Result<()> {
@@ -69,15 +73,37 @@ impl<W: Write> ZipOut<W> {
     }
 
     pub fn dir(&mut self, name: &str, when: (u16, u16)) -> io::Result<()> {
-        let e = Entry { name: name.into(), when, crc: 0, size: 0, offset: self.pos, dir: true, z64: false };
+        let e = Entry {
+            name: name.into(),
+            when,
+            crc: 0,
+            size: 0,
+            offset: self.pos,
+            dir: true,
+            z64: false,
+        };
         self.local(&e)?;
         self.entries.push(e);
         Ok(())
     }
 
     /// `len` is the expected size (picks zip64); the real size is what `r` yields.
-    pub fn file(&mut self, name: &str, when: (u16, u16), len: u64, mut r: impl Read) -> io::Result<()> {
-        let mut e = Entry { name: name.into(), when, crc: 0, size: 0, offset: self.pos, dir: false, z64: len >= Z64 };
+    pub fn file(
+        &mut self,
+        name: &str,
+        when: (u16, u16),
+        len: u64,
+        mut r: impl Read,
+    ) -> io::Result<()> {
+        let mut e = Entry {
+            name: name.into(),
+            when,
+            crc: 0,
+            size: 0,
+            offset: self.pos,
+            dir: false,
+            z64: len >= Z64,
+        };
         self.local(&e)?;
         let mut crc = crc32fast::Hasher::new();
         let mut buf = vec![0u8; BUF];
@@ -123,7 +149,11 @@ impl<W: Write> ZipOut<W> {
             le16(&mut h, e.when.0);
             le16(&mut h, e.when.1);
             le32(&mut h, e.crc);
-            let (sz, off) = if big { (u32::MAX, u32::MAX) } else { (e.size as u32, e.offset as u32) };
+            let (sz, off) = if big {
+                (u32::MAX, u32::MAX)
+            } else {
+                (e.size as u32, e.offset as u32)
+            };
             le32(&mut h, sz);
             le32(&mut h, sz);
             le16(&mut h, e.name.len() as u16);

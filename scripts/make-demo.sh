@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=${1:-data/demo}
-rm -rf "$D" "$D-family" "$D-private"; mkdir -p "$D-family" "$D-private/noor"; mkdir -p "$D"/{Photos/2025,Photos/2026,Music,Videos,Projects/rs-copyparty,Empty,"Deep/one/two/three/four/five"}
+rm -rf "$D" "$D-family" "$D-private" "$(dirname "$D")/shares.json"; mkdir -p "$D-family" "$D-private/noor"; mkdir -p "$D"/{Photos/2025,Photos/2026,Music,Videos,Projects/rs-copyparty,Empty,"Deep/one/two/three/four/five"}
 ff() { ffmpeg -loglevel error -y "$@"; }
 i=0
 for n in cat-on-sofa sunset-goa eid-family-portrait-with-everyone-in-the-garden IMG_2041 IMG_2042; do

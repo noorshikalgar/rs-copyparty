@@ -53,15 +53,29 @@ mod tests {
     fn normal_paths_resolve() {
         let (_d, r) = root();
         assert_eq!(resolve(&r, "").unwrap(), r);
-        assert_eq!(resolve(&r, "a/b/f.txt").unwrap(), r.join("a").join("b").join("f.txt"));
+        assert_eq!(
+            resolve(&r, "a/b/f.txt").unwrap(),
+            r.join("a").join("b").join("f.txt")
+        );
         assert_eq!(resolve(&r, "/a//./b/").unwrap(), r.join("a").join("b"));
     }
 
     #[test]
     fn escapes_are_rejected() {
         let (_d, r) = root();
-        for bad in ["..", "a/../..", "a/..", "../etc/passwd", "a\\..\\..", "C:", "C:\\Windows"] {
-            assert!(matches!(resolve(&r, bad), Err(ApiError::BadPath)), "{bad} should be rejected");
+        for bad in [
+            "..",
+            "a/../..",
+            "a/..",
+            "../etc/passwd",
+            "a\\..\\..",
+            "C:",
+            "C:\\Windows",
+        ] {
+            assert!(
+                matches!(resolve(&r, bad), Err(ApiError::BadPath)),
+                "{bad} should be rejected"
+            );
         }
     }
 
@@ -70,7 +84,10 @@ mod tests {
         let (_d, r) = root();
         std::fs::write(r.join(".env"), "secret").unwrap();
         assert!(matches!(resolve(&r, ".env"), Err(ApiError::NotFound)));
-        assert!(matches!(resolve(&r, "a/.git/config"), Err(ApiError::NotFound)));
+        assert!(matches!(
+            resolve(&r, "a/.git/config"),
+            Err(ApiError::NotFound)
+        ));
     }
 
     #[test]

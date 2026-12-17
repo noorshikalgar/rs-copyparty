@@ -40,7 +40,9 @@ pub fn valid_name(n: &str) -> bool {
         && n.len() <= 255
         && !n.starts_with('.')
         && !n.ends_with(['.', ' '])
-        && !n.chars().any(|c| c.is_control() || "/\\<>:\"|?*".contains(c))
+        && !n
+            .chars()
+            .any(|c| c.is_control() || "/\\<>:\"|?*".contains(c))
 }
 
 #[derive(Deserialize)]
@@ -125,28 +127,56 @@ fn finish(part: &Path, dir: &Path, name: &str, lmod: Option<u64>) -> std::io::Re
 
 impl Uploads {
     /// Start or resume. `dir` is the canonical target folder, already permission-checked.
-    pub fn handshake(&self, owner: Option<String>, dir: PathBuf, h: Handshake, free: Option<u64>) -> Result<HandshakeReply, ApiError> {
+    pub fn handshake(
+        &self,
+        owner: Option<String>,
+        dir: PathBuf,
+        h: Handshake,
+        free: Option<u64>,
+    ) -> Result<HandshakeReply, ApiError> {
         if !valid_name(&h.name) {
             return Err(ApiError::BadName);
         }
         let chunk = chunk_size(h.size);
         if h.hashes.len() as u64 != h.size.div_ceil(chunk)
-            || h.hashes.iter().any(|x| x.len() != 64 || !x.bytes().all(|b| b.is_ascii_hexdigit()))
+            || h.hashes
+                .iter()
+                .any(|x| x.len() != 64 || !x.bytes().all(|b| b.is_ascii_hexdigit()))
         {
-            return Err(ApiError::BadRequest("Chunk hashes don’t match the file size.".into()));
+            return Err(ApiError::BadRequest(
+                "Chunk hashes don’t match the file size.".into(),
+            ));
         }
         let mut map = self.map.lock().unwrap();
-        if let Some((id, up)) = map
-            .iter()
-            .find(|(_, u)| u.owner == owner && u.dir == dir && u.asked == h.name && u.size == h.size && u.hashes == h.hashes)
-        {
-            let need = up.got.iter().enumerate().filter(|(_, g)| !**g).map(|(i, _)| i).collect();
-            return Ok(HandshakeReply { id: id.clone(), name: up.name.clone(), chunk, need });
+        if let Some((id, up)) = map.iter().find(|(_, u)| {
+            u.owner == owner
+                && u.dir == dir
+                && u.asked == h.name
+                && u.size == h.size
+                && u.hashes == h.hashes
+        }) {
+            let need = up
+                .got
+                .iter()
+                .enumerate()
+                .filter(|(_, g)| !**g)
+                .map(|(i, _)| i)
+                .collect();
+            return Ok(HandshakeReply {
+                id: id.clone(),
+                name: up.name.clone(),
+                chunk,
+                need,
+            });
         }
         if free.is_some_and(|f| f < h.size) {
             return Err(ApiError::NoSpace);
         }
-        let reserved: Vec<&str> = map.values().filter(|u| u.dir == dir).map(|u| u.name.as_str()).collect();
+        let reserved: Vec<&str> = map
+            .values()
+            .filter(|u| u.dir == dir)
+            .map(|u| u.name.as_str())
+            .collect();
         let name = free_name(&dir, &h.name, &reserved);
         let id = token();
         let part = dir.join(format!(".{name}.{}.part", &id[..8]));
@@ -154,43 +184,90 @@ impl Uploads {
         if h.size == 0 {
             std::fs::File::create(&part)?;
             let name = finish(&part, &dir, &name, h.lmod)?;
-            return Ok(HandshakeReply { id, name, chunk, need: vec![] });
+            return Ok(HandshakeReply {
+                id,
+                name,
+                chunk,
+                need: vec![],
+            });
         }
         let f = std::fs::File::create(&part)?;
         f.set_len(h.size)?;
         let n = h.hashes.len();
-        map.insert(id.clone(), Up { owner, dir, asked: h.name, name: name.clone(), size: h.size, chunk, lmod: h.lmod, hashes: h.hashes, got: vec![false; n], part });
-        Ok(HandshakeReply { id, name, chunk, need: (0..n).collect() })
+        map.insert(
+            id.clone(),
+            Up {
+                owner,
+                dir,
+                asked: h.name,
+                name: name.clone(),
+                size: h.size,
+                chunk,
+                lmod: h.lmod,
+                hashes: h.hashes,
+                got: vec![false; n],
+                part,
+            },
+        );
+        Ok(HandshakeReply {
+            id,
+            name,
+            chunk,
+            need: (0..n).collect(),
+        })
     }
 
     /// Store chunk `i`. Blocking file IO: call from spawn_blocking.
-    pub fn chunk(&self, owner: &Option<String>, id: &str, i: usize, data: &[u8]) -> Result<ChunkReply, ApiError> {
+    pub fn chunk(
+        &self,
+        owner: &Option<String>,
+        id: &str,
+        i: usize,
+        data: &[u8],
+    ) -> Result<ChunkReply, ApiError> {
         let (part, offset, name) = {
             let map = self.map.lock().unwrap();
-            let up = map.get(id).filter(|u| &u.owner == owner).ok_or(ApiError::UploadGone)?;
+            let up = map
+                .get(id)
+                .filter(|u| &u.owner == owner)
+                .ok_or(ApiError::UploadGone)?;
             let start = i as u64 * up.chunk;
             let want = up.chunk.min(up.size.saturating_sub(start));
             if i >= up.hashes.len() || data.len() as u64 != want {
-                return Err(ApiError::BadRequest("That chunk has the wrong size.".into()));
+                return Err(ApiError::BadRequest(
+                    "That chunk has the wrong size.".into(),
+                ));
             }
             if up.got[i] {
-                return Ok(ChunkReply { done: false, name: up.name.clone() });
+                return Ok(ChunkReply {
+                    done: false,
+                    name: up.name.clone(),
+                });
             }
             if blake3::hash(data).to_hex().as_str() != up.hashes[i] {
                 return Err(ApiError::HashMismatch);
             }
             (up.part.clone(), start, up.name.clone())
         };
-        let mut f = std::fs::OpenOptions::new().write(true).open(&part).map_err(|_| ApiError::UploadGone)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&part)
+            .map_err(|_| ApiError::UploadGone)?;
         f.seek(SeekFrom::Start(offset))?;
         f.write_all(data)?;
         drop(f);
 
         let done = {
             let mut map = self.map.lock().unwrap();
-            let Some(up) = map.get_mut(id) else { return Err(ApiError::UploadGone) };
+            let Some(up) = map.get_mut(id) else {
+                return Err(ApiError::UploadGone);
+            };
             up.got[i] = true;
-            if up.got.iter().all(|g| *g) { map.remove(id) } else { None }
+            if up.got.iter().all(|g| *g) {
+                map.remove(id)
+            } else {
+                None
+            }
         };
         match done {
             Some(up) => {
@@ -230,7 +307,9 @@ mod tests {
 
     #[test]
     fn names() {
-        for bad in ["", ".env", "a/b", "a\\b", "con:", "x?", "trail.", "trail ", "\u{7}"] {
+        for bad in [
+            "", ".env", "a/b", "a\\b", "con:", "x?", "trail.", "trail ", "\u{7}",
+        ] {
             assert!(!valid_name(bad), "{bad:?}");
         }
         assert!(valid_name("ईद photo (1).jpg"));

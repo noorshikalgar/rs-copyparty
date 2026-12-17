@@ -1,5 +1,10 @@
 // Talks to the Rust server. Every failure becomes an ApiError with a stable code the UI can explain.
 
+/** Share mode: the page is /s/<id>/…; paths are relative to the share and everything is read-only. */
+export const shareId: string | null = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)(?:\/|$)/)?.[1] ?? null;
+const PAGE = shareId ? `/s/${shareId}` : '';
+const API = shareId ? `/api/s/${shareId}` : '/api';
+
 export type Kind = 'dir' | 'file';
 export interface Entry {
   name: string;
@@ -56,7 +61,7 @@ export class ApiError extends Error {
   }
 }
 
-async function json<T>(url: string, signal?: AbortSignal, init: RequestInit = {}): Promise<T> {
+export async function json<T>(url: string, signal?: AbortSignal, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, { signal, ...init, headers: { accept: 'application/json', ...init.headers } });
@@ -78,7 +83,24 @@ async function json<T>(url: string, signal?: AbortSignal, init: RequestInit = {}
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export const getInfo = () => json<Info>('/api/info');
+export async function getInfo(): Promise<Info> {
+  if (!shareId) return json<Info>('/api/info');
+  // A share looks like one read-only volume named after what was shared.
+  const { visit } = await import('./share.svelte');
+  try {
+    const s = await json<import('./share.svelte').ShareInfo>(`/api/s/${shareId}`);
+    visit.info = s;
+    visit.error = null;
+    return {
+      version: '', user: null, accounts: false,
+      features: ['upload', 'mkdir', 'move', 'delete', 'zip', 'thumbs'],
+      volumes: [{ url: '', name: s.name, perms: { ...NO_PERMS, read: true, get: true }, free: null, total: null }],
+    };
+  } catch (e) {
+    visit.error = e as ApiError;
+    throw e;
+  }
+}
 export const login = (username: string, password: string) =>
   json<void>('/api/login', undefined, {
     method: 'POST',
@@ -88,29 +110,29 @@ export const login = (username: string, password: string) =>
 /** POST JSON to the API; errors become ApiError with the server's own words. */
 /** Zip of `names` in folder `dir` (all of it when empty). */
 export const zipUrl = (dir: string, names: string[]) =>
-  '/api/zip?' + new URLSearchParams([['dir', dir], ...names.map((n) => ['n', n])]).toString();
+  `${API}/zip?` + new URLSearchParams([['dir', dir], ...names.map((n) => ['n', n])]).toString();
 
 export const post = <T>(url: string, body: unknown) =>
   json<T>(url, undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const logout = () => json<void>('/api/logout', undefined, { method: 'POST' });
 export const ls = (path: string, signal?: AbortSignal) =>
-  json<Listing>(`/api/ls?path=${encodeURIComponent(path)}`, signal);
+  json<Listing>(`${API}/ls?path=${encodeURIComponent(path)}`, signal);
 
 /** "Photos/Eid 2026" → "/Photos/Eid%202026" */
 export const fileUrl = (path: string) =>
-  '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  PAGE + '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 const THUMBABLE = /\.(jpe?g|jfif|png|gif|webp|bmp)$/i;
 /** Small server-made preview of an image (sizes 320 or 640); other images load whole. `m` busts the cache on change. */
 export const thumbUrl = (path: string, s: 320 | 640, m?: number | null) =>
-  THUMBABLE.test(path) ? `/api/thumb?${new URLSearchParams({ path, s: String(s), m: String(m ?? 0) })}` : fileUrl(path);
+  THUMBABLE.test(path) ? `${API}/thumb?${new URLSearchParams({ path, s: String(s), m: String(m ?? 0) })}` : fileUrl(path);
 /** Folder URLs end in "/" so relative links and copy-paste behave. */
-export const dirUrl = (path: string) => (path ? fileUrl(path) + '/' : '/');
+export const dirUrl = (path: string) => (path ? fileUrl(path) + '/' : PAGE + '/');
 export const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 export const parent = (path: string) => path.split('/').slice(0, -1).join('/');
 export const baseName = (path: string) => path.split('/').pop() ?? '';
 
 export function pathFromLocation(): string {
-  const parts = location.pathname.split('/').filter(Boolean);
+  const parts = location.pathname.split('/').filter(Boolean).slice(shareId ? 2 : 0);
   try {
     return parts.map(decodeURIComponent).join('/');
   } catch {
