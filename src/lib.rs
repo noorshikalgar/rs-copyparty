@@ -128,6 +128,9 @@ pub struct Volume {
     pub url: String,
     pub name: String,
     pub perms: Perms,
+    /// Sidebar section label, if the config gives one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
     /// Free and total bytes on the disk holding the volume, if the OS says.
     pub free: Option<u64>,
     pub total: Option<u64>,
@@ -146,18 +149,18 @@ pub struct Info {
 async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, ApiError> {
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
-    let vols: Vec<(String, String, Perms, PathBuf)> = s
+    let vols: Vec<(String, String, Perms, PathBuf, Option<String>)> = s
         .vfs
         .visible_volumes(user.as_deref(), &s.auth.groups)
         .into_iter()
-        .map(|(v, p)| (v.url.clone(), v.name.clone(), p, v.root.clone()))
+        .map(|(v, p)| (v.url.clone(), v.name.clone(), p, v.root.clone(), v.section.clone()))
         .collect();
     let volumes = tokio::task::spawn_blocking(move || {
         let disks = sysinfo::Disks::new_with_refreshed_list();
         vols.into_iter()
-            .map(|(url, name, perms, root)| {
+            .map(|(url, name, perms, root, section)| {
                 let space = disk_space(&disks, &root);
-                Volume { url, name, perms, free: space.map(|x| x.0), total: space.map(|x| x.1) }
+                Volume { url, name, perms, section, free: space.map(|x| x.0), total: space.map(|x| x.1) }
             })
             .collect()
     })

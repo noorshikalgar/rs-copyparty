@@ -2,6 +2,14 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (pins + sections)
+- Sections: from the config (`section = "Family"` on a volume). Admin decides, everyone sees the same; not editable in the UI.
+- Pins: personal, per user, in this browser (localStorage `rcp.pins.<user>`); move server-side with P8 (stored sessions).
+  Folders only. P, right-click "Pin to sidebar", or background menu "Pin this folder".
+- A pin can sit under Pinned, under a config section, or under a new section the user names (theirs only).
+- Order: Pinned, Volumes (no section), then sections in config order, then the user's own. Headers collapse; remembered per user.
+- Rejected: drag-to-pin and reordering (later), sections stored on the server for everyone (needs admin UI, P11).
+
 ## 2026-12-17 (P5 file ops, details, Docker)
 - Rename (F2, selects name without extension), Move (M: type-to-filter picker of folders seen this session), Delete (Del).
 - Delete never erases: `<volume>/.trash/<id>/<name>` + `.origin`; toast Undo (Ctrl Z) restores, renaming if the name got taken.

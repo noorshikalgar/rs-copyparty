@@ -67,6 +67,8 @@ struct VolumeFile {
     url: String,
     path: PathBuf,
     name: Option<String>,
+    /// Sidebar section label, e.g. "Family". Volumes with the same label are listed together.
+    section: Option<String>,
     #[serde(default)]
     access: BTreeMap<String, Vec<String>>,
 }
@@ -98,7 +100,7 @@ pub fn quick(path: &Path) -> anyhow::Result<Settings> {
     Ok(Settings {
         bind: None,
         port: None,
-        vfs: Vfs::new(vec![Volume { url: String::new(), name: display_name(&root), root, access: Access::public_read() }]),
+        vfs: Vfs::new(vec![Volume { url: String::new(), name: display_name(&root), root, section: None, access: Access::public_read() }]),
         users: HashMap::new(),
         groups: Groups::new(),
         auth: AuthConfig::default(),
@@ -192,6 +194,7 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
             name: v.name.clone().unwrap_or_else(|| if url.is_empty() { display_name(&root) } else { url.rsplit('/').next().unwrap_or(&url).to_string() }),
             url,
             root,
+            section: v.section.as_deref().map(str::trim).filter(|x| !x.is_empty()).map(String::from),
             access: Access { grants },
         });
     }

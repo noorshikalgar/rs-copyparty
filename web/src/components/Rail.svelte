@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
+  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown } from '@lucide/svelte';
+  import { pins, loadPins, groups, toggleSection, pinMenu } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
@@ -34,6 +35,21 @@
     card = null;
   }
 
+  $effect(() => {
+    void app.user;
+    if (app.info) loadPins();
+  });
+  const list = $derived(app.info ? groups(app.info.volumes) : []);
+  // A pin is "current" when it is the deepest match for the folder on screen (a volume match loses to a deeper pin).
+  const curPin = $derived(
+    pins.list.filter((p) => app.path === p.path || app.path.startsWith(p.path + '/')).sort((a, b) => b.path.length - a.path.length)[0]?.path,
+  );
+  function onPinMenu(e: MouseEvent, p: (typeof pins.list)[number]) {
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    pinMenu(p, e.detail === 0 ? r.right - 8 : e.clientX, e.detail === 0 ? r.bottom : e.clientY, { fromKey: e.detail === 0 });
+  }
+
   function accountMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openMenu([{ label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
@@ -65,11 +81,20 @@
     {/if}
   </div>
 
-  {#if mini}<div class="rule" aria-hidden="true"></div>{:else}<div class="sec">Volumes</div>{/if}
   {#if app.info}
-    {#each app.info.volumes as v (v.url)}
+    {#each list as g (g.label)}
+    {@const label = g.label || 'Volumes'}
+    {@const shut = pins.closed.includes(label)}
+    {#if mini}<div class="rule" aria-hidden="true"></div>
+    {:else}
+      <button class="sec" aria-expanded={!shut} onclick={() => toggleSection(label)} data-tip={shut ? `Show ${label}` : `Hide ${label}`}>
+        <span class="grow">{label}</span><span class="chev" class:shut><ChevronDown size={14} strokeWidth={2} /></span>
+      </button>
+    {/if}
+    {#if mini || !shut}
+    {#each g.volumes as v (v.url)}
       {@const ro = !v.perms.write && (v.perms.read || v.perms.get)}
-      <button class="nav-i" aria-current={v.url === vol?.url} onclick={() => go(v.url)}
+      <button class="nav-i" aria-current={v.url === vol?.url && !curPin} onclick={() => go(v.url)}
         data-tip={mini ? (ro ? `${v.name} · Read-only` : v.name) : '/' + v.url} aria-label={mini ? v.name : undefined}>
         <span class="ic"><HardDrive size={16} strokeWidth={1.75} />{#if mini && ro}<i class="badge" aria-hidden="true"><Lock size={9} strokeWidth={2.75} /></i>{/if}</span>
         {#if !mini}
@@ -77,6 +102,15 @@
           {#if ro}<span class="meta" data-tip={roTip(v.name)}><Lock size={13} strokeWidth={2} />Read-only</span>{/if}
         {/if}
       </button>
+    {/each}
+    {#each g.pins as p (p.path)}
+      <button class="nav-i" aria-current={p.path === curPin} onclick={() => go(p.path)} oncontextmenu={(e) => onPinMenu(e, p)}
+        data-tip={mini ? p.name : '/' + p.path} aria-label={mini ? p.name : undefined}>
+        <span class="ic pin"><Folder size={16} strokeWidth={1.75} /></span>
+        {#if !mini}<span class="grow trunc">{p.name}</span>{/if}
+      </button>
+    {/each}
+    {/if}
     {:else}
       {#if !mini}<p class="none">{app.user ? 'Your account has no volumes yet.' : 'Nothing is shared with visitors.'}</p>{/if}
     {/each}
@@ -153,7 +187,15 @@
   }
   .logo :global(svg) { stroke: url(#rcp-sun); filter: drop-shadow(0 0 1.5px rgba(214, 40, 24, 0.45)); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sec { font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 16px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .sec { display: flex; align-items: center; width: 100%; font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 14px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; border-radius: var(--r2); flex: none; }
+  .sec:hover { color: var(--text2); }
+  .sec:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .chev { display: grid; opacity: 0; transition: rotate 0.15s, opacity 0.15s; }
+  .sec:hover .chev, .sec:focus-visible .chev, .chev.shut { opacity: 1; }
+  .chev.shut { rotate: -90deg; }
+  .ic.pin { color: var(--folder, var(--text2)); }
+  .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
   .rule { height: 1px; background: var(--line); margin: 4px 6px 8px; }
   .nav-i { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: var(--r2); color: var(--text2); text-align: left; width: 100%; flex: none; }
   .nav-i:hover { background: var(--hover); color: var(--text); }
