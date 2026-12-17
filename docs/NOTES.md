@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (uploads survive a restart)
+- Unfinished uploads saved to `<state>/uploads.json` (tmp+rename, under the map lock so writes don't reorder).
+  On start, entries whose .part is gone are dropped. Same id after restart → open tabs just carry on.
+- Client: server away (offline, 502/503/504) → retry ~2 min (backoff capped 10 s) instead of 7.5 s.
+- Not done: resuming after the *browser* closes needs the File again; re-dropping the same file resumes (handshake
+  matches name+size+hashes). An IndexedDB list of "unfinished, drop again" is left out on purpose: low value.
+
 ## 2026-12-18 (drag to pin)
 - Folder rows are draggable: drop on the sidebar = pin (into the section under the pointer; volumes area = Pinned).
   Drop on a pin = insert line above/below by pointer half. Pins drag to reorder / change section.
