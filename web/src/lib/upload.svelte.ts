@@ -181,10 +181,12 @@ async function run(j: Job) {
         } catch (e) {
           const a = e as ApiError;
           if ((e as Error).name === 'AbortError') throw e;
-          // Damaged on the way, or the network blinked: try again a few times, waiting longer each time.
-          const retry = a.offline || a.code === 'hash_mismatch' || a.status >= 500;
-          if (!retry || attempt >= 4) throw e;
-          await new Promise((f) => setTimeout(f, 500 * 2 ** attempt));
+          // Damaged on the way: a few tries. Server away (restart, proxy 502/503, Wi-Fi gone): keep trying for
+          // about two minutes; the server keeps unfinished uploads across a restart, so this carries on.
+          const away = a.offline || a.status === 502 || a.status === 503 || a.status === 504;
+          const retry = away || a.code === 'hash_mismatch' || a.status >= 500;
+          if (!retry || attempt >= (away ? 16 : 4)) throw e;
+          await new Promise((f) => setTimeout(f, Math.min(10_000, 500 * 2 ** attempt)));
         }
       }
     };

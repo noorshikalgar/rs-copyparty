@@ -78,7 +78,7 @@ pub fn app_with(s: Settings) -> Router {
         index,
         vfs: Arc::new(s.vfs),
         auth: Arc::new(Auth::new(s.users, s.groups, s.auth).with_store(s.state.as_deref())),
-        uploads: Arc::default(),
+        uploads: Arc::new(upload::Uploads::load(s.state.as_deref())),
         thumbs: Arc::default(),
         state: s.state.clone().map(Arc::new),
         shares: Arc::new(share::Shares::load(s.state)),

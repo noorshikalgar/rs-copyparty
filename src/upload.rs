@@ -8,6 +8,9 @@
 //! 3. When the last chunk lands, the part file is renamed into place and gets the original date.
 //!
 //! A name that is taken gets " (1)", " (2)"… so an upload never overwrites anything.
+//!
+//! Unfinished uploads are kept in `<state>/uploads.json`, so after a server restart the browser carries on
+//! (same id, only the missing chunks). An entry whose `.part` file is gone (janitor, manual delete) is dropped.
 
 use std::{
     collections::HashMap,
@@ -72,6 +75,7 @@ pub struct ChunkReply {
     pub name: String,
 }
 
+#[derive(Serialize, Deserialize)]
 struct Up {
     owner: Option<String>,
     dir: PathBuf,
@@ -88,6 +92,7 @@ struct Up {
 #[derive(Default)]
 pub struct Uploads {
     map: Mutex<HashMap<String, Up>>,
+    file: Option<PathBuf>,
 }
 
 fn token() -> String {
@@ -126,6 +131,42 @@ fn finish(part: &Path, dir: &Path, name: &str, lmod: Option<u64>) -> std::io::Re
 }
 
 impl Uploads {
+    /// Unfinished uploads from the last run (none without a state folder).
+    pub fn load(dir: Option<&Path>) -> Uploads {
+        let file = dir.map(|d| d.join("uploads.json"));
+        let mut map: HashMap<String, Up> = file
+            .as_ref()
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        map.retain(|_, u| u.part.is_file() && u.got.len() == u.hashes.len());
+        if !map.is_empty() {
+            tracing::info!(
+                count = map.len(),
+                "unfinished uploads kept from the last run"
+            );
+        }
+        let up = Uploads {
+            map: Mutex::new(map),
+            file,
+        };
+        up.save(&up.map.lock().unwrap());
+        up
+    }
+
+    /// Write the unfinished list (tmp + rename). Called with the map locked, so writes never reorder.
+    fn save(&self, map: &HashMap<String, Up>) {
+        let Some(f) = &self.file else { return };
+        let tmp = f.with_extension("json.tmp");
+        let res = serde_json::to_vec(map)
+            .map_err(std::io::Error::other)
+            .and_then(|b| std::fs::write(&tmp, b))
+            .and_then(|_| std::fs::rename(&tmp, f));
+        if let Err(e) = res {
+            tracing::warn!(error = %e, "could not save the upload list");
+        }
+    }
+
     /// Start or resume. `dir` is the canonical target folder, already permission-checked.
     pub fn handshake(
         &self,
@@ -209,6 +250,7 @@ impl Uploads {
                 part,
             },
         );
+        self.save(&map);
         Ok(HandshakeReply {
             id,
             name,
@@ -263,11 +305,13 @@ impl Uploads {
                 return Err(ApiError::UploadGone);
             };
             up.got[i] = true;
-            if up.got.iter().all(|g| *g) {
+            let done = if up.got.iter().all(|g| *g) {
                 map.remove(id)
             } else {
                 None
-            }
+            };
+            self.save(&map);
+            done
         };
         match done {
             Some(up) => {
@@ -283,7 +327,11 @@ impl Uploads {
         let up = {
             let mut map = self.map.lock().unwrap();
             match map.get(id) {
-                Some(u) if &u.owner == owner => map.remove(id),
+                Some(u) if &u.owner == owner => {
+                    let up = map.remove(id);
+                    self.save(&map);
+                    up
+                }
                 _ => None,
             }
         };

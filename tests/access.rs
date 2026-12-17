@@ -1155,3 +1155,46 @@ async fn admins_see_and_remove_links_on_their_volumes_and_themes_load_from_the_f
     assert_eq!(t[1]["name"], "Forest");
     assert_eq!(t[1]["colors"]["accent"], "#4ade80");
 }
+
+#[tokio::test]
+async fn an_unfinished_upload_carries_on_after_a_server_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join("files")).unwrap();
+    let cfg = "[users]\nnoor = \"noor-pw\"\n[[volume]]\nurl = \"/\"\npath = \"files\"\naccess = { rw = [\"noor\"] }\n";
+    let start = || {
+        let mut s = rs_copyparty::config::parse(cfg, r).unwrap();
+        s.state = Some(r.join("state"));
+        rs_copyparty::app_with(s)
+    };
+    let data: Vec<u8> = (0..(3 * 1024 * 1024 / 2))
+        .map(|i| (i % 251) as u8)
+        .collect();
+    let c = rs_copyparty::upload::chunk_size(data.len() as u64) as usize;
+    let shake = serde_json::json!({ "dir": "", "name": "big.bin", "size": data.len(), "hashes": hashes(&data) });
+    let auth = ("noor", "noor-pw");
+
+    let app = start();
+    let h: serde_json::Value = post_json(&app, "/api/up", Some(auth), shake.clone())
+        .await
+        .json();
+    let id = h["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        put_chunk(&app, &id, 0, auth, data[..c].to_vec())
+            .await
+            .status,
+        StatusCode::OK
+    );
+    drop(app);
+
+    // "Restart": a new app on the same state folder. The same id still works; only chunk 1 is missing.
+    let app = start();
+    let h: serde_json::Value = post_json(&app, "/api/up", Some(auth), shake).await.json();
+    assert_eq!(h["id"], id.as_str());
+    assert_eq!(h["need"], serde_json::json!([1]));
+    let r2 = put_chunk(&app, &id, 1, auth, data[c..].to_vec()).await;
+    assert_eq!(r2.status, StatusCode::OK);
+    assert_eq!(std::fs::read(r.join("files/big.bin")).unwrap(), data);
+    let left = std::fs::read_to_string(r.join("state/uploads.json")).unwrap();
+    assert_eq!(left.trim(), "{}", "finished uploads leave the list");
+}
