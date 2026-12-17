@@ -25,8 +25,8 @@ Open `http://<host>:3923`.
 ## Notes
 
 - The container runs as uid 1000. For uploads the shared folder must be writable by it (`chown -R 1000:1000 /srv/share`) or set `user:` in the stack.
-- Deleted items go to `.trash` inside each volume (hidden in the UI). Empty it by hand for now.
-- Sign-ins live in memory: restarting the container signs everyone out (share links stay).
+- Deleted items go to `.trash` inside each volume (hidden in the UI) and are deleted for good after 30 days.
+- Sign-ins (`/config/sessions.json`) and share links survive restarts.
 - Share links are saved in `/config/shares.json`: keep `/config` on a volume or links vanish when the container is recreated.
 - Search: files are indexed at start (a minute on big drives), then kept fresh by a watcher. Changes a watcher can't see
   (network drives, Docker Desktop on Windows) show up within 15 minutes.

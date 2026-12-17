@@ -58,9 +58,23 @@ impl Default for AuthConfig {
     }
 }
 
+/// Sessions are kept by a hash of their token: the saved file never holds a usable cookie.
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct Session {
     user: String,
-    expires: Instant,
+    /// Unix ms.
+    expires: u64,
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn key(token: &str) -> String {
+    blake3::hash(token.as_bytes()).to_hex().to_string()
 }
 
 #[derive(Default)]
@@ -82,6 +96,8 @@ pub struct Auth {
     pub groups: Groups,
     cfg: AuthConfig,
     sessions: Mutex<HashMap<String, Session>>,
+    /// `<state>/sessions.json`, so sign-ins survive restarts.
+    store: Option<std::path::PathBuf>,
     fails: Mutex<HashMap<IpAddr, Fails>>,
     /// Verified against when the user doesn't exist, so timing doesn't reveal valid names.
     dummy: String,
@@ -123,6 +139,7 @@ impl Auth {
             groups,
             cfg,
             sessions: Mutex::default(),
+            store: None,
             fails: Mutex::default(),
             dummy: hash_password("not a real password"),
         }
@@ -134,6 +151,30 @@ impl Auth {
             HashMap::<String, HashSet<String>>::new(),
             AuthConfig::default(),
         )
+    }
+
+    /// Keep sessions in `<dir>/sessions.json` (loaded now, saved on every change).
+    pub fn with_store(mut self, dir: Option<&std::path::Path>) -> Auth {
+        let Some(dir) = dir else { return self };
+        let f = dir.join("sessions.json");
+        if let Ok(text) = std::fs::read_to_string(&f) {
+            let mut all: HashMap<String, Session> = serde_json::from_str(&text).unwrap_or_default();
+            let now = now_ms();
+            all.retain(|_, s| s.expires > now && self.users.contains_key(&s.user));
+            *self.sessions.lock().unwrap() = all;
+        }
+        self.store = Some(f);
+        self
+    }
+
+    fn save(&self, s: &HashMap<String, Session>) {
+        let Some(f) = &self.store else { return };
+        let tmp = f.with_extension("json.tmp");
+        let res = std::fs::write(&tmp, serde_json::to_vec(s).expect("serializable"))
+            .and_then(|_| std::fs::rename(&tmp, f));
+        if let Err(e) = res {
+            tracing::warn!(file = %f.display(), error = %e, "can't save sign-ins; they last until restart");
+        }
     }
 
     pub fn has_users(&self) -> bool {
@@ -202,27 +243,32 @@ impl Auth {
         self.verify(ip, user, pw)?;
         let t = token();
         let mut s = self.sessions.lock().unwrap();
-        let now = Instant::now();
+        let now = now_ms();
         s.retain(|_, v| v.expires > now);
         s.insert(
-            t.clone(),
+            key(&t),
             Session {
                 user: user.to_string(),
-                expires: now + self.cfg.session_ttl,
+                expires: now + self.cfg.session_ttl.as_millis() as u64,
             },
         );
+        self.save(&s);
         Ok(t)
     }
 
     pub fn session_user(&self, token: &str) -> Option<String> {
         let s = self.sessions.lock().unwrap();
-        s.get(token)
-            .filter(|v| v.expires > Instant::now())
+        // A user removed from the config is signed out everywhere.
+        s.get(&key(token))
+            .filter(|v| v.expires > now_ms() && self.users.contains_key(&v.user))
             .map(|v| v.user.clone())
     }
 
     pub fn logout(&self, token: &str) {
-        self.sessions.lock().unwrap().remove(token);
+        let mut s = self.sessions.lock().unwrap();
+        if s.remove(&key(token)).is_some() {
+            self.save(&s);
+        }
     }
 }
 
@@ -277,6 +323,21 @@ mod tests {
             a.verify(other, "noor", "s3cret").is_ok(),
             "only that address is locked out"
         );
+    }
+
+    #[test]
+    fn sessions_survive_a_restart_and_the_file_holds_no_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = auth(5).with_store(Some(dir.path()));
+        let ip = "10.0.0.9".parse().unwrap();
+        let t = a.login(ip, "noor", "s3cret").unwrap();
+        let saved = std::fs::read_to_string(dir.path().join("sessions.json")).unwrap();
+        assert!(!saved.contains(&t), "only a hash of the token is saved");
+        let b = auth(5).with_store(Some(dir.path()));
+        assert_eq!(b.session_user(&t).as_deref(), Some("noor"));
+        b.logout(&t);
+        let c = auth(5).with_store(Some(dir.path()));
+        assert_eq!(c.session_user(&t), None);
     }
 
     #[test]

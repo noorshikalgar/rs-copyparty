@@ -42,6 +42,54 @@ export function enqueue(files: File[], dir: string) {
   void pump();
 }
 
+/** Every file under the dropped folders, with the folder it goes into. Dotfiles are skipped (the server hides them). */
+async function walk(entries: FileSystemEntry[], dir: string, out: { file: File; dir: string }[], dirs: string[]) {
+  for (const e of entries) {
+    if (e.name.startsWith('.')) continue;
+    const here = dir ? `${dir}/${e.name}` : e.name;
+    if (e.isFile) {
+      const f = await new Promise<File | null>((ok) => (e as FileSystemFileEntry).file(ok, () => ok(null)));
+      if (f) out.push({ file: f, dir });
+    } else if (e.isDirectory) {
+      dirs.push(here);
+      const r = (e as FileSystemDirectoryEntry).createReader();
+      // readEntries hands back batches (about 100) until an empty one.
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((ok) => r.readEntries(ok, () => ok([])));
+        if (!batch.length) break;
+        await walk(batch, here, out, dirs);
+      }
+    }
+  }
+}
+
+/**
+ * Upload dropped files and folders into `base`. Folders are made first (an existing one is reused: files inside
+ * still never overwrite), then their files are queued. Returns what was found, for the toast.
+ */
+export async function enqueueEntries(entries: FileSystemEntry[], base: string): Promise<{ files: number; folders: number; failed: string[] }> {
+  const found: { file: File; dir: string }[] = [];
+  const dirs: string[] = [];
+  await walk(entries, '', found, dirs);
+  const failed: string[] = [];
+  const join = (a: string, b: string) => (a && b ? `${a}/${b}` : a || b);
+  for (const d of dirs) {
+    if (failed.some((f) => d === f || d.startsWith(f + '/'))) continue;
+    const at = d.lastIndexOf('/');
+    const res = await fetch('/api/mkdir', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dir: join(base, at < 0 ? '' : d.slice(0, at)), name: d.slice(at + 1) }),
+    }).catch(() => null);
+    if (!res || (!res.ok && res.status !== 409)) failed.push(d);
+  }
+  const ok = found.filter((x) => !failed.some((f) => x.dir === f || x.dir.startsWith(f + '/')));
+  const byDir = new Map<string, File[]>();
+  for (const x of ok) byDir.set(x.dir, [...(byDir.get(x.dir) ?? []), x.file]);
+  for (const [d, files] of byDir) enqueue(files, join(base, d));
+  return { files: ok.length, folders: dirs.length - failed.length, failed };
+}
+
 export const active = () => uploads.jobs.some((j) => j.state === 'queued' || j.state === 'hashing' || j.state === 'sending');
 
 async function pump() {

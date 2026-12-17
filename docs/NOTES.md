@@ -2,6 +2,15 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (polish 1)
+- Sign-ins survive restarts: <state>/sessions.json keyed by blake3(token), so the file holds no usable cookie.
+  A user removed from the config is signed out everywhere (checked on every request and at load).
+- Janitor thread (1 min after start, then every 6 h): trash older than 30 days deleted for good; `.name.<id8>.part`
+  untouched for 48 h deleted. Never follows symlinks; skips .trash when hunting parts.
+- Folder drop: entries read at drop time (DataTransfer dies after the handler), folders made first via /api/mkdir
+  (existing one reused; 409 = fine), then files queued per folder. Dotfiles skipped. Empty folders are made too.
+  Journey fakes FileSystemEntry objects (Playwright can't drop real folders).
+
 ## 2026-12-17 (P8 search)
 - In-memory name index instead of SQLite (PRD changed): no DB to manage, ~1M names searched in tens of ms.
   Cost: a walk after each restart (background; results say "Still indexing"). Revisit if big libraries start slow.

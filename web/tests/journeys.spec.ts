@@ -715,3 +715,29 @@ test('search finds files in every volume you can read, and jumps to them', async
   await page.keyboard.type('budget-2027');
   await expect(pal.getByRole('option', { name: /budget-2027\.csv/ })).toContainText('/Family');
 });
+
+test('dropping a folder uploads it with its subfolders; dotfiles stay behind', async ({ page }) => {
+  await page.goto('/Family/');
+  await signIn(page, 'noor', 'noor-demo');
+  await expect(row(page, 'budget-2027.csv')).toBeVisible();
+  // A browser-shaped folder drop: FileSystemEntry objects, read in batches.
+  await page.evaluate(() => {
+    const file = (name: string, text: string) => ({ name, isFile: true, isDirectory: false, file: (ok: (f: File) => void) => ok(new File([text], name)) });
+    const dir = (name: string, kids: unknown[]) => ({
+      name, isFile: false, isDirectory: true,
+      createReader: () => { let done = false; return { readEntries: (ok: (x: unknown[]) => void) => { ok(done ? [] : kids); done = true; } }; },
+    });
+    const tree = dir('Trip', [file('plan.txt', 'day one: beach'), file('.DS_Store', 'junk'), dir('Day 1', [file('notes.txt', 'sunny')]), dir('Empty', [])]);
+    const ev = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'dataTransfer', { value: { types: ['Files'], items: [{ kind: 'file', webkitGetAsEntry: () => tree }], files: [] } });
+    window.dispatchEvent(ev);
+  });
+  await expect(row(page, 'Trip')).toBeVisible();
+  await row(page, 'Trip').dblclick();
+  await expect(row(page, 'plan.txt')).toBeVisible();
+  await expect(row(page, 'Day 1')).toBeVisible();
+  await expect(row(page, 'Empty')).toBeVisible();
+  await expect(row(page, '.DS_Store')).toHaveCount(0);
+  await row(page, 'Day 1').dblclick();
+  await expect(row(page, 'notes.txt')).toBeVisible();
+});
