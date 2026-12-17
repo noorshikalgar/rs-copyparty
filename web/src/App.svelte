@@ -23,7 +23,7 @@
   // ----- theme: system / light / dark -----
   const sysLight = matchMedia('(prefers-color-scheme: light)');
   let sys = $state(sysLight.matches ? 'light' : 'dark');
-  const resolved = $derived(app.theme === 'system' ? sys : app.theme);
+  const resolved = $derived<'dark' | 'light' | 'black'>(app.theme === 'system' ? (sys as 'dark' | 'light') : app.theme);
   $effect(() => {
     document.documentElement.dataset.theme = resolved;
   });
@@ -48,7 +48,8 @@
   });
 
   function toggleTheme() {
-    app.theme = resolved === 'dark' ? 'light' : 'dark';
+    // Cycle: dark → black metal → light → dark.
+    app.theme = resolved === 'dark' ? 'black' : resolved === 'black' ? 'light' : 'dark';
     app.savePrefs();
   }
   function systemTheme() {
@@ -192,7 +193,7 @@
   ondragenter={dragenter} ondragover={dragover} ondragleave={dragleave} ondrop={drop} />
 
 <div class="app" class:mini={app.rail === 'mini'}>
-  <Rail onTheme={toggleTheme} dark={resolved === 'dark'} />
+  <Rail onTheme={toggleTheme} theme={resolved} />
   <main class="sheet">
     <Header />
     <FileList bind:this={list} />

@@ -37,7 +37,7 @@
   const ACTIONS: { label: string; icon: Component<any>; kbd?: string; run: () => void; when?: () => boolean }[] = [
     { label: 'Toggle grid / list', icon: LayoutGrid, kbd: 'G', run: toggleView },
     { label: 'Collapse or expand the sidebar', icon: PanelLeft, kbd: '[', run: toggleRail },
-    { label: 'Switch theme (light / dark)', icon: Sun, run: () => onTheme() },
+    { label: 'Switch theme (dark → black metal → light)', icon: Sun, run: () => onTheme() },
     { label: 'Follow system theme', icon: Monitor, run: () => onSystemTheme(), when: () => app.theme !== 'system' },
     { label: 'Go to parent folder', icon: CornerLeftUp, kbd: 'Backspace', run: up, when: () => !!app.path },
     { label: 'Refresh this folder', icon: RefreshCw, kbd: 'R', run: () => refresh() },

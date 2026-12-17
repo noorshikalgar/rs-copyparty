@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { HardDrive, Lock, Sun, Moon, LogIn, LogOut, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
+  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
   import { openMenu } from '../lib/layers.svelte';
   import { pop } from '../lib/motion';
 
-  let { onTheme, dark }: { onTheme: () => void; dark: boolean } = $props();
+  let { onTheme, theme }: { onTheme: () => void; theme: 'dark' | 'light' | 'black' } = $props();
+  const THEMES = { dark: { name: 'Dark', icon: Moon }, black: { name: 'Black metal', icon: Skull }, light: { name: 'Light', icon: Sun } };
+  const next = $derived(theme === 'dark' ? 'black' : theme === 'black' ? 'light' : 'dark');
+  const ThemeIcon = $derived(THEMES[theme].icon);
   const mini = $derived(app.rail === 'mini');
   const vol = $derived(app.volume);
   const space = $derived(vol && vol.total && vol.free != null ? { free: vol.free, total: vol.total, used: (vol.total - vol.free) / vol.total } : null);
@@ -37,7 +40,7 @@
   }
 </script>
 
-<aside class="rail" class:mini aria-label="Volumes">
+<aside class="rail" class:mini aria-label="Volumes" data-tip-side={mini ? 'right' : undefined}>
   <div class="brand">
     {#if mini}
       <button class="logo-btn" onclick={toggleRail} data-tip="Expand sidebar" data-kbd="[" aria-label="Expand sidebar">
@@ -90,9 +93,10 @@
         </button>
       {/if}
     {/if}
-    <button class="nav-i" onclick={onTheme} data-tip={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label={dark ? 'Dark theme, switch to light' : 'Light theme, switch to dark'}>
-      <span class="ic">{#if dark}<Moon size={16} strokeWidth={1.75} />{:else}<Sun size={16} strokeWidth={1.75} />{/if}</span>
-      {#if !mini}<span class="grow">{dark ? 'Dark' : 'Light'} theme</span>{/if}
+    <button class="nav-i" onclick={onTheme} data-tip="Switch to {THEMES[next].name.toLowerCase()} theme"
+      aria-label="{THEMES[theme].name} theme, switch to {THEMES[next].name.toLowerCase()}">
+      <span class="ic"><ThemeIcon size={16} strokeWidth={1.75} /></span>
+      {#if !mini}<span class="grow">{THEMES[theme].name} theme</span>{/if}
     </button>
 
     {#if space && vol}
@@ -130,7 +134,15 @@
 <style>
   .rail { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line); min-height: 0; overflow: hidden auto; white-space: nowrap; }
   .brand { display: flex; align-items: center; gap: 8px; padding: 0 0 12px 8px; height: 40px; font-weight: 600; letter-spacing: -0.01em; }
-  .logo { width: 24px; height: 24px; border-radius: var(--r2); background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+  /* Brand mark: the same in every theme. Near-black tile, a hyperdrive border (cyan → violet → magenta) and a soft glow. */
+  .logo {
+    width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;
+    color: #a5f3ff;
+    border: 1px solid transparent;
+    background: linear-gradient(#07080d, #07080d) padding-box, linear-gradient(135deg, #22d3ee, #8b5cf6 55%, #f43fd0) border-box;
+    box-shadow: 0 0 6px rgba(34, 211, 238, 0.45), 0 0 14px rgba(139, 92, 246, 0.3);
+  }
+  .logo :global(svg) { filter: drop-shadow(0 0 3px rgba(165, 243, 255, 0.6)); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sec { font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 16px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; }
   .rule { height: 1px; background: var(--line); margin: 4px 6px 8px; }
