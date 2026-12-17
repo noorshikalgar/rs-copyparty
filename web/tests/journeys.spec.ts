@@ -426,3 +426,21 @@ test('family member has write access, but writes are honest about not being buil
   await expect(page.locator('.toasts')).toContainText('Changing files arrives in a later version');
   await expect(page.locator('.toasts')).not.toContainText('Sign in');
 });
+
+test('sidebar collapses to icons, shows storage on hover, and remembers it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(page.locator('.rail.mini')).toBeVisible();
+  await expect(page.locator('.rail')).not.toContainText('Volumes');
+  await page.locator('.ring').hover();
+  await expect(page.locator('.scard')).toContainText('free');
+  await expect(page.locator('.scard')).toContainText('Disk size');
+  await page.mouse.move(600, 300);
+  await expect(page.locator('.scard')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.rail.mini')).toBeVisible();
+  // "[" toggles it back from the keyboard.
+  await page.locator('.rows').focus();
+  await page.keyboard.press('[');
+  await expect(page.locator('.rail')).toContainText('Volumes');
+});

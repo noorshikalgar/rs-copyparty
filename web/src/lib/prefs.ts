@@ -5,9 +5,11 @@ export interface Prefs {
   view: 'list' | 'grid';
   sort: { key: 'name' | 'size' | 'modified'; dir: 1 | -1 };
   theme: 'dark' | 'light' | 'system';
+  /** Sidebar: full, or icons only. */
+  rail: 'full' | 'mini';
 }
 const KEY = 'rcp.prefs';
-const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'system' };
+const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'system', rail: 'full' };
 
 export function loadPrefs(): Prefs {
   try {

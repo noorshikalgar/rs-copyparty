@@ -74,6 +74,11 @@ export async function copyLinks() {
   else toast('Couldn’t copy. Your browser blocked the clipboard.', { icon: Link, kind: 'warn' });
 }
 
+export function toggleRail() {
+  app.rail = app.rail === 'full' ? 'mini' : 'full';
+  app.savePrefs();
+}
+
 export function toggleView() {
   app.view = app.view === 'list' ? 'grid' : 'list';
   app.savePrefs();
