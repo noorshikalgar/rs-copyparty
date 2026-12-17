@@ -2,7 +2,8 @@
   import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
-  import { fileUrl, join, parent, baseName } from '../lib/api';
+  import { thumbUrl, join, parent, baseName } from '../lib/api';
+  import { SvelteSet } from 'svelte/reactivity';
   import { itemMenu, bgMenu, openPreview, downloadTargets, openSignIn, signOut } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
 
@@ -74,6 +75,8 @@
     }
   }
   const isImg = (k: FileKind) => k === 'image';
+  // Images whose thumbnail failed (unreadable, unsupported): show the icon instead of a broken picture.
+  const bad = new SvelteSet<string>();
   const err = $derived(app.error);
   const stale = $derived(!!err && err.offline && app.entries.length > 0);
   const firstLoad = $derived(app.shownPath === null);
@@ -174,9 +177,9 @@
       {@const k = kind(it)}
       <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
         <div class="thumb">
-          {#if isImg(k)}
-            <!-- Full images for now; small server-made thumbnails come in P6. -->
-            <img src={fileUrl(join(app.path, it.name))} alt="" loading="lazy" decoding="async" draggable="false" />
+          {#if isImg(k) && !bad.has(join(app.path, it.name))}
+            <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
+              onerror={() => bad.add(join(app.path, it.name))} />
           {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={k} size={40} />{/if}
         </div>
         <div class="name trunc">{it.name}</div>

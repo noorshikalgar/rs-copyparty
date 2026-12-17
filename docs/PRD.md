@@ -95,7 +95,7 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | P3 ✓ | Config: volumes, users, permissions, sessions | J6 green |
 | P4 ✓ | Upload engine: chunked, resumable, dedup | J4, J5 green |
 | P5 ✓ | File ops + trash + undo | J7 green |
-| P6 | Zip/tar streaming, thumbnails | J3 green |
+| P6 ✓ | Zip/tar streaming, thumbnails | J3 green |
 | P7 | Share links | J8 green |
 | P8 | Search index + watcher | Search journey green |
 | P9 | WebDAV | J9 green (Windows Explorer mount) |

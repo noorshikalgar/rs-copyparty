@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X, Download, Link, Eye, FolderOpen, Files } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
-  import { fileUrl, join } from '../lib/api';
+  import { thumbUrl, join } from '../lib/api';
   import { kind, sizeText, exact, ago } from '../lib/format';
   import { downloadTargets, copyLinks, openPreview, toggleDetails } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
@@ -12,6 +12,7 @@
   const k = $derived(it ? kind(it) : 'file');
   const path = $derived(it ? join(app.path, it.name) : '');
   const ext = $derived(it?.kind === 'file' && it.name.includes('.') ? it.name.split('.').pop()!.toUpperCase() : '');
+  let broken = $state('');
   const KIND = { dir: 'Folder', image: 'Image', audio: 'Audio', video: 'Video', archive: 'Archive', code: 'Code', text: 'Text', pdf: 'PDF', file: 'File' };
 </script>
 
@@ -36,8 +37,8 @@
   {:else if it}
     {#key path}
       <div class="hero" class:img={k === 'image'}>
-        {#if k === 'image'}
-          <img src={fileUrl(path)} alt="Preview of {it.name}" decoding="async" />
+        {#if k === 'image' && broken !== path}
+          <img src={thumbUrl(path, 640, it.modified)} alt="Preview of {it.name}" decoding="async" onerror={() => (broken = path)} />
         {:else}<FileIcon kind={k} size={44} />{/if}
       </div>
     {/key}
