@@ -1,0 +1,181 @@
+// Upload queue. One file at a time: hash it (worker), handshake, then send the missing chunks 3 at a time.
+// Same file again (after a reload or a dropped connection) resumes: the server lists only missing chunks.
+import { ApiError } from './api';
+
+const MIB = 1024 * 1024;
+/** Same rule as the server (src/upload.rs). */
+export const chunkSize = (size: number) => {
+  let c = MIB;
+  while (Math.ceil(size / c) > 256 && c < 32 * MIB) c *= 2;
+  return c;
+};
+
+export type UpState = 'queued' | 'hashing' | 'sending' | 'done' | 'failed' | 'cancelled';
+export interface Job {
+  id: number;
+  file: File;
+  dir: string;
+  /** Final name on the server (may get " (1)"). */
+  name: string;
+  state: UpState;
+  /** Bytes hashed or sent, for the bar. */
+  done: number;
+  error: string;
+  /** Bytes per second while sending. */
+  rate: number;
+  serverId?: string;
+  ctrl?: AbortController;
+}
+
+export const uploads = $state({ jobs: [] as Job[], open: true });
+let seq = 0;
+let running = false;
+let onDone: (j: Job) => void = () => {};
+
+export function onUploaded(f: (j: Job) => void) {
+  onDone = f;
+}
+
+export function enqueue(files: File[], dir: string) {
+  for (const file of files) uploads.jobs.push({ id: ++seq, file, dir, name: file.name, state: 'queued', done: 0, error: '', rate: 0 });
+  uploads.open = true;
+  void pump();
+}
+
+export const active = () => uploads.jobs.some((j) => j.state === 'queued' || j.state === 'hashing' || j.state === 'sending');
+
+async function pump() {
+  if (running) return;
+  running = true;
+  try {
+    for (;;) {
+      const j = uploads.jobs.find((x) => x.state === 'queued');
+      if (!j) break;
+      await run(j);
+    }
+  } finally {
+    running = false;
+  }
+}
+
+function hash(j: Job, chunk: number): Promise<string[]> {
+  return new Promise((ok, fail) => {
+    const w = new Worker(new URL('./hash.worker.ts', import.meta.url), { type: 'module' });
+    const stop = () => { w.terminate(); fail(new DOMException('cancelled', 'AbortError')); };
+    j.ctrl!.signal.addEventListener('abort', stop);
+    w.onmessage = (e) => {
+      const d = e.data;
+      if (d.progress != null) j.done = d.progress;
+      else {
+        w.terminate();
+        j.ctrl!.signal.removeEventListener('abort', stop);
+        d.hashes ? ok(d.hashes) : fail(new Error(d.error));
+      }
+    };
+    w.postMessage({ file: j.file, chunk });
+  });
+}
+
+async function call<T>(url: string, init: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError(0, 'offline', 'Can’t reach the server.');
+  }
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, b.code ?? 'http', b.error ?? `The server answered ${res.status}.`);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+async function run(j: Job) {
+  j.ctrl = new AbortController();
+  const signal = j.ctrl.signal;
+  const chunk = chunkSize(j.file.size);
+  try {
+    j.state = 'hashing';
+    j.done = 0;
+    const hashes = await hash(j, chunk);
+    const shake = () =>
+      call<{ id: string; name: string; chunk: number; need: number[] }>('/api/up', {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ dir: j.dir, name: j.file.name, size: j.file.size, lmod: j.file.lastModified, hashes }),
+      });
+    let h = await shake();
+    j.serverId = h.id;
+    j.name = h.name;
+    j.state = 'sending';
+    const total = hashes.length;
+    j.done = (total - h.need.length) * chunk;
+    const t0 = performance.now();
+    let sent = 0;
+    let finished = h.need.length === 0;
+
+    const send = async (i: number) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const r = await call<{ done: boolean; name: string }>(`/api/up/${h.id}/${i}`, {
+            method: 'PUT',
+            signal,
+            body: j.file.slice(i * chunk, (i + 1) * chunk),
+          });
+          const n = Math.min(chunk, j.file.size - i * chunk);
+          j.done += n;
+          sent += n;
+          j.rate = sent / Math.max(0.001, (performance.now() - t0) / 1000);
+          if (r.done) { finished = true; j.name = r.name; }
+          return;
+        } catch (e) {
+          const a = e as ApiError;
+          if ((e as Error).name === 'AbortError') throw e;
+          // Damaged on the way, or the network blinked: try again a few times, waiting longer each time.
+          const retry = a.offline || a.code === 'hash_mismatch' || a.status >= 500;
+          if (!retry || attempt >= 4) throw e;
+          await new Promise((f) => setTimeout(f, 500 * 2 ** attempt));
+        }
+      }
+    };
+    const todo = [...h.need];
+    await Promise.all(
+      Array.from({ length: Math.min(3, todo.length) }, async () => {
+        for (let i = todo.shift(); i != null; i = todo.shift()) await send(i);
+      }),
+    );
+    if (!finished) {
+      // Every chunk acknowledged but no "done": ask once more, the server finishes what it has.
+      h = await shake();
+      if (h.need.length) throw new ApiError(500, 'incomplete', 'Some chunks didn’t arrive. Retry to send them.');
+    }
+    j.state = 'done';
+    j.done = j.file.size;
+    onDone(j);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') {
+      j.state = 'cancelled';
+      if (j.serverId) void fetch(`/api/up/${j.serverId}`, { method: 'DELETE' }).catch(() => {});
+    } else {
+      j.state = 'failed';
+      j.error = (e as Error).message;
+    }
+  }
+}
+
+export function cancel(j: Job) {
+  if (j.state === 'queued') j.state = 'cancelled';
+  else j.ctrl?.abort();
+}
+
+export function retry(j: Job) {
+  j.state = 'queued';
+  j.error = '';
+  void pump();
+}
+
+export function clearFinished() {
+  uploads.jobs = uploads.jobs.filter((j) => j.state !== 'done' && j.state !== 'cancelled' && j.state !== 'failed');
+}

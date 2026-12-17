@@ -24,6 +24,16 @@ pub enum ApiError {
     BadLogin,
     #[error("Too many failed sign-ins from this device. Try again in {0} min.")]
     Banned(u64),
+    #[error("That name can’t be used. Avoid / \\ : * ? \" < > | and a leading dot.")]
+    BadName,
+    #[error("Something with that name is already here.")]
+    Exists,
+    #[error("Not enough free space on the server’s disk for this file.")]
+    NoSpace,
+    #[error("A chunk arrived damaged. It will be sent again.")]
+    HashMismatch,
+    #[error("This upload is no longer known to the server. Start it again.")]
+    UploadGone,
     #[error("{0}")]
     BadRequest(String),
     #[error("Disk error: {0}")]
@@ -45,6 +55,11 @@ impl ApiError {
             ApiError::GetOnly => (StatusCode::FORBIDDEN, "get_only"),
             ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
             ApiError::Banned(_) => (StatusCode::TOO_MANY_REQUESTS, "banned"),
+            ApiError::BadName => (StatusCode::BAD_REQUEST, "bad_name"),
+            ApiError::Exists => (StatusCode::CONFLICT, "exists"),
+            ApiError::NoSpace => (StatusCode::INSUFFICIENT_STORAGE, "no_space"),
+            ApiError::HashMismatch => (StatusCode::UNPROCESSABLE_ENTITY, "hash_mismatch"),
+            ApiError::UploadGone => (StatusCode::GONE, "upload_gone"),
             ApiError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             ApiError::Io(_) => (StatusCode::INTERNAL_SERVER_ERROR, "io"),
         }

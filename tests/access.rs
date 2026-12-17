@@ -236,3 +236,87 @@ async fn repeated_failures_lock_the_address_out() {
     assert!(r.text().contains("\"retry_minutes\":30"), "{}", r.text());
     assert_eq!(login(&e.app, "noor", "noor-pw").await.status, StatusCode::TOO_MANY_REQUESTS, "even the right password waits");
 }
+
+// ---------- P4: uploads ----------
+
+fn hashes(data: &[u8]) -> Vec<String> {
+    let c = rs_copyparty::upload::chunk_size(data.len() as u64) as usize;
+    data.chunks(c).map(|x| blake3::hash(x).to_hex().to_string()).collect()
+}
+
+async fn post_json(app: &axum::Router, uri: &str, auth: Option<(&str, &str)>, body: serde_json::Value) -> Res {
+    let mut req = Request::post(uri).header(header::CONTENT_TYPE, "application/json");
+    if let Some((u, p)) = auth {
+        let b = base64::engine::general_purpose::STANDARD.encode(format!("{u}:{p}"));
+        req = req.header(header::AUTHORIZATION, format!("Basic {b}"));
+    }
+    send(app, req.body(Body::from(body.to_string())).unwrap()).await
+}
+
+async fn put_chunk(app: &axum::Router, id: &str, i: usize, auth: (&str, &str), data: Vec<u8>) -> Res {
+    let b = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", auth.0, auth.1));
+    let req = Request::put(format!("/api/up/{id}/{i}")).header(header::AUTHORIZATION, format!("Basic {b}"));
+    send(app, req.body(Body::from(data)).unwrap()).await
+}
+
+#[tokio::test]
+async fn family_uploads_in_chunks_resumes_and_never_overwrites() {
+    let e = setup("");
+    let me = ("sara", "sara-pw");
+    // 2.5 MiB → 3 chunks of 1 MiB.
+    let data: Vec<u8> = (0..2_621_440u32).map(|i| (i % 251) as u8).collect();
+    let hs = hashes(&data);
+    assert_eq!(hs.len(), 3);
+    let body = serde_json::json!({ "dir": "Photos", "name": "big.bin", "size": data.len(), "lmod": 1_700_000_000_000u64, "hashes": hs });
+    let r: rs_copyparty::upload::HandshakeReply = post_json(&e.app, "/api/up", Some(me), body.clone()).await.json();
+    assert_eq!((r.name.as_str(), r.need.clone()), ("big.bin", vec![0, 1, 2]));
+    let mib = 1024 * 1024;
+
+    // A damaged chunk is refused.
+    let mut bad = data[..mib].to_vec();
+    bad[7] ^= 1;
+    assert_eq!(put_chunk(&e.app, &r.id, 0, me, bad).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(put_chunk(&e.app, &r.id, 0, me, data[..mib].to_vec()).await.status, StatusCode::OK);
+
+    // Connection drops; asking again lists only what is missing.
+    let again: rs_copyparty::upload::HandshakeReply = post_json(&e.app, "/api/up", Some(me), body.clone()).await.json();
+    assert_eq!((again.id.as_str(), again.need.clone()), (r.id.as_str(), vec![1, 2]));
+    // Someone else can't write into sara's upload.
+    assert_eq!(put_chunk(&e.app, &r.id, 1, ("noor", "noor-pw"), data[mib..2 * mib].to_vec()).await.status, StatusCode::GONE);
+
+    put_chunk(&e.app, &r.id, 2, me, data[2 * mib..].to_vec()).await;
+    let last: rs_copyparty::upload::ChunkReply = put_chunk(&e.app, &r.id, 1, me, data[mib..2 * mib].to_vec()).await.json();
+    assert!(last.done);
+    let got = get(&e.app, "/Photos/big.bin", None).await;
+    assert_eq!(got.body, data);
+    let ls = get(&e.app, "/api/ls?path=Photos", None).await;
+    assert_eq!(ls.names(), ["big.bin"], "no .part file left, and dot files stay hidden");
+
+    // Same name again: a new name, never an overwrite.
+    let small = b"hello".to_vec();
+    let r2: rs_copyparty::upload::HandshakeReply = post_json(
+        &e.app,
+        "/api/up",
+        Some(me),
+        serde_json::json!({ "dir": "Photos", "name": "big.bin", "size": 5, "hashes": hashes(&small) }),
+    )
+    .await
+    .json();
+    assert_eq!(r2.name, "big (1).bin");
+}
+
+#[tokio::test]
+async fn uploads_and_folders_need_write_access_and_clean_names() {
+    let e = setup("");
+    let body = serde_json::json!({ "dir": "", "name": "x.txt", "size": 1, "hashes": [blake3::hash(b"x").to_hex().to_string()] });
+    assert_eq!(post_json(&e.app, "/api/up", None, body.clone()).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(post_json(&e.app, "/api/up", Some(("guest", "guest-pw")), body).await.status, StatusCode::FORBIDDEN);
+    let mk = |name: &str| serde_json::json!({ "dir": "", "name": name });
+    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk("Eid 2027")).await.status, StatusCode::CREATED);
+    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk("Eid 2027")).await.status, StatusCode::CONFLICT);
+    for bad in [".git", "a/b", "..", "x:y"] {
+        assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), mk(bad)).await.status, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), serde_json::json!({ "dir": "../..", "name": "x" })).await.status, StatusCode::BAD_REQUEST);
+    assert!(get(&e.app, "/api/ls", None).await.names().contains(&"Eid 2027".to_string()));
+}

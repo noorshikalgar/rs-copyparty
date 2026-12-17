@@ -93,7 +93,7 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | P1.5 ✓ | Study copyparty source (local read-only clone, outside the repo): up2k protocol, permissions, index | Notes in docs/study/ |
 | P2 ✓ | Web UI shell: browse, list/grid, breadcrumbs, keyboard, preview | J1, J2, J11 green |
 | P3 ✓ | Config: volumes, users, permissions, sessions | J6 green |
-| P4 | Upload engine: chunked, resumable, dedup | J4, J5 green |
+| P4 ✓ | Upload engine: chunked, resumable, dedup | J4, J5 green |
 | P5 | File ops + trash + undo | J7 green |
 | P6 | Zip/tar streaming, thumbnails | J3 green |
 | P7 | Share links | J8 green |

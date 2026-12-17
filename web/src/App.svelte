@@ -2,9 +2,12 @@
   import { onMount } from 'svelte';
   import { Lock } from '@lucide/svelte';
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
-  import { menu, palette, preview, signin } from './lib/layers.svelte';
+  import { menu, palette, preview, signin, newFolder } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, readOnlyToast } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
+  import { enqueue, onUploaded, uploads } from './lib/upload.svelte';
+  import { toast } from './lib/layers.svelte';
+  import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
   import { fade } from './lib/motion';
   import Rail from './components/Rail.svelte';
   import Header from './components/Header.svelte';
@@ -17,6 +20,8 @@
   import Palette from './components/Palette.svelte';
   import Player from './components/Player.svelte';
   import SignIn from './components/SignIn.svelte';
+  import NewFolder from './components/NewFolder.svelte';
+  import UploadTray from './components/UploadTray.svelte';
 
   let list = $state<ReturnType<typeof FileList>>();
 
@@ -77,7 +82,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0 || signin.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.index >= 0 || signin.open || newFolder.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -120,8 +125,8 @@
       case 'Backspace': e.preventDefault(); return up();
       case 'Escape': app.sel.clear(); return;
       case '/': e.preventDefault(); palette.open = true; return;
-      case 'Delete': return readOnlyToast('nothing was deleted');
-      case 'F2': e.preventDefault(); return readOnlyToast('names can’t be changed');
+      case 'Delete': return tryDelete();
+      case 'F2': e.preventDefault(); return tryRename();
       case 'ContextMenu': break;
       default:
         switch (lower) {
@@ -129,9 +134,9 @@
           case '[': return toggleRail();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
-          case 'u': return readOnlyToast('nothing can be uploaded here');
-          case 'n': return readOnlyToast('you can’t make folders here');
-          case 'm': return readOnlyToast('nothing can be moved');
+          case 'u': return pickFiles();
+          case 'n': e.preventDefault(); return startNewFolder();
+          case 'm': return tryMove();
         }
     }
     if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) {
@@ -170,8 +175,22 @@
     e.preventDefault();
     dragN = 0;
     dropping = false;
-    if (app.readOnly) readOnlyToast('nothing was uploaded');
+    if (app.readOnly) return readOnlyToast('nothing was uploaded');
+    const items = [...(e.dataTransfer?.items ?? [])];
+    const folders = items.filter((i) => i.webkitGetAsEntry?.()?.isDirectory).length;
+    const files = [...(e.dataTransfer?.files ?? [])].filter((_, k) => !items[k]?.webkitGetAsEntry?.()?.isDirectory);
+    if (folders) toast(`Folders upload in a later version, so ${folders === 1 ? 'the folder was' : `${folders} folders were`} skipped.`, { icon: UploadIcon, kind: 'warn' });
+    if (files.length) enqueue(files, app.path);
   }
+
+  // When a file lands in the folder on screen, show it; when all are done, say so once.
+  onUploaded((j) => {
+    if (j.dir === app.path) void refresh(j.name);
+    if (!uploads.jobs.some((x) => x.state === 'queued' || x.state === 'hashing' || x.state === 'sending')) {
+      const n = uploads.jobs.filter((x) => x.state === 'done').length;
+      toast(n === 1 ? `Uploaded ${j.name}` : `${n} files uploaded`, { icon: CircleCheck, kind: 'ok' });
+    }
+  });
 
   onMount(() => {
     sysLight.addEventListener('change', (e) => (sys = e.matches ? 'light' : 'dark'));
@@ -205,6 +224,8 @@
 <Preview onClose={closePreview} />
 <Palette onTheme={toggleTheme} onSystemTheme={systemTheme} onClose={() => list?.focus()} />
 <SignIn onClose={() => list?.focus()} />
+<NewFolder onClose={() => list?.focus()} />
+<UploadTray />
 <Player />
 <Toasts />
 <Tooltip />
@@ -212,9 +233,15 @@
 {#if dropping}
   <div class="drop" class:ro={app.readOnly} in:fade out:fade={{ out: true }}>
     <div class="card">
-      <Lock size={40} strokeWidth={1.25} />
-      <h3>{app.volName} is read-only</h3>
-      <p>Ask the owner for write access to upload here.</p>
+      {#if app.readOnly}
+        <Lock size={40} strokeWidth={1.25} />
+        <h3>Can’t upload here</h3>
+        <p>{app.writeWhy}.</p>
+      {:else}
+        <UploadIcon size={40} strokeWidth={1.25} />
+        <h3>Drop to upload</h3>
+        <p>Into {app.path.split('/').pop() || app.rootName}</p>
+      {/if}
     </div>
   </div>
 {/if}

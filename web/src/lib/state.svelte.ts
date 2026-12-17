@@ -52,17 +52,19 @@ class Store {
   rootName = $derived(this.info?.volumes.find((v) => v.url === '')?.name ?? 'Volumes');
   /** A folder that only leads to volumes (e.g. "private" above "private/noor"). */
   virtual = $derived(!this.perms.read && this.entries.length > 0 && this.entries.every((e) => e.mount));
-  /** Why changing files here is not possible, or null when it is. One sentence, no full stop. */
-  writeWhy = $derived.by((): string | null => {
+  /** Why an action needing `perm` (and server feature `feature`) can't run here, or null when it can. One sentence, no full stop. */
+  why(perm: keyof api.Perms, feature: string, what: string, noun: string): string | null {
     if (this.virtual) return 'This folder only holds volumes. Open one first';
-    if (!this.perms.write) {
-      if (!this.info?.accounts) return `${this.volName} is read-only`;
-      if (!this.user) return `${this.volName} is read-only for visitors`;
-      return `Your account can only view ${this.volName}`;
+    if (!this.perms[perm]) {
+      if (!this.perms.write && !this.info?.accounts) return `${this.volName} is read-only`;
+      if (!this.perms.write && !this.user) return `${this.volName} is read-only for visitors`;
+      if (!this.perms.write) return `Your account can only view ${this.volName}`;
+      return `Your account can’t ${what} in ${this.volName}`;
     }
-    if (!this.info?.features.includes('upload')) return 'Changing files arrives in a later version of rs-copyparty';
+    if (!this.info?.features.includes(feature)) return `${noun} arrives in a later version of rs-copyparty`;
     return null;
-  });
+  }
+  writeWhy = $derived(this.why('write', 'upload', 'upload', 'Uploading'));
   readOnly = $derived(this.writeWhy !== null);
 
   items = $derived.by(() => {

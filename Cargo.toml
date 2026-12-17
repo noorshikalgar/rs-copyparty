@@ -10,6 +10,7 @@ description = "One-file file server with a calm modern web UI"
 anyhow = "1"
 argon2 = "0.5"
 base64 = "0.22"
+blake3 = "1"
 axum = "0.8"
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.2"

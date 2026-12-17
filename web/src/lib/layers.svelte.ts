@@ -77,6 +77,7 @@ export const preview = $state({ index: -1, originX: 0, originY: 0 });
 export const palette = $state({ open: false });
 /** Sign-in dialog. `reason` says what the user was trying to reach, if anything. */
 export const signin = $state({ open: false, reason: '' });
+export const newFolder = $state({ open: false });
 export const player = $state({
   track: null as { path: string; name: string } | null,
   queue: [] as { path: string; name: string }[],
