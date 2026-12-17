@@ -912,3 +912,174 @@ async fn search_finds_names_across_volumes_only_where_you_can_read() {
     }
     assert!(gone, "watcher removed it");
 }
+
+// ---------- P9: WebDAV ----------
+
+async fn dav(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    who: Option<&str>,
+    body: &str,
+    extra: &[(&str, &str)],
+) -> Res {
+    let mut req = Request::builder().method(method).uri(uri);
+    if let Some(w) = who {
+        req = req.header(
+            header::AUTHORIZATION,
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(w)
+            ),
+        );
+    }
+    for (k, v) in extra {
+        req = req.header(*k, *v);
+    }
+    send(app, req.body(Body::from(body.to_string())).unwrap()).await
+}
+
+#[tokio::test]
+async fn webdav_follows_volumes_and_permissions() {
+    let e = setup("");
+    std::fs::write(e.root.join("share/.secret"), "no").unwrap();
+    let noor = Some("noor:noor-pw");
+    let sara = Some("sara:sara-pw");
+    let d1 = [("depth", "1")];
+
+    // A server with accounts asks for a sign-in.
+    let r = dav(&e.app, "PROPFIND", "/dav/", None, "", &d1).await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    assert!(
+        r.headers
+            .get(header::WWW_AUTHENTICATE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("Basic")
+    );
+
+    // Listing: files, mounts as folders, no dotfiles, no shadowed disk folder.
+    let r = dav(&e.app, "PROPFIND", "/dav/", noor, "", &d1).await;
+    assert_eq!(r.status.as_u16(), 207, "{}", r.text());
+    let t = r.text();
+    assert!(
+        t.contains("readme.txt") && t.contains("/dav/private/") && t.contains("/dav/music/"),
+        "{t}"
+    );
+    assert!(!t.contains(".secret") && !t.contains(".trash"), "{t}");
+    let t = dav(&e.app, "PROPFIND", "/dav/music/", noor, "", &d1)
+        .await
+        .text();
+    assert!(t.contains("song.mp3") && !t.contains("shadowed"), "{t}");
+    assert_eq!(
+        dav(&e.app, "GET", "/dav/.secret", noor, "", &[])
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
+    // Write, overwrite (needs delete too), folders, move, delete to trash.
+    assert_eq!(
+        dav(&e.app, "PUT", "/dav/private/noor/new.txt", noor, "hi", &[])
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        dav(
+            &e.app,
+            "PUT",
+            "/dav/private/noor/new.txt",
+            noor,
+            "hi 2",
+            &[]
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        dav(&e.app, "GET", "/dav/private/noor/new.txt", noor, "", &[])
+            .await
+            .body,
+        b"hi 2"
+    );
+    assert_eq!(
+        dav(&e.app, "PUT", "/dav/sara.txt", sara, "s", &[])
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        dav(&e.app, "PUT", "/dav/sara.txt", sara, "s2", &[])
+            .await
+            .status,
+        StatusCode::FORBIDDEN,
+        "no delete, no overwrite"
+    );
+    assert!(
+        !dav(&e.app, "PUT", "/dav/private/noor/x.txt", sara, "s", &[])
+            .await
+            .status
+            .is_success()
+    );
+    assert_eq!(
+        dav(&e.app, "MKCOL", "/dav/private/noor/Sub", noor, "", &[])
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    let r = dav(
+        &e.app,
+        "MOVE",
+        "/dav/private/noor/new.txt",
+        noor,
+        "",
+        &[(
+            "destination",
+            "http://localhost/dav/private/noor/Sub/new.txt",
+        )],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.text());
+    // Across volumes: refused.
+    let r = dav(
+        &e.app,
+        "MOVE",
+        "/dav/private/noor/Sub/new.txt",
+        noor,
+        "",
+        &[("destination", "http://localhost/dav/new.txt")],
+    )
+    .await;
+    assert!(!r.status.is_success());
+    assert_eq!(
+        dav(&e.app, "DELETE", "/dav/private/noor/Sub", noor, "", &[])
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+    assert!(!e.root.join("noor/Sub").exists());
+    assert_eq!(
+        std::fs::read_dir(e.root.join("noor/.trash"))
+            .unwrap()
+            .count(),
+        1,
+        "the folder went to the trash whole"
+    );
+    // Volumes themselves can't be deleted.
+    assert_eq!(
+        dav(&e.app, "DELETE", "/dav/private/noor", noor, "", &[])
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    // Bad password: same answer as no password.
+    assert_eq!(
+        dav(&e.app, "PROPFIND", "/dav/", Some("noor:wrong"), "", &d1)
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+}

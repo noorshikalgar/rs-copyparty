@@ -31,4 +31,6 @@ Open `http://<host>:3923`.
 - Search: files are indexed at start (a minute on big drives), then kept fresh by a watcher. Changes a watcher can't see
   (network drives, Docker Desktop on Windows) show up within 15 minutes.
 - Thumbnails are cached in `/config/cache` (safe to delete).
+- Network drive (WebDAV): `http(s)://<host>:3923/dav/`. Windows sends passwords only over https: put it behind
+  your reverse proxy with TLS for Explorer to sign in.
 - Health check: `GET /api/info`.

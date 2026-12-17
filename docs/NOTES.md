@@ -2,6 +2,18 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P9 WebDAV)
+- /dav/ via dav-server 0.12 (LocalFs per volume) behind our own DavFileSystem adapter, built per request for the user:
+  volumes, virtual folders, mount shadowing, per-volume perms. FakeLs for LOCK (Windows/macOS need it).
+- Accounts on → no credentials = 401 Basic challenge (DAV clients don't send cookies). Lockout shared with sign-in.
+- Dotfiles hidden/unreachable except macOS sidecars (`._x`, `.DS_Store`) so Finder copies work. .trash never.
+- DELETE handled by us: whole item to trash in one go (dav-server deletes folders file by file). Overwrite-PUT and
+  MOVE/COPY onto an existing item need `delete`; overwritten items also go to trash. Moves/copies stay in one volume.
+- OPTIONS / answers with DAV headers (Windows probes the root first). Body limit off for /dav (50 MB PUT checked).
+- Windows over plain http won't send Basic auth (BasicAuthLevel); the help dialog says to use https.
+- Not tested with real Explorer/Finder here (WebClient service stopped; not changing the system). curl-checked:
+  OPTIONS, PROPFIND, PUT 50 MB byte-exact, LOCK/UNLOCK, ranges.
+
 ## 2026-12-17 (polish 1)
 - Sign-ins survive restarts: <state>/sessions.json keyed by blake3(token), so the file holds no usable cookie.
   A user removed from the config is signed out everywhere (checked on every request and at load).
