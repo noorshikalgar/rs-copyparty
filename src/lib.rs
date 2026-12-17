@@ -72,7 +72,7 @@ pub fn app_with(s: Settings) -> Router {
     if let Some(d) = &s.state {
         let _ = std::fs::create_dir_all(d);
     }
-    let index = search::Index::start(&s.vfs, true);
+    let index = search::Index::start(&s.vfs, true, s.state.as_deref());
     janitor::start(s.vfs.volumes().map(|v| v.root.clone()).collect());
     let state = AppState {
         index,

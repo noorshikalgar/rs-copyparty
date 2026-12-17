@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (skip duplicates, saved search index)
+- Handshake: a visible file in the target folder with the same size AND same chunk hashes → reply `dup` with its
+  name, nothing written. Same-size files only are read (asked name first, max 8), stopping at the first different
+  chunk. Tray says "Already here, skipped". Not cross-folder (no hardlinks): keeps it simple and predictable.
+- Search index saved to `<state>/search.json` after each full walk; on start it is loaded and search is ready at
+  once, then the disk is walked again in the background and replaces it.
+
 ## 2026-12-18 (video + HEIC thumbnails)
 - ffmpeg found at start (or RCP_FFMPEG). Video: frame at 3 s, else first frame; HEIC/HEIF via ffmpeg too.
   Input passed as `file:<abs path>` (no protocol tricks), 20 s timeout, kill_on_drop. Same disk cache + CPU gate.

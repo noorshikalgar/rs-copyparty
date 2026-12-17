@@ -44,6 +44,8 @@ struct VolIndex {
 
 pub struct Index {
     vols: Vec<VolIndex>,
+    /// `<state>/search.json`: the last full walk, so a restart is searchable at once (then walked again).
+    file: Option<PathBuf>,
     ready: AtomicBool,
     _watcher: Mutex<Option<notify::RecommendedWatcher>>,
 }
@@ -151,9 +153,73 @@ fn item(rel: &str, m: &std::fs::Metadata) -> Item {
     }
 }
 
+/// On disk: volume root → (relative path → (is dir, size, modified ms)).
+type Saved = BTreeMap<String, BTreeMap<String, (bool, u64, Option<u64>)>>;
+
 impl Index {
+    fn load_saved(&self) -> bool {
+        let Some(saved) = self
+            .file
+            .as_ref()
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice::<Saved>(&b).ok())
+        else {
+            return false;
+        };
+        let mut any = false;
+        for v in &self.vols {
+            if let Some(items) = saved.get(&v.root.display().to_string()) {
+                let map = items
+                    .iter()
+                    .filter(|(k, _)| !v.excluded(k))
+                    .map(|(k, &(dir, size, modified))| {
+                        (
+                            k.clone(),
+                            Item {
+                                lower: k.to_lowercase(),
+                                dir,
+                                size,
+                                modified,
+                            },
+                        )
+                    })
+                    .collect();
+                *v.items.write().expect("lock") = map;
+                any = true;
+            }
+        }
+        any
+    }
+
+    fn save(&self) {
+        let Some(f) = &self.file else { return };
+        let saved: Saved = self
+            .vols
+            .iter()
+            .map(|v| {
+                let items = v
+                    .items
+                    .read()
+                    .expect("lock")
+                    .iter()
+                    .map(|(k, i)| (k.clone(), (i.dir, i.size, i.modified)))
+                    .collect();
+                (v.root.display().to_string(), items)
+            })
+            .collect();
+        let tmp = f.with_extension("json.tmp");
+        let res = serde_json::to_vec(&saved)
+            .map_err(std::io::Error::other)
+            .and_then(|b| std::fs::write(&tmp, b))
+            .and_then(|_| std::fs::rename(&tmp, f));
+        if let Err(e) = res {
+            tracing::warn!(error = %e, "could not save the search index");
+        }
+    }
+
     /// Build the index in the background and start watching. `watch` is off in tests.
-    pub fn start(vfs: &Vfs, watch: bool) -> Arc<Index> {
+    /// With a state folder, the last saved index is used until the first walk finishes.
+    pub fn start(vfs: &Vfs, watch: bool, state: Option<&Path>) -> Arc<Index> {
         let all: Vec<_> = vfs
             .volumes()
             .map(|v| (v.url.clone(), v.root.clone()))
@@ -185,10 +251,17 @@ impl Index {
             .collect();
         let idx = Arc::new(Index {
             vols,
+            file: state.map(|d| d.join("search.json")),
             ready: AtomicBool::new(false),
             _watcher: Mutex::new(None),
         });
 
+        if idx.load_saved() {
+            idx.ready.store(true, Ordering::Release);
+            tracing::info!(
+                "search ready from the saved index; checking the disk again in the background"
+            );
+        }
         let me = idx.clone();
         std::thread::Builder::new()
             .name("index".into())
@@ -198,6 +271,7 @@ impl Index {
                     v.rescan();
                 }
                 me.ready.store(true, Ordering::Release);
+                me.save();
                 let n: usize = me
                     .vols
                     .iter()
@@ -216,6 +290,7 @@ impl Index {
                     for v in &me.vols {
                         v.rescan();
                     }
+                    me.save();
                 }
             })
             .expect("index thread");
