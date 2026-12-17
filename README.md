@@ -1,35 +1,67 @@
+<div align="center">
+
+<img src="site/assets/icon.svg" width="88" height="88" alt="rs-copyparty logo">
+
 # rs-copyparty
 
-A file server written in Rust: one program file, web UI built in, calm modern design.
-Inspired by [copyparty](https://github.com/9001/copyparty). Not a fork.
+**Your files, forged in Rust.**<br>
+One small program turns any folder into a calm, fast file server.<br>
+Browse, upload, share and stream from any browser, or map it as a drive.
 
-## What it does
+[![Image](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/docker.yml/badge.svg)](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/docker.yml)
+[![Site](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/pages.yml/badge.svg)](https://noorshikalgar.github.io/rs-copyparty/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-c4161c)](LICENSE)
+![Rust](https://img.shields.io/badge/rust-stable-ff5a1f?logo=rust&logoColor=white)
 
-- **Browse** folders in a list or a photo grid, with thumbnails, a details panel and full-screen preview.
-- **Accounts and volumes**: users, groups and per-folder permissions (read, write, move, delete, get-only, admin) from one config file.
-- **Upload** files and whole folders by drag and drop, that pick up where they stopped if the connection drops.
-- **Organise**: new folder, rename, move, delete to a trash with Undo.
-- **Download** a file, or a folder or a selection as one zip, streamed.
-- **Share links** for a file or folder, with an optional password and expiry. Visitors see only what you shared.
-- **Search** every file you can read, from one box (<kbd>Ctrl K</kbd>), which also runs every action.
-- **Music** plays while you keep browsing; media keys and the lock screen work.
-- **Network drive** (WebDAV) at `/dav/` for Explorer, Finder and Linux file managers.
-- **Sidebar** with pinned folders and sections from the config.
-- Themes: black metal, dark, light, and your own from a small `.toml` file. Keyboard first, works on phones.
+[**Website**](https://noorshikalgar.github.io/rs-copyparty/) ·
+[**Docs**](https://noorshikalgar.github.io/rs-copyparty/docs/) ·
+[**Config**](https://noorshikalgar.github.io/rs-copyparty/docs/config.html) ·
+[**Docker**](https://noorshikalgar.github.io/rs-copyparty/docs/docker.html)
 
-Status: P0–P11 done (see [docs/PRD.md](docs/PRD.md)).
-Website and user docs: [`site/`](site/) (GitHub Pages, deployed by `.github/workflows/pages.yml`).
+<br>
 
-## Run
+<img src="site/assets/shots/hero.webp" width="900" alt="rs-copyparty in the black metal theme: a photo grid of night landscapes with the details panel open.">
 
+</div>
+
+## Quick start
+
+**Docker**
+
+```sh
+docker run -d -p 3923:3923 -v /srv/share:/data ghcr.io/noorshikalgar/rs-copyparty:latest
 ```
-pnpm -C web install
-pnpm -C web build
-cargo run -- ./some-folder          # one folder, read-only for everyone
-cargo run -- -c rs-copyparty.toml   # users, groups, volumes: see docs/config.md
+
+**From source** (Rust + Node with pnpm)
+
+```sh
+pnpm -C web install && pnpm -C web build
+cargo run --release -- ./my-folder            # one folder, read-only for everyone
+cargo run --release -- -c rs-copyparty.toml   # users, groups and volumes
 ```
 
-Then open http://localhost:3923. With Docker or Portainer: see [deploy/README.md](deploy/README.md).
+Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](deploy/README.md).
+
+## Features
+
+| | |
+|---|---|
+| 🗂️ **Browse** | List or photo grid, thumbnails (images, video, HEIC), details panel, full-screen preview |
+| 🔐 **Accounts & volumes** | Users, groups and per-folder rights (read, write, move, delete, get-only, admin) in one TOML file |
+| ⬆️ **Uploads that resume** | Files and whole folders by drag and drop; they carry on after a dropped connection or a restart; same bytes are skipped |
+| ✂️ **Organise** | New folder, rename, move, delete to a trash with Undo |
+| 📦 **Download** | A file, or a folder or selection as one streamed zip |
+| 🔗 **Share links** | For a file or folder, with an optional password and expiry; visitors see only that |
+| 🔎 **Search** | Every file you can read, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
+| 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |
+| 💽 **Network drive** | WebDAV at `/dav/` for Explorer, Finder and Linux file managers |
+| 🎨 **Themes** | Black metal, dark, light, or your own from a small `.toml` file |
+| ⌨️ **Keyboard first** | Every action has a key, and it works on phones too |
+
+No database, no cloud, nothing phones home. Dotfiles (`.env`, `.git`, `.trash`, …) are never served or listed.
+Deleted items stay in each volume's `.trash` for 30 days.
+
+## Options
 
 | Flag | Env | Default | Meaning |
 |------|-----|---------|---------|
@@ -41,7 +73,7 @@ Then open http://localhost:3923. With Docker or Portainer: see [deploy/README.md
 | – | `RCP_STATE` | config folder | Where sessions and share links are kept |
 | – | `RCP_CACHE` | system temp | Thumbnail cache |
 
-Never served or listed: dotfiles (`.env`, `.git`, `.trash`, …). Deleted items stay in each volume's `.trash` for 30 days.
+Full reference: [configuration docs](https://noorshikalgar.github.io/rs-copyparty/docs/config.html).
 
 ## Develop
 
@@ -55,3 +87,18 @@ Never served or listed: dotfiles (`.env`, `.git`, `.trash`, …). Deleted items 
 
 In debug builds the server reads `web/dist` from disk, so `pnpm -C web build` is enough after UI changes.
 Design decisions and their reasons: [docs/NOTES.md](docs/NOTES.md).
+
+## Credits
+
+Inspired by [copyparty](https://github.com/9001/copyparty) by 9001: its ideas (the `rwmd` permission letters,
+resumable uploads), none of its code. Not a fork and not affiliated. If you need every feature today, use copyparty.
+
+Built with [Rust](https://www.rust-lang.org), [axum](https://github.com/tokio-rs/axum), [tokio](https://tokio.rs),
+[dav-server](https://github.com/messense/dav-server-rs), [image](https://github.com/image-rs/image),
+[Svelte](https://svelte.dev), [Vite](https://vite.dev) and [Lucide](https://lucide.dev) icons.
+
+Developed with [Claude Code](https://claude.com/claude-code).
+
+## License
+
+[MIT](LICENSE)
