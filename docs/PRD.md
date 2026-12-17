@@ -46,6 +46,8 @@ Each journey becomes an end-to-end test.
 
 ## 5. Scope
 
+Long-term goal: full copyparty parity. The full map, phase by phase, is in [FEATURES.md](FEATURES.md).
+
 ### v1 (MVP)
 - **Server:** axum + tokio. HTTP/1.1 + HTTP/2. Range requests. Optional TLS.
 - **Volumes:** map URL paths to disk folders. Permissions per volume: `read`, `write`, `move`, `delete`, `admin`.
@@ -87,7 +89,8 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | Phase | Content | Done when |
 |-------|---------|-----------|
 | P0 | Skeleton: CLI, serve folder, JSON listing, raw download, traversal-safe paths | Tests pass |
-| P1 | Design: research, 2–3 UI concepts as mockups → **user picks** | User picks a concept |
+| P1 | Design: UI concepts as a mockup (`docs/design/mockup.html`) → **user picks** | User picks a concept |
+| P1.5 | Study copyparty source (local read-only clone, outside the repo): up2k protocol, permissions, index | Notes in docs/study/ |
 | P2 | Web UI shell: browse, list/grid, breadcrumbs, keyboard, preview | J1, J2, J11 green |
 | P3 | Config: volumes, users, permissions, sessions | J6 green |
 | P4 | Upload engine: chunked, resumable, dedup | J4, J5 green |
