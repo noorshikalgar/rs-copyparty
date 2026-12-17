@@ -5,7 +5,7 @@
   import { menu, palette, preview, signin, nameDlg, moveDlg } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
   import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
-  import { enqueue, onUploaded, uploads } from './lib/upload.svelte';
+  import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
   import { fade } from './lib/motion';
@@ -191,11 +191,19 @@
     dragN = 0;
     dropping = false;
     if (app.readOnly) return readOnlyToast('nothing was uploaded');
-    const items = [...(e.dataTransfer?.items ?? [])];
-    const folders = items.filter((i) => i.webkitGetAsEntry?.()?.isDirectory).length;
-    const files = [...(e.dataTransfer?.files ?? [])].filter((_, k) => !items[k]?.webkitGetAsEntry?.()?.isDirectory);
-    if (folders) toast(`Folders upload in a later version, so ${folders === 1 ? 'the folder was' : `${folders} folders were`} skipped.`, { icon: UploadIcon, kind: 'warn' });
-    if (files.length) enqueue(files, app.path);
+    // Entries must be taken now: the drop's data is gone once this handler returns.
+    const entries = [...(e.dataTransfer?.items ?? [])].map((i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
+    if (!entries.some((x) => x.isDirectory)) {
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (files.length) enqueue(files, app.path);
+      return;
+    }
+    const dir = app.path;
+    void enqueueEntries(entries, dir).then(async (r) => {
+      if (r.failed.length) toast(`Couldn’t make ${r.failed.length === 1 ? `the folder “${r.failed[0]}”` : `${r.failed.length} folders`}, so ${r.failed.length === 1 ? 'it was' : 'they were'} skipped.`, { icon: UploadIcon, kind: 'warn' });
+      if (!r.files && r.folders) toast(`Made ${r.folders === 1 ? '1 empty folder' : `${r.folders} empty folders`}.`, { icon: UploadIcon, kind: 'ok' });
+      if (app.path === dir) await refresh(undefined, false);
+    });
   }
 
   // When a file lands in the folder on screen, show it; when all are done, say so once.

@@ -4,6 +4,7 @@ pub mod access;
 pub mod auth;
 pub mod config;
 pub mod error;
+mod janitor;
 mod ops;
 pub mod paths;
 pub mod search;
@@ -68,10 +69,11 @@ pub fn app_with(s: Settings) -> Router {
         let _ = std::fs::create_dir_all(d);
     }
     let index = search::Index::start(&s.vfs, true);
+    janitor::start(s.vfs.volumes().map(|v| v.root.clone()).collect());
     let state = AppState {
         index,
         vfs: Arc::new(s.vfs),
-        auth: Arc::new(Auth::new(s.users, s.groups, s.auth)),
+        auth: Arc::new(Auth::new(s.users, s.groups, s.auth).with_store(s.state.as_deref())),
         uploads: Arc::default(),
         thumbs: Arc::default(),
         shares: Arc::new(share::Shares::load(s.state)),
