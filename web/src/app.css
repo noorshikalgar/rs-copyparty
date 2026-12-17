@@ -1,0 +1,90 @@
+/* Tokens from the approved mockup (concept A · Rail). Contrast: dimmest text ≥ 5:1 on surface and on selection. */
+@import '@fontsource-variable/inter';
+
+:root {
+  --r1: 4px; --r2: 6px; --r3: 8px; --r4: 12px;
+  font-family: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme='dark'] {
+  --bg: #0e0f11; --surface: #141518; --raise: #1b1c20; --hover: #1e1f24; --sel: #1b2840;
+  --line: #25272c; --line2: #33363d;
+  --text: #ececee; --text2: #b3b6bd; --text3: #979aa2;
+  --accent: #5d9bff; --accent-soft: rgba(93, 155, 255, 0.16); --on-accent: #08111f;
+  --ok: #4cc38a; --warn: #e9b44c; --danger: #f07563;
+  --folder-fill: #2b3442; --folder-line: #8eaad3;
+  --scrim: rgba(5, 6, 8, 0.62);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #efefec; --surface: #ffffff; --raise: #f5f5f2; --hover: #f1f1ee; --sel: #e3ecfd;
+  --line: #e4e4e0; --line2: #d3d3ce;
+  --text: #18191c; --text2: #44474e; --text3: #5f626a;
+  --accent: #2563d9; --accent-soft: rgba(37, 99, 217, 0.12); --on-accent: #ffffff;
+  --ok: #177a4c; --warn: #8a5d00; --danger: #c4372a;
+  --folder-fill: #dfe8f7; --folder-line: #3d6fc4;
+  --scrim: rgba(20, 22, 26, 0.38);
+  --shadow: 0 16px 40px rgba(20, 24, 32, 0.16), 0 2px 8px rgba(20, 24, 32, 0.08);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); overflow: hidden; }
+#app { height: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+input { font: inherit; color: inherit; }
+:focus { outline: none; }
+.kb :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd {
+  font: 500 12.5px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  padding: 2px 5px; border-radius: var(--r1); border: 1px solid var(--line2); color: var(--text2); background: var(--raise);
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+svg.lucide { flex: none; }
+
+/* buttons */
+.btn {
+  height: 32px; min-width: 32px; padding: 0 8px; border-radius: var(--r2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text2);
+}
+.btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.btn.primary { background: var(--accent); color: var(--on-accent); padding: 0 12px; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); color: var(--on-accent); }
+.btn:disabled { opacity: 0.45; }
+.btn.danger { color: var(--danger); }
+.btn.sm { height: 28px; min-width: 28px; padding: 0; }
+
+/* floating cards */
+.card { background: var(--raise); border: 1px solid var(--line2); border-radius: var(--r3); box-shadow: var(--shadow); }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 70; }
+
+/* menu items (menus + palette) */
+.mi {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 8px;
+  border-radius: var(--r1); color: var(--text); text-align: left;
+}
+.mi .grow { flex: 1; min-width: 0; }
+.mi kbd { border: 0; background: none; padding: 0; color: var(--text3); }
+.mi > svg { color: var(--text2); }
+.mi.on { background: var(--hover); }
+.mi.danger, .mi.danger > svg { color: var(--danger); }
+.mi:disabled { color: var(--text3); cursor: default; }
+.mi:disabled > svg { color: var(--text3); }
+.mi.two { padding: 6px 8px; align-items: flex-start; }
+.mi.two > svg { margin-top: 2px; }
+.mi .why { display: block; font-size: 12.5px; color: var(--text3); }
+
+/* status words: icon + word + colour */
+.st-ok { color: var(--ok) !important; }
+.st-warn { color: var(--warn) !important; }
+.st-bad { color: var(--danger) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
+}

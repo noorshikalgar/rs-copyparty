@@ -20,6 +20,10 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf, ApiError> {
         }
         let mut comps = Path::new(part).components();
         match (comps.next(), comps.next()) {
+            // Dot names (.git, .env, our own .rcp) are never served.
+            (Some(Component::Normal(_)), None) if part.starts_with('.') => {
+                return Err(ApiError::NotFound);
+            }
             (Some(Component::Normal(p)), None) => out.push(p),
             _ => return Err(ApiError::BadPath),
         }
@@ -59,6 +63,14 @@ mod tests {
         for bad in ["..", "a/../..", "a/..", "../etc/passwd", "a\\..\\..", "C:", "C:\\Windows"] {
             assert!(matches!(resolve(&r, bad), Err(ApiError::BadPath)), "{bad} should be rejected");
         }
+    }
+
+    #[test]
+    fn dot_names_are_hidden() {
+        let (_d, r) = root();
+        std::fs::write(r.join(".env"), "secret").unwrap();
+        assert!(matches!(resolve(&r, ".env"), Err(ApiError::NotFound)));
+        assert!(matches!(resolve(&r, "a/.git/config"), Err(ApiError::NotFound)));
     }
 
     #[test]

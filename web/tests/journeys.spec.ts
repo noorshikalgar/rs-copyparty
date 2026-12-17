@@ -1,0 +1,323 @@
+// User journeys (PRD §4). Each test is one thing a person does, done the way they do it:
+// real clicks and keys, checked by what they would see.
+import { test, expect, type Page } from '@playwright/test';
+
+const rows = (p: Page) => p.locator('.rows .row');
+const names = (p: Page) => p.locator('.rows .row .name').allTextContents();
+const row = (p: Page, name: string) => p.locator('.rows .row', { has: p.locator('.name', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+const cursorName = (p: Page) => p.locator('.rows .row.cur .name').textContent();
+const status = (p: Page) => p.locator('footer.status');
+
+test.beforeEach(async ({ page }) => {
+  // Fresh preferences per test, but keep them across reloads inside the test.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('rcp.test')) {
+      localStorage.clear();
+      sessionStorage.setItem('rcp.test', '1');
+    }
+  });
+});
+
+test('J1 owner opens the root and sees the folder, without dotfiles', async ({ page }) => {
+  await page.goto('/');
+  await expect(rows(page)).toHaveCount(11);
+  const n = await names(page);
+  expect(n.slice(0, 6)).toEqual(['Deep', 'Empty', 'Music', 'Photos', 'Projects', 'Videos']);
+  expect(n).not.toContain('.env');
+  await expect(page).toHaveTitle('demo — rs-copyparty');
+  await expect(page.locator('.rail')).toContainText('free');
+  await expect(status(page)).toContainText('11 items');
+  await expect(status(page)).toContainText('Read-only');
+});
+
+test('J2 guest browses with mouse, keyboard, breadcrumbs and the browser back button', async ({ page }) => {
+  await page.goto('/');
+  await row(page, 'Photos').dblclick();
+  await expect(page).toHaveURL('/Photos/');
+  await expect(rows(page)).toHaveCount(8);
+
+  // Breadcrumb back to the root puts the cursor on the folder we came from.
+  await page.locator('.crumbs button', { hasText: 'demo' }).click();
+  await expect(page).toHaveURL('/');
+  expect(await cursorName(page)).toBe('Photos');
+
+  // Keyboard: down to Projects, Enter, Enter into rs-copyparty, Backspace twice.
+  await page.keyboard.press('ArrowDown');
+  expect(await cursorName(page)).toBe('Projects');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/Projects/');
+  await expect(rows(page)).toHaveCount(1); // wait to see the list, like a person does
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/Projects/rs-copyparty/');
+  await page.keyboard.press('Backspace');
+  await expect(page).toHaveURL('/Projects/');
+  expect(await cursorName(page)).toBe('rs-copyparty');
+
+  // Browser back/forward work like any website.
+  await page.goBack();
+  await expect(page).toHaveURL('/Projects/rs-copyparty/');
+  await expect(rows(page)).toHaveCount(2);
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
+
+test('J2 deep links open directly, and long paths collapse in the middle', async ({ page }) => {
+  await page.goto('/Deep/one/two/three/four/five/');
+  await expect(rows(page)).toHaveCount(1);
+  const crumbs = page.locator('.crumbs');
+  await expect(crumbs).toContainText('four');
+  await expect(crumbs).not.toContainText('two');
+  await page.getByRole('button', { name: 'Show hidden folders' }).click();
+  await page.getByRole('menuitem', { name: 'two' }).click();
+  await expect(page).toHaveURL('/Deep/one/two/');
+});
+
+test('J2 preview: open an image, step with arrows, close with Esc, focus comes back', async ({ page }) => {
+  await page.goto('/Photos/');
+  await row(page, 'cat-on-sofa.jpg').click();
+  await page.keyboard.press('Space');
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toContainText('cat-on-sofa.jpg');
+  await expect(dlg.locator('img')).toBeVisible();
+  await expect(dlg).toContainText('1 of 6');
+  await page.keyboard.press('ArrowRight');
+  await expect(dlg).toContainText('2 of 6');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(dlg).toContainText('6 of 6');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await expect(page.locator('.rows')).toBeFocused();
+  // The cursor followed the preview.
+  expect(await cursorName(page)).toBe('sunset-goa.jpg');
+});
+
+test('J2 preview: big text shows the first part and says so', async ({ page }) => {
+  await page.goto('/');
+  await row(page, 'big-log.txt').dblclick();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.locator('pre')).toContainText('line 0: the quick brown fox');
+  await expect(dlg).toContainText('Showing the first 256 KB of 673 KB');
+  await dlg.getByRole('button', { name: 'Close' }).click();
+  await expect(dlg).toHaveCount(0);
+});
+
+test('J2 download a file by key, by row button and from the menu', async ({ page }) => {
+  await page.goto('/');
+  await row(page, 'notes.md').click();
+  let dl = page.waitForEvent('download');
+  await page.keyboard.press('d');
+  expect((await dl).suggestedFilename()).toBe('notes.md');
+
+  await row(page, 'setup.sh').hover();
+  dl = page.waitForEvent('download');
+  await row(page, 'setup.sh').getByRole('button', { name: 'Download setup.sh' }).click();
+  expect((await dl).suggestedFilename()).toBe('setup.sh');
+
+  await row(page, 'invoice-dec.pdf').click({ button: 'right' });
+  dl = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  expect((await dl).suggestedFilename()).toBe('invoice-dec.pdf');
+});
+
+test('J11 keyboard selection: shift-range, ctrl+a, Esc; status follows', async ({ page }) => {
+  await page.goto('/Photos/');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('ArrowDown'); // 2026
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.locator('.rows .row.sel')).toHaveCount(3);
+  await expect(status(page)).toContainText('3 selected');
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('.rows .row.sel')).toHaveCount(8);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.rows .row.sel')).toHaveCount(0);
+  // Focus rings show only for keyboard users.
+  await expect(page.locator('body')).toHaveClass(/kb/);
+  await page.mouse.click(700, 500);
+  await expect(page.locator('body')).not.toHaveClass(/kb/);
+});
+
+test('J11 grid view: arrows move in two dimensions, G toggles, choice survives reload', async ({ page }) => {
+  await page.goto('/Photos/');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('g');
+  await expect(page.locator('.rows.grid .tile')).toHaveCount(8);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.tile.cur .name')).toHaveText('cat-on-sofa.jpg');
+  await page.reload();
+  await expect(page.locator('.rows.grid .tile')).toHaveCount(8);
+  await page.keyboard.press('g');
+  await expect(rows(page)).toHaveCount(8);
+});
+
+test('sorting by size, then reversing, keeps folders first and survives reload', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.cols button', { hasText: 'Size' }).click();
+  let n = await names(page);
+  expect(n.slice(0, 6)).toEqual(['Deep', 'Empty', 'Music', 'Photos', 'Projects', 'Videos']);
+  expect(n[6]).toBe('big-log.txt'); // largest first
+  await page.locator('.cols button', { hasText: 'Size' }).click();
+  n = await names(page);
+  expect(n[6]).toBe('setup.sh'); // smallest first
+  await page.reload();
+  n = await names(page);
+  expect(n[6]).toBe('setup.sh');
+});
+
+test('context menu: mouse vs keyboard, disabled items explain why, Esc closes', async ({ page }) => {
+  await page.goto('/');
+  await row(page, 'notes.md').click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('.mi.on')).toHaveCount(0); // mouse-opened: nothing highlighted
+  await expect(menu.getByRole('menuitem', { name: /Rename/ })).toBeDisabled();
+  await expect(menu).toContainText('demo is read-only');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.locator('.mi.on')).toHaveText(/Preview/); // keyboard-opened: first item ready
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator('.mi.on')).toHaveText(/Download/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.rows')).toBeFocused();
+});
+
+test('tooltips: wait first, then flow instantly; read-only buttons say why', async ({ page }) => {
+  await page.goto('/');
+  // Closed tooltips are aria-hidden, so find it by class, not by role.
+  const tip = page.locator('.tip');
+  await page.getByRole('button', { name: 'Upload' }).hover();
+  await page.waitForTimeout(200);
+  await expect(tip).not.toHaveClass(/open/);
+  await expect(tip).toHaveClass(/open/, { timeout: 1500 });
+  await expect(tip).toContainText('demo is read-only. Ask the owner for write access.');
+  // Moving to the neighbour shows its tooltip without the wait.
+  await page.getByRole('button', { name: 'New folder' }).hover();
+  await page.waitForTimeout(60);
+  await expect(tip).toHaveClass(/open/);
+  await expect(tip).toContainText('read-only');
+  // A key press hides it.
+  await page.keyboard.press('Shift');
+  await expect(tip).not.toHaveClass(/open/);
+});
+
+test('read-only volume: upload key, delete key and a file drop all explain instead of failing silently', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('u');
+  await expect(page.locator('.toasts')).toContainText('nothing can be uploaded here');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.toasts')).toContainText('nothing was deleted');
+  // Drag a file over the window.
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File(['x'], 'x.txt'));
+    return d;
+  });
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: dt });
+  await expect(page.locator('.drop')).toContainText('demo is read-only');
+  await page.dispatchEvent('body', 'drop', { dataTransfer: dt });
+  await expect(page.locator('.drop')).toHaveCount(0);
+});
+
+test('palette: Ctrl K finds a folder seen before and jumps to it; actions run', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('combobox');
+  await expect(input).toBeFocused();
+  await input.fill('vid');
+  await expect(page.locator('.palette .mi.on')).toContainText('Videos');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/Videos/');
+  await page.keyboard.press('/');
+  await page.getByRole('combobox').fill('zzzz');
+  await expect(page.locator('.palette')).toContainText('Nothing here matches');
+  await page.getByRole('combobox').fill('grid');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.rows.grid')).toBeVisible();
+});
+
+test('J10 audio keeps playing while browsing other folders', async ({ page }) => {
+  await page.goto('/Music/');
+  await row(page, '02 - Rain on Tin.mp3').dblclick();
+  const player = page.getByRole('region', { name: 'Audio player' });
+  await expect(player).toContainText('02 - Rain on Tin');
+  await page.keyboard.press('Backspace');
+  await expect(page).toHaveURL('/');
+  await expect(player).toContainText('02 - Rain on Tin');
+  await expect.poll(() => player.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime), { timeout: 5000 }).toBeGreaterThan(0);
+  await player.getByRole('button', { name: 'Next track' }).click();
+  await expect(player).toContainText('03 - Night Train');
+  await player.getByRole('button', { name: 'Stop and close' }).click();
+  await expect(player).toHaveCount(0);
+});
+
+test('missing folder: a clear message and a way back', async ({ page }) => {
+  const res = await page.goto('/Photos/nope/');
+  expect(res?.status()).toBe(404);
+  await expect(page.locator('.empty')).toContainText('This folder doesn’t exist');
+  await page.getByRole('button', { name: 'Go to Photos' }).click();
+  await expect(page).toHaveURL('/Photos/');
+  await expect(rows(page)).toHaveCount(8);
+});
+
+test('empty folder says so and offers the way back', async ({ page }) => {
+  await page.goto('/Empty/');
+  await expect(page.locator('.empty')).toContainText('This folder is empty');
+  await expect(page.locator('.cols')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to demo' }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('server goes away: the list stays, a banner says so, retry recovers', async ({ page }) => {
+  await page.goto('/Photos/');
+  await expect(rows(page)).toHaveCount(8);
+  await page.route('**/api/ls**', (r) => r.abort('connectionrefused'));
+  await page.locator('.rows').focus();
+  await page.keyboard.press('r');
+  await expect(page.locator('.banner')).toContainText('Can’t reach the server');
+  await expect(rows(page)).toHaveCount(8);
+  await expect(status(page)).toContainText('Offline');
+  await page.unroute('**/api/ls**');
+  await page.locator('.banner').getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.banner')).toHaveCount(0);
+});
+
+test('copy link gives the full URL of the file', async ({ page }) => {
+  await page.goto('/Photos/');
+  await row(page, 'sunset-goa.jpg').click();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('.toasts')).toContainText('Link copied');
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clip).toBe('http://127.0.0.1:3941/Photos/sunset-goa.jpg');
+});
+
+test('theme toggle switches and is remembered', async ({ page }) => {
+  await page.goto('/');
+  const before = await page.locator('html').getAttribute('data-theme');
+  await page.getByRole('button', { name: 'Switch theme' }).click();
+  const after = await page.locator('html').getAttribute('data-theme');
+  expect(after).not.toBe(before);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', after!);
+});
+
+test('keys pressed while a folder is still loading never act on the old list', async ({ page }) => {
+  await page.goto('/');
+  await page.route('**/api/ls?path=Projects', async (r) => {
+    await new Promise((f) => setTimeout(f, 600));
+    await r.continue();
+  });
+  await row(page, 'Projects').click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // would open root's "Projects" row again, or a wrong item
+  await page.keyboard.press('Delete');
+  await expect(page).toHaveURL('/Projects/');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator('.toast')).toHaveCount(0);
+  expect(await cursorName(page)).toBe('rs-copyparty');
+});

@@ -1,0 +1,138 @@
+<script lang="ts">
+  // Ctrl K / "/": filter this folder, jump to any folder seen so far, or run an action.
+  // Full-volume search arrives with the index (P8); the empty-result text says so.
+  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor } from '@lucide/svelte';
+  import type { Component } from 'svelte';
+  import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
+  import { palette } from '../lib/layers.svelte';
+  import { kind } from '../lib/format';
+  import { join, baseName, parent } from '../lib/api';
+  import { toggleView, openPreview, copyLinks } from '../lib/actions';
+  import { pop, fade } from '../lib/motion';
+  import FileIcon from './FileIcon.svelte';
+
+  let { onTheme, onSystemTheme, onClose }: { onTheme: () => void; onSystemTheme: () => void; onClose: () => void } = $props();
+  let q = $state('');
+  let on = $state(0);
+  let input = $state<HTMLInputElement>();
+  let list = $state<HTMLDivElement>();
+
+  interface Row { group: string; html: string; sub?: string; icon?: Component<any>; fileKind?: ReturnType<typeof kind>; kbd?: string; score: number; run: () => void }
+
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  // Substring match wins; otherwise in-order letters, with a bonus for runs.
+  function match(query: string, s: string): { score: number; html: string } | null {
+    if (!query) return { score: 1, html: esc(s) };
+    const L = s.toLowerCase(), Q = query.toLowerCase();
+    const at = L.indexOf(Q);
+    if (at >= 0) return { score: 1000 - at + (at === 0 ? 500 : 0) - s.length, html: esc(s.slice(0, at)) + '<mark>' + esc(s.slice(at, at + Q.length)) + '</mark>' + esc(s.slice(at + Q.length)) };
+    let i = 0, score = 0, last = -2, html = '';
+    for (let k = 0; k < s.length; k++) {
+      if (i < Q.length && L[k] === Q[i]) { html += '<mark>' + esc(s[k]) + '</mark>'; score += last === k - 1 ? 3 : 1; last = k; i++; }
+      else html += esc(s[k]);
+    }
+    return i === Q.length ? { score, html } : null;
+  }
+
+  const ACTIONS: { label: string; icon: Component<any>; kbd?: string; run: () => void; when?: () => boolean }[] = [
+    { label: 'Toggle grid / list', icon: LayoutGrid, kbd: 'G', run: toggleView },
+    { label: 'Switch theme (light / dark)', icon: Sun, run: () => onTheme() },
+    { label: 'Follow system theme', icon: Monitor, run: () => onSystemTheme(), when: () => app.theme !== 'system' },
+    { label: 'Go to parent folder', icon: CornerLeftUp, kbd: 'Backspace', run: up, when: () => !!app.path },
+    { label: 'Refresh this folder', icon: RefreshCw, kbd: 'R', run: () => refresh() },
+    { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
+  ];
+
+  const rows = $derived.by(() => {
+    const query = q.trim();
+    const out: Row[] = [];
+    app.items.forEach((it, i) => {
+      const m = match(query, it.name);
+      if (m) out.push({ group: 'In this folder', html: m.html, fileKind: kind(it), score: m.score, run: () => (it.kind === 'dir' ? go(join(app.path, it.name)) : (app.selectOnly(i), openPreview(i))) });
+    });
+    for (const d of seenDirs) {
+      if (!d || parent(d) === app.path || d === app.path) continue;
+      const m = match(query, baseName(d));
+      if (m) out.push({ group: 'Folders', html: m.html, sub: '/' + parent(d), icon: Folder, score: m.score, run: () => go(d) });
+    }
+    if (!query) out.splice(0, out.length, ...out.filter((r) => r.group === 'In this folder').slice(0, 6));
+    const acts: Row[] = ACTIONS.filter((a) => !a.when || a.when()).flatMap((a): Row[] => { const m = match(query, a.label); return m ? [{ group: 'Actions', html: m.html, icon: a.icon, kbd: a.kbd, score: m.score, run: a.run }] : []; });
+    const by = (g: string, n: number) => out.filter((r) => r.group === g).sort((a, b) => b.score - a.score).slice(0, n);
+    return query ? [...by('In this folder', 8), ...by('Folders', 6), ...acts.slice(0, 4)] : [...acts, ...by('In this folder', 6)];
+  });
+  const groups = $derived([...new Set(rows.map((r) => r.group))]);
+
+  $effect(() => {
+    if (palette.open) {
+      q = '';
+      on = 0;
+      queueMicrotask(() => input?.focus());
+    }
+  });
+  $effect(() => {
+    void rows;
+    on = 0;
+  });
+  $effect(() => {
+    const i = on;
+    list?.querySelector(`[data-p="${i}"]`)?.scrollIntoView({ block: 'nearest' });
+  });
+
+  // Focus leaves the input at once: during the 90 ms exit animation a fast next key must reach the app, not the dying input.
+  function close() { palette.open = false; onClose(); }
+  function pick(i: number) { const r = rows[i]; if (!r) return; close(); r.run(); }
+  function key(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); on = Math.min(rows.length - 1, on + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); on = Math.max(0, on - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(on); }
+    else if (e.key === 'Tab') e.preventDefault();
+  }
+</script>
+
+{#if palette.open}
+  <div class="scrim" onclick={close} role="presentation" in:fade out:fade={{ out: true }}></div>
+  <div class="palette card" role="dialog" aria-modal="true" aria-label="Search and actions" in:pop={{ y: -6 }} out:pop={{ out: true, y: -6 }}>
+    <div class="q">
+      <Search size={20} strokeWidth={1.75} />
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Search this folder, jump to a folder, or run an action"
+        autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant="pal-{on}" />
+      <kbd>Esc</kbd>
+    </div>
+    <div class="res" id="pal-list" role="listbox" bind:this={list}>
+      {#each groups as g (g)}
+        <div class="grp">{g}</div>
+        {#each rows as r, i (i)}
+          {#if r.group === g}
+            <button class="mi" class:on={on === i} id="pal-{i}" data-p={i} role="option" aria-selected={on === i} tabindex="-1"
+              onpointermove={() => (on = i)} onclick={() => pick(i)}>
+              {#if r.fileKind}<FileIcon kind={r.fileKind} />{:else if r.icon}<r.icon size={16} strokeWidth={1.75} />{/if}
+              <span class="grow trunc"><!-- eslint-disable-next-line svelte/no-at-html-tags -->{@html r.html}{#if r.sub}<span class="sub"> {r.sub}</span>{/if}</span>
+              {#if r.kbd}<kbd>{r.kbd}</kbd>{/if}
+            </button>
+          {/if}
+        {/each}
+      {/each}
+      {#if !rows.length}
+        <div class="none">Nothing here matches “{q}”.<br />Search covers this folder and folders you have opened. Searching the whole volume comes with the file index.</div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .palette { position: fixed; left: 50%; top: 14vh; translate: -50% 0; width: min(620px, calc(100vw - 48px)); z-index: 80; overflow: hidden; }
+  .q { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line2); color: var(--text3); }
+  .q input { flex: 1; height: 48px; border: 0; background: none; font-size: 15px; color: var(--text); min-width: 0; }
+  .q input::placeholder { color: var(--text3); }
+  /* The caret is the focus cue here; a ring inside the card looks like a second box. */
+  :global(.kb) .q input:focus-visible { outline: none; }
+  .res { max-height: min(52vh, 440px); overflow: auto; padding: 4px; }
+  .grp { font-size: 12.5px; color: var(--text3); padding: 10px 10px 4px; }
+  .res .mi { min-height: 36px; }
+  .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { color: var(--text3); font-size: 12.5px; }
+  .res :global(mark) { background: none; color: var(--accent); font-weight: 600; }
+  .none { padding: 24px; text-align: center; color: var(--text3); line-height: 1.6; }
+</style>

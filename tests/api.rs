@@ -15,19 +15,33 @@ fn setup() -> (tempfile::TempDir, axum::Router) {
     std::fs::write(r.join("b.txt"), "hello world").unwrap();
     std::fs::write(r.join("A.txt"), "a").unwrap();
     std::fs::write(r.join("Photos/cat.jpg"), [0xff, 0xd8, 0xff]).unwrap();
+    std::fs::write(r.join(".env"), "SECRET=1").unwrap();
+    std::fs::write(r.join("ईद photo.txt"), "eid").unwrap();
     let app = rs_copyparty::app(r.canonicalize().unwrap());
     (dir, app)
 }
 
 async fn get(app: &axum::Router, uri: &str, range: Option<&str>) -> (StatusCode, Vec<u8>) {
+    let (s, _, b) = get_full(app, uri, &[(header::RANGE.as_str(), range.unwrap_or(""))]).await;
+    (s, b)
+}
+
+async fn get_full(
+    app: &axum::Router,
+    uri: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let mut req = Request::get(uri);
-    if let Some(r) = range {
-        req = req.header(header::RANGE, r);
+    for (k, v) in headers {
+        if !v.is_empty() {
+            req = req.header(*k, *v);
+        }
     }
     let res = app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
     let status = res.status();
+    let h = res.headers().clone();
     let body = res.into_body().collect().await.unwrap().to_bytes().to_vec();
-    (status, body)
+    (status, h, body)
 }
 
 #[tokio::test]
@@ -38,7 +52,7 @@ async fn guest_browses_root_then_subfolder() {
     assert_eq!(s, StatusCode::OK);
     let ls: Listing = serde_json::from_slice(&body).unwrap();
     let names: Vec<_> = ls.entries.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Photos", "A.txt", "b.txt"], "folders first, then case-insensitive name");
+    assert_eq!(names, ["Photos", "A.txt", "b.txt", "ईद photo.txt"], "folders first, then name; dotfiles hidden");
     assert_eq!(ls.entries[0].kind, Kind::Dir);
     assert_eq!(ls.entries[2].size, 11);
 
@@ -52,11 +66,11 @@ async fn guest_browses_root_then_subfolder() {
 #[tokio::test]
 async fn guest_downloads_whole_file_and_a_range() {
     let (_d, app) = setup();
-    let (s, body) = get(&app, "/f/b.txt", None).await;
+    let (s, body) = get(&app, "/b.txt", None).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(body, b"hello world");
 
-    let (s, body) = get(&app, "/f/b.txt", Some("bytes=6-")).await;
+    let (s, body) = get(&app, "/b.txt", Some("bytes=6-")).await;
     assert_eq!(s, StatusCode::PARTIAL_CONTENT);
     assert_eq!(body, b"world");
 }
@@ -64,15 +78,55 @@ async fn guest_downloads_whole_file_and_a_range() {
 #[tokio::test]
 async fn escapes_and_missing_paths_are_refused() {
     let (_d, app) = setup();
-    for uri in ["/api/ls?path=..", "/api/ls?path=Photos/../..", "/f/..%2F..%2Fsecret"] {
+    for uri in ["/api/ls?path=..", "/api/ls?path=Photos/../..", "/..%2F..%2Fsecret", "/Photos/..%5C..%5Csecret"] {
         let (s, body) = get(&app, uri, None).await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{uri}");
         assert!(String::from_utf8_lossy(&body).contains("bad_path"), "{uri}");
     }
     let (s, _) = get(&app, "/api/ls?path=nope", None).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
-    let (s, _) = get(&app, "/f/Photos", None).await;
-    assert_eq!(s, StatusCode::NOT_FOUND, "a folder is not a downloadable file");
+    for uri in ["/.env", "/api/ls?path=.git", "/Photos/.hidden"] {
+        let (s, body) = get(&app, uri, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{uri}");
+        assert!(!String::from_utf8_lossy(&body).contains("SECRET"), "{uri}");
+    }
     let (s, _) = get(&app, "/api/ls?path=b.txt", None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "listing a file");
+}
+
+#[tokio::test]
+async fn browser_opens_folder_urls_and_gets_the_app() {
+    let (_d, app) = setup();
+    for uri in ["/", "/Photos", "/Photos/"] {
+        let (s, h, _) = get_full(&app, uri, &[("accept", "text/html")]).await;
+        assert_eq!(s, StatusCode::OK, "{uri}");
+        assert!(h[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"), "{uri}");
+    }
+    // A missing path in a browser still gets the app (it shows its own "not found" state), with a 404 status.
+    let (s, h, _) = get_full(&app, "/nope", &[("accept", "text/html")]).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert!(h[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"));
+}
+
+#[tokio::test]
+async fn guest_downloads_with_unicode_name() {
+    let (_d, app) = setup();
+    let (s, h, body) = get_full(&app, "/%E0%A4%88%E0%A4%A6%20photo.txt?dl", &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(body, b"eid");
+    let cd = h[header::CONTENT_DISPOSITION].to_str().unwrap();
+    assert!(cd.starts_with("attachment;") && cd.contains("filename*=UTF-8''%E0%A4%88%E0%A4%A6%20photo.txt"), "{cd}");
+    // Without ?dl the browser may show it inline.
+    let (_, h, _) = get_full(&app, "/b.txt", &[]).await;
+    assert!(h.get(header::CONTENT_DISPOSITION).is_none());
+}
+
+#[tokio::test]
+async fn info_lists_the_volume_read_only() {
+    let (_d, app) = setup();
+    let (s, body) = get(&app, "/api/info", None).await;
+    assert_eq!(s, StatusCode::OK);
+    let info: rs_copyparty::Info = serde_json::from_slice(&body).unwrap();
+    assert_eq!(info.volumes.len(), 1);
+    assert!(info.volumes[0].read_only, "safe default until write support exists");
 }
