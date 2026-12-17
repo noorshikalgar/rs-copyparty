@@ -33,7 +33,7 @@
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
       <a href="docker.html" aria-current="page">Docker & Portainer</a>
-      <div class="toc" aria-label="On this page"><a href="#build-the-image">Build the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#good-to-know">Good to know</a></div>
+      <div class="toc" aria-label="On this page"><a href="#pull-the-image">Pull the image</a><a href="#build-the-image">Build the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#good-to-know">Good to know</a></div>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
@@ -42,6 +42,9 @@
     <h1>Docker & Portainer</h1>
     <p class="lede">One image, two folders, one port. Runs as uid 1000.</p>
 
+    <h2 id="pull-the-image">Pull the image<a class="anchor" href="#pull-the-image" aria-label="Link to this section">#</a></h2>
+    <p>A ready image is published to GitHub Container Registry on every change:</p>
+    <pre class="code" aria-label="Pull">docker pull ghcr.io/noorshikalgar/rs-copyparty:latest</pre>
     <h2 id="build-the-image">Build the image<a class="anchor" href="#build-the-image" aria-label="Link to this section">#</a></h2>
     <pre class="code" aria-label="Build">docker build -t rs-copyparty:0.1.0 .
 <span class="c"># without ffmpeg (no video/HEIC thumbnails): ~24 MB instead of ~220 MB</span>
@@ -55,7 +58,7 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
   -v /srv/share:/data \
   -v /srv/rs-copyparty:/config \
   -e RCP_CONFIG=/config/rs-copyparty.toml \
-  rs-copyparty:0.1.0</pre>
+  ghcr.io/noorshikalgar/rs-copyparty</pre>
     <p>Leave out <code>RCP_CONFIG</code> to share <code>/data</code> read-only with everyone.</p>
 
     <h2 id="portainer-stack">Portainer stack<a class="anchor" href="#portainer-stack" aria-label="Link to this section">#</a></h2>

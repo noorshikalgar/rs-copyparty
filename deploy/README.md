@@ -1,5 +1,7 @@
 # Deploy with Docker / Portainer
 
+Prebuilt image: `docker pull ghcr.io/noorshikalgar/rs-copyparty:latest` (published by `.github/workflows/docker.yml`).
+
 ## 1. Get the image onto the Docker host
 
 **Build on the host** (needs this repo there):
