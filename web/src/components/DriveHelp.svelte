@@ -55,7 +55,7 @@
           <li>Sign in when asked.</li>
         </ol>
         {#if !https && app.info?.accounts}
-          <p class="warn"><TriangleAlert size={14} />Windows only sends passwords over <b>https</b>. Put the server behind your HTTPS proxy, or ask whoever runs it to allow plain http on your PC.</p>
+          <p class="warn"><TriangleAlert size={14} /><span>Windows only sends passwords over <b>https</b>. Put the server behind your HTTPS proxy, or ask whoever runs it to allow plain http on your PC.</span></p>
         {/if}
       {:else if tab === 'mac'}
         <ol>
