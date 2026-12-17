@@ -30,6 +30,7 @@ class Store {
   sort = $state<Prefs['sort']>(prefs.sort);
   theme = $state<Prefs['theme']>(prefs.theme);
   rail = $state<Prefs['rail']>(prefs.rail);
+  layout = $state<Prefs['layout']>(prefs.layout);
   /** Keyboard user: show focus rings. Cleared on the next pointer press. */
   kb = $state(false);
 
@@ -80,7 +81,7 @@ class Store {
   });
 
   savePrefs() {
-    savePrefs({ view: this.view, sort: $state.snapshot(this.sort), theme: this.theme, rail: this.rail });
+    savePrefs({ view: this.view, sort: $state.snapshot(this.sort), theme: this.theme, rail: this.rail, layout: this.layout });
   }
 
   // ----- selection -----

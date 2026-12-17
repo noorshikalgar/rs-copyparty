@@ -192,7 +192,7 @@
 <svelte:window onkeydown={key} onkeydowncapture={anyKey} onpointerdowncapture={() => (app.kb = false)}
   ondragenter={dragenter} ondragover={dragover} ondragleave={dragleave} ondrop={drop} />
 
-<div class="app" class:mini={app.rail === 'mini'}>
+<div class="app" class:mini={app.rail === 'mini'} class:islands={app.layout === 'islands'}>
   <Rail onTheme={toggleTheme} theme={resolved} />
   <main class="sheet">
     <Header />
@@ -222,6 +222,11 @@
 <style>
   .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100%; transition: grid-template-columns 160ms cubic-bezier(0.2, 0, 0, 1); }
   .app.mini { grid-template-columns: 56px minmax(0, 1fr); }
+  /* Islands: sidebar and files float as rounded cards on the background, with a gap between them. */
+  .app.islands { padding: 8px; gap: 8px; background: var(--bg); }
+  .app.islands.mini { grid-template-columns: 56px minmax(0, 1fr); }
+  .app.islands > :global(.rail), .app.islands > .sheet { border: 1px solid var(--line); border-radius: var(--r4); background: var(--surface); overflow: hidden; }
+  .app.islands > :global(.rail) { overflow-y: auto; }
   @media (prefers-reduced-motion: reduce) { .app { transition: none; } }
   .sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); }
   .sheet > :global(.rows) { flex: 1; }

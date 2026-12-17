@@ -6,7 +6,9 @@ Decisions and findings, newest first. Keep it short.
 - Rail collapses to icons (`[`), storage ring + hover card. Icon-only rail sets `data-tip-side="right"`: tooltips open beside the icon.
   Test lesson: wait for the 160 ms slide before hovering, or the pointer lands where the icon used to be.
 - Black-metal theme (owner preview ask, early slice of P11): pure black, bone text, blood-red accent; theme row cycles dark → black metal → light.
-- Brand mark: near-black tile, cyan → violet → magenta border with soft glow, same in every theme (owner ask).
+- Brand mark (owner, revised): plain dark tile with a quiet border; only the drive icon's strokes carry the sun gradient
+  (#ff5f1f → #ff9f1c → #ffd84d) with a faint glow. Blue/violet was rejected as childish.
+- Islands layout (owner preview ask): sidebar and files float as rounded cards with 8 px gaps; palette "Layout: islands / flat", remembered.
 - Screenshots: docs/design/shots/.
 
 ## 2026-12-17 (P3 access)

@@ -459,3 +459,14 @@ test('icon-only rail: tooltips open to the right of the icon, not under it', asy
   expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
   expect(Math.abs(b.y + b.height / 2 - (a.y + a.height / 2))).toBeLessThan(2);
 });
+
+test('islands layout: switch from the palette, floating panes, remembered', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('islands');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.app.islands')).toBeVisible();
+  await expect(page.locator('.sheet')).toHaveCSS('border-top-left-radius', '12px');
+  await page.reload();
+  await expect(page.locator('.app.islands')).toBeVisible();
+});
