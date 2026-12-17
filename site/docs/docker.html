@@ -33,6 +33,7 @@
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
       <a href="docker.html" aria-current="page">Docker & Portainer</a>
+      <div class="toc" aria-label="On this page"><a href="#build-the-image">Build the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#good-to-know">Good to know</a></div>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
@@ -41,7 +42,7 @@
     <h1>Docker & Portainer</h1>
     <p class="lede">One image, two folders, one port. Runs as uid 1000.</p>
 
-    <h2>Build the image</h2>
+    <h2 id="build-the-image">Build the image<a class="anchor" href="#build-the-image" aria-label="Link to this section">#</a></h2>
     <pre class="code" aria-label="Build">docker build -t rs-copyparty:0.1.0 .
 <span class="c"># without ffmpeg (no video/HEIC thumbnails): ~24 MB instead of ~220 MB</span>
 docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
@@ -49,7 +50,7 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
     <pre class="code" aria-label="Move as a file">docker save rs-copyparty:0.1.0 -o rs-copyparty-0.1.0.tar
 <span class="c"># Portainer → Images → Import, or: docker load -i rs-copyparty-0.1.0.tar</span></pre>
 
-    <h2>Run</h2>
+    <h2 id="run">Run<a class="anchor" href="#run" aria-label="Link to this section">#</a></h2>
     <pre class="code" aria-label="docker run">docker run -d --name rs-copyparty -p 3923:3923 \
   -v /srv/share:/data \
   -v /srv/rs-copyparty:/config \
@@ -57,7 +58,7 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
   rs-copyparty:0.1.0</pre>
     <p>Leave out <code>RCP_CONFIG</code> to share <code>/data</code> read-only with everyone.</p>
 
-    <h2>Portainer stack</h2>
+    <h2 id="portainer-stack">Portainer stack<a class="anchor" href="#portainer-stack" aria-label="Link to this section">#</a></h2>
     <p>Stacks → Add stack → paste, change the left side of the volumes, Deploy.</p>
     <pre class="code" aria-label="docker-compose.yml"><span class="k">services</span>:
   <span class="k">rs-copyparty</span>:
@@ -72,14 +73,14 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
       - <span class="s">/srv/share:/data</span>            <span class="c"># the folder to share</span>
       - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># config, sign-ins, links, cache</span></pre>
 
-    <h2>Config inside the container</h2>
+    <h2 id="config-inside-the-container">Config inside the container<a class="anchor" href="#config-inside-the-container" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Put <code>rs-copyparty.toml</code> in the folder mounted at <code>/config</code>.</li>
       <li>Volume <code>path</code>s are paths <strong>inside</strong> the container: <code>/data</code>, or more mounts you add.</li>
       <li>Hash a password: <code>docker run --rm -i rs-copyparty:0.1.0 --hash-password</code></li>
     </ul>
 
-    <h2>Good to know</h2>
+    <h2 id="good-to-know">Good to know<a class="anchor" href="#good-to-know" aria-label="Link to this section">#</a></h2>
     <ul>
       <li><strong>Permissions on disk:</strong> the container runs as uid 1000. For uploads, the shared folder must be writable by it (<code>chown -R 1000:1000 /srv/share</code>), or set <code>user:</code> in the stack.</li>
       <li><strong>Keep <code>/config</code> on a volume:</strong> sign-ins, share links, unfinished uploads and the search index live there.</li>

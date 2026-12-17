@@ -26,9 +26,10 @@
     </a>
     <nav aria-label="Site">
       <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="#config">Config</a>
+      <a href="#credits">Credits</a>
       <a href="docs/">Docs</a>
-      <a href="docs/config.html">Config</a>
-      <a href="docs/docker.html">Docker</a>
       <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
     </nav>
   </div>
@@ -49,7 +50,7 @@
         <code id="quick">cargo run --release -- ./my-folder</code>
         <button class="copy" data-copy="#quick" aria-label="Copy the quick start command">Copy</button>
       </div>
-      <div class="window">
+      <div class="window" data-rise>
         <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>localhost:3923/Photos/Winter 2026/</span></div>
         <img src="assets/shots/hero.webp" width="1440" height="880" alt="rs-copyparty in the black metal theme: a sidebar with pinned folders, a grid of night-time landscape photos, and a details panel showing one photo.">
       </div>
@@ -65,9 +66,9 @@
   <section id="features">
     <div class="wrap">
       <p class="kicker">What it does</p>
-      <h2>Everything a family drive needs. Nothing it doesn't.</h2>
-      <p class="sub">Every button earns its place. Every action has a key. Every state, from empty folder to full disk, says what is going on and what you can do.</p>
-      <div class="grid">
+      <h2>Everything a file server needs. Nothing it doesn't.</h2>
+      <p class="sub">A short list of features, each done properly. Use it from the keyboard, the mouse or a phone, and every message says what happened and what to do next.</p>
+      <div class="grid" data-stagger>
         <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
           <h3>Browse and preview</h3><p>List or photo grid with thumbnails, including video and iPhone photos. A details panel and full-screen preview.</p></div>
         <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -90,67 +91,90 @@
     </div>
   </section>
 
-  <section>
+  <section id="config">
     <div class="wrap split">
-      <div>
+      <div data-reveal>
         <p class="kicker">Configuration</p>
         <h2>Who sees what, in one readable file.</h2>
         <p class="sub" style="margin-bottom:28px">Volumes map a folder on disk to a place in the browser. Access maps <em>what</em> to <em>who</em>, with copyparty-style letters.</p>
         <ul>
           <li><span><b>Mistakes stop the server</b> and name the exact line: a typo in a permission file is a security bug.</span></li>
-          <li><span><b>Nested volumes:</b> <code>/private/noor</code> appears inside a folder that only leads there.</span></li>
+          <li><span><b>Nested volumes:</b> <code>/private/alex</code> appears inside a folder that only leads there.</span></li>
           <li><span><b>Dotfiles never leave:</b> <code>.env</code>, <code>.git</code> and the trash are never listed or served.</span></li>
         </ul>
         <p style="margin-top:28px"><a href="docs/config.html">Read the config reference →</a></p>
       </div>
       <pre class="code" aria-label="Example config"><span class="h">[users]</span>
-<span class="k">noor</span> = <span class="s">"$argon2id$v=19$..."</span>  <span class="c"># --hash-password</span>
-<span class="k">sara</span> = <span class="s">"$argon2id$v=19$..."</span>
+<span class="k">alex</span> = <span class="s">"$argon2id$v=19$..."</span>  <span class="c"># --hash-password</span>
+<span class="k">sam</span> = <span class="s">"$argon2id$v=19$..."</span>
 
 <span class="h">[groups]</span>
-<span class="k">family</span> = [<span class="s">"noor"</span>, <span class="s">"sara"</span>]
+<span class="k">team</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
 
 <span class="h">[[volume]]</span>
 <span class="k">url</span>     = <span class="s">"/"</span>
 <span class="k">path</span>    = <span class="s">"/srv/share"</span>
-<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@family"</span>] }
+<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@team"</span>] }
 
 <span class="h">[[volume]]</span>
-<span class="k">url</span>     = <span class="s">"/private/noor"</span>
-<span class="k">path</span>    = <span class="s">"/srv/noor"</span>
-<span class="k">section</span> = <span class="s">"Family"</span>       <span class="c"># sidebar group</span>
-<span class="k">access</span>  = { <span class="k">all</span> = [<span class="s">"noor"</span>] }</pre>
+<span class="k">url</span>     = <span class="s">"/private/alex"</span>
+<span class="k">path</span>    = <span class="s">"/srv/alex"</span>
+<span class="k">section</span> = <span class="s">"Private"</span>      <span class="c"># sidebar group</span>
+<span class="k">access</span>  = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
     </div>
   </section>
 
-  <section>
+  <section id="tour">
     <div class="wrap">
-      <p class="kicker">A closer look</p>
-      <h2>Quiet by default. Sharp where it counts.</h2>
-      <p class="sub">The screenshots use made-up files and generated night landscapes, in the built-in black metal theme.</p>
-      <div class="gallery">
-        <figure><div class="shot"><img src="assets/shots/share.webp" width="1440" height="880" loading="lazy" alt="The share dialog over a file list: expiry choices and an optional password."></div>
-          <figcaption><b>Share a link.</b> Expires in an hour, a day, a week, or never. Password optional.</figcaption></figure>
-        <figure><div class="shot"><img src="assets/shots/search.webp" width="1440" height="880" loading="lazy" alt="The search palette showing photos that match the word moon, across folders."></div>
-          <figcaption><b>One box for everything.</b> Files in every volume you can read, and every action.</figcaption></figure>
-        <figure><div class="shot"><img src="assets/shots/settings.webp" width="1440" height="880" loading="lazy" alt="Settings with theme cards: System, Black metal, Dark and Light, plus view options."></div>
-          <figcaption><b>Settings that apply as you click.</b> Themes with live previews; no Save button.</figcaption></figure>
-        <figure><div class="shot"><img src="assets/shots/player.webp" width="1440" height="880" loading="lazy" alt="The music folder with a small audio player at the bottom of the screen."></div>
-          <figcaption><b>Music while you work.</b> Keeps playing as you move between folders.</figcaption></figure>
+      <div data-reveal>
+        <p class="kicker">A closer look</p>
+        <h2>Quiet by default. Sharp where it counts.</h2>
+      </div>
+      <div class="car" data-reveal>
+        <div class="track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Screens from rs-copyparty">
+          <figure class="slide" aria-label="1 of 5"><img src="assets/shots/search.webp" width="2880" height="1760" alt="The search box over the app, listing photos that match the word moon."></figure>
+          <figure class="slide" aria-label="2 of 5"><img src="assets/shots/share.webp" width="2880" height="1760" loading="lazy" alt="The share dialog: expiry choices and an optional password."></figure>
+          <figure class="slide" aria-label="3 of 5"><img src="assets/shots/settings.webp" width="2880" height="1760" loading="lazy" alt="Settings with theme cards and view options."></figure>
+          <figure class="slide" aria-label="4 of 5"><img src="assets/shots/player.webp" width="2880" height="1760" loading="lazy" alt="The music folder with the audio player at the bottom."></figure>
+          <figure class="slide" aria-label="5 of 5"><img src="assets/shots/list.webp" width="2880" height="1760" loading="lazy" alt="The home folder in list view with the details panel."></figure>
+        </div>
+        <div class="car-bar">
+          <div class="caps" aria-live="polite">
+            <div class="cap"><h3>One box for everything</h3><p><kbd>Ctrl K</kbd> finds files in every volume you can read, and runs every action.</p></div>
+            <div class="cap" hidden><h3>Share a link</h3><p>Expires in an hour, a day, a week or never. Password optional. Visitors see only that.</p></div>
+            <div class="cap" hidden><h3>Settings that apply as you click</h3><p>Themes with live previews, view options in one column. No Save button.</p></div>
+            <div class="cap" hidden><h3>Music while you work</h3><p>Keeps playing as you move between folders. Media keys and the lock screen work.</p></div>
+            <div class="cap" hidden><h3>Details at a glance</h3><p>Select anything to see its size, date and place, with download and link one click away.</p></div>
+          </div>
+          <div class="ctl">
+            <button class="arrow" data-dir="-1" aria-label="Previous screen">&larr;</button>
+            <div class="dots" role="tablist" aria-label="Choose a screen">
+              <button role="tab" aria-selected="true" aria-label="Search"></button><button role="tab" aria-selected="false" aria-label="Share"></button><button role="tab" aria-selected="false" aria-label="Settings"></button><button role="tab" aria-selected="false" aria-label="Music"></button><button role="tab" aria-selected="false" aria-label="Details"></button>
+            </div>
+            <button class="arrow" data-dir="1" aria-label="Next screen">&rarr;</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <section>
     <div class="wrap split flip">
-      <div class="phone"><img src="assets/shots/mobile.webp" width="390" height="844" loading="lazy" alt="rs-copyparty on a phone: a grid of landscape photos."></div>
-      <div>
+      <div class="phone" data-reveal role="img" aria-label="rs-copyparty on a phone: a grid of night landscape photos.">
+        <div class="screen">
+          <span class="island"></span>
+          <div class="status"><span>9:41</span><span class="si"><svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg><svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><path d="M23 4v4c.8-.3 1.3-1.1 1.3-2S23.8 4.3 23 4z" fill="currentColor" opacity=".4"/></svg></span></div>
+          <img src="assets/shots/mobile.webp" width="780" height="1688" loading="lazy" alt="">
+          <span class="home"></span>
+        </div>
+      </div>
+      <div data-reveal>
         <p class="kicker">Anywhere</p>
         <h2>On the phone, in Finder, in a script.</h2>
         <ul>
           <li><span><b>Phones:</b> the same app, sized for thumbs. Upload straight from the camera roll.</span></li>
           <li><span><b>Drives:</b> <code>/dav/</code> maps into Explorer, Finder and GNOME Files.</span></li>
-          <li><span><b>Scripts:</b> plain HTTP. <code>curl -u noor:pw http://host:3923/notes.md</code></span></li>
+          <li><span><b>Scripts:</b> plain HTTP. <code>curl -u alex:pw http://host:3923/notes.md</code></span></li>
           <li><span><b>Docker / Portainer:</b> one image, two folders, one port.</span></li>
         </ul>
         <pre class="code" style="margin-top:28px"><span class="k">services</span>:
@@ -166,7 +190,7 @@
 
   <section>
     <div class="wrap split">
-      <div>
+      <div data-reveal>
         <p class="kicker">Themes</p>
         <h2>Black by default. Any colour you like.</h2>
         <p class="sub" style="margin-bottom:28px">A theme is a few colours in a TOML file. Drop it in the <code>themes</code> folder, reload, pick it in Settings. Colours that would make text hard to read are refused, and Settings says why.</p>
@@ -185,14 +209,38 @@
     </div>
   </section>
 
-  <section class="homage">
+  <section id="credits" class="credits">
     <div class="wrap">
-      <p class="rune" aria-hidden="true">◆</p>
-      <h2>Standing on the shoulders of copyparty.</h2>
-      <p class="sub">rs-copyparty is a from-scratch Rust take on the ideas of <a href="https://github.com/9001/copyparty">copyparty</a>, the remarkably capable Python file server by <a href="https://github.com/9001">9001</a>: its permission letters, its up2k-style resumable uploads, its "one program, any folder" spirit. It is not a fork and shares no code. If you need every feature under the sun today, use copyparty. If you want a small, quiet, keyboard-first take, welcome.</p>
-      <div class="ctas" style="justify-content:center">
+      <div data-reveal>
+        <p class="kicker">Credits</p>
+        <h2>Standing on the shoulders of others.</h2>
+        <p class="sub">rs-copyparty is a small, original program. It would not exist without the work below.</p>
+      </div>
+      <div class="cred" data-reveal>
+        <a class="muse" href="https://github.com/9001/copyparty">
+          <span class="tag">The inspiration</span>
+          <b>copyparty</b>
+          <span class="by">by 9001 &middot; Python &middot; MIT</span>
+          <span class="what">A remarkably capable file server in one Python file. rs-copyparty borrows its ideas, not its code: the <code>rwmd</code> permission letters, resumable up2k-style uploads, and the &ldquo;one program, any folder&rdquo; spirit. Need every feature today? Use copyparty.</span>
+          <span class="go">Visit copyparty &nearr;</span>
+        </a>
+        <div class="built">
+          <span class="tag">Built with</span>
+          <ul>
+            <li><span class="nm"><a href="https://www.rust-lang.org">Rust</a></span><span>language</span></li>
+            <li><span class="nm"><a href="https://github.com/tokio-rs/axum">axum</a> + <a href="https://tokio.rs">tokio</a></span><span>web server</span></li>
+            <li><span class="nm"><a href="https://github.com/messense/dav-server-rs">dav-server</a></span><span>network drive</span></li>
+            <li><span class="nm"><a href="https://github.com/image-rs/image">image</a> + <a href="https://ffmpeg.org">ffmpeg</a></span><span>thumbnails</span></li>
+            <li><span class="nm"><a href="https://github.com/BLAKE3-team/BLAKE3">BLAKE3</a> + <a href="https://github.com/P-H-C/phc-winner-argon2">Argon2</a></span><span>hashing</span></li>
+            <li><span class="nm"><a href="https://svelte.dev">Svelte</a> + <a href="https://vite.dev">Vite</a></span><span>web app</span></li>
+            <li><span class="nm"><a href="https://lucide.dev">Lucide</a></span><span>icons</span></li>
+            <li><span class="nm"><a href="https://rsms.me/inter/">Inter</a></span><span>typeface</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ctas end" data-reveal>
         <a class="btn red" href="docs/">Read the docs</a>
-        <a class="btn" href="https://github.com/9001/copyparty">Visit copyparty ↗</a>
+        <a class="btn" href="https://github.com/noorshikalgar/rs-copyparty">Star on GitHub &nearr;</a>
       </div>
     </div>
   </section>
@@ -200,7 +248,7 @@
 
 <footer>
   <div class="wrap">
-    <span>rs-copyparty · MIT · made with care, and a little frost</span>
+    <span>rs-copyparty · MIT licensed · not affiliated with copyparty</span>
     <nav aria-label="Footer">
       <a href="docs/">Docs</a><a href="docs/config.html">Config</a><a href="docs/docker.html">Docker</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a>
     </nav>

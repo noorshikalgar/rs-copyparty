@@ -34,6 +34,7 @@
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html" aria-current="page">Network drive</a>
+      <div class="toc" aria-label="On this page"><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#how-it-behaves">How it behaves</a></div>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
   </nav>
@@ -43,7 +44,7 @@
 
     <p>The address is your server plus <code>/dav/</code>, for example <code>https://files.example.com/dav/</code>. In the app, <strong>Settings → Connect as a drive</strong> shows it with a copy button.</p>
 
-    <h2>Windows</h2>
+    <h2 id="windows">Windows<a class="anchor" href="#windows" aria-label="Link to this section">#</a></h2>
     <ol>
       <li>Open <strong>This PC</strong>, then <strong>Map network drive</strong>.</li>
       <li>Paste the address into <strong>Folder</strong> and press <strong>Finish</strong>.</li>
@@ -51,18 +52,18 @@
     </ol>
     <div class="note"><b>Windows sends passwords only over https.</b> Over plain http, mapping fails on a server with accounts. Put rs-copyparty behind a reverse proxy with a certificate.</div>
 
-    <h2>macOS</h2>
+    <h2 id="macos">macOS<a class="anchor" href="#macos" aria-label="Link to this section">#</a></h2>
     <ol>
       <li>In Finder: <strong>Go → Connect to Server</strong> (<kbd>⌘ K</kbd>).</li>
       <li>Paste the address, press <strong>Connect</strong>, sign in.</li>
     </ol>
 
-    <h2>Linux</h2>
+    <h2 id="linux">Linux<a class="anchor" href="#linux" aria-label="Link to this section">#</a></h2>
     <p>In GNOME Files or Dolphin, connect to <code>davs://files.example.com/dav/</code> (<code>dav://</code> for plain http). Or mount it with <code>davfs2</code>. From a script:</p>
-    <pre class="code" aria-label="curl">curl -u noor:pw -X PROPFIND -H "Depth: 1" https://files.example.com/dav/
-curl -u noor:pw -T report.pdf https://files.example.com/dav/Docs/report.pdf</pre>
+    <pre class="code" aria-label="curl">curl -u alex:pw -X PROPFIND -H "Depth: 1" https://files.example.com/dav/
+curl -u alex:pw -T report.pdf https://files.example.com/dav/Docs/report.pdf</pre>
 
-    <h2>How it behaves</h2>
+    <h2 id="how-it-behaves">How it behaves<a class="anchor" href="#how-it-behaves" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Deleting moves things to the volume's trash, like in the app.</li>
       <li>Replacing an existing file needs <code>delete</code> as well as <code>write</code>; the old copy goes to the trash.</li>

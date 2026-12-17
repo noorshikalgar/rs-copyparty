@@ -129,8 +129,8 @@ def main():
     touch("../family/recipes.md", "# Recipes\n", 7)
     with open(os.path.join(OUT, "site.toml"), "w", encoding="utf-8") as f:
         f.write(
-            '[users]\nnoor = "noor-demo"\nsara = "sara-demo"\n[groups]\nfamily = ["noor", "sara"]\n'
-            '[[volume]]\nurl = "/"\npath = "files"\nname = "Home"\naccess = { read = ["*"], all = ["noor"] }\n'
+            '[users]\nalex = "alex-demo"\nsam = "sam-demo"\n[groups]\nfamily = ["alex", "sam"]\n'
+            '[[volume]]\nurl = "/"\npath = "files"\nname = "Home"\naccess = { read = ["*"], all = ["alex"] }\n'
             '[[volume]]\nurl = "/family"\npath = "family"\nname = "Family"\nsection = "Family"\n'
             'access = { rwmd = ["@family"] }\n'
         )
