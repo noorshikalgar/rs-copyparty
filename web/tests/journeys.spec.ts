@@ -741,3 +741,19 @@ test('dropping a folder uploads it with its subfolders; dotfiles stay behind', a
   await row(page, 'Day 1').dblclick();
   await expect(row(page, 'notes.txt')).toBeVisible();
 });
+
+test('J9: "Connect as a drive" shows the WebDAV address and steps per system', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('drive');
+  await page.keyboard.press('Enter');
+  const dlg = page.getByRole('dialog', { name: 'Connect as a drive' });
+  await expect(dlg.getByLabel('Drive address')).toHaveValue(/\/dav\/$/);
+  await dlg.getByRole('tab', { name: 'macOS' }).click();
+  await expect(dlg).toContainText('Connect to Server');
+  await dlg.getByRole('tab', { name: 'Windows' }).click();
+  await expect(dlg).toContainText('Map network drive');
+  await expect(dlg).toContainText('https'); // the http warning on a server with accounts
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+});

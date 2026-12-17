@@ -5,7 +5,7 @@
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
-  import { openMenu } from '../lib/layers.svelte';
+  import { openMenu, driveHelp } from '../lib/layers.svelte';
   import { pop } from '../lib/motion';
 
   let { onTheme, theme }: { onTheme: () => void; theme: 'dark' | 'light' | 'black' } = $props();
@@ -53,7 +53,7 @@
 
   function accountMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu([{ label: 'Your shared links', icon: Link2, run: openShares }, { label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
+    openMenu([{ label: 'Your shared links', icon: Link2, run: openShares }, { label: 'Connect as a drive', icon: HardDrive, run: () => (driveHelp.open = true) }, { label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
   }
 </script>
 

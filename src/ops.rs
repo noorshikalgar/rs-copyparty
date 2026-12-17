@@ -187,11 +187,7 @@ pub async fn delete(State(s): State<AppState>, req: Request) -> Result<Json<Tras
     blocking(move || {
         let mut ids = Vec::new();
         for it in items {
-            let id = trash_id();
-            let slot = it.root.join(".trash").join(&id);
-            std::fs::create_dir_all(&slot)?;
-            std::fs::write(slot.join(".origin"), &it.rel)?;
-            std::fs::rename(&it.abs, slot.join(name_of(&it.abs)))?;
+            let id = trash(&it.root, &it.rel, &it.abs)?;
             tracing::info!(path = %it.abs.display(), user = ?user, "moved to trash");
             ids.push(id);
         }
@@ -246,4 +242,14 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
         Ok(StatusCode::NO_CONTENT)
     })
     .await
+}
+
+/// Move `abs` (at `rel` in the volume at `root`) into the volume's trash. Returns the trash id (for restore).
+pub(crate) fn trash(root: &Path, rel: &str, abs: &Path) -> std::io::Result<String> {
+    let id = trash_id();
+    let slot = root.join(".trash").join(&id);
+    std::fs::create_dir_all(&slot)?;
+    std::fs::write(slot.join(".origin"), rel)?;
+    std::fs::rename(abs, slot.join(name_of(abs)))?;
+    Ok(id)
 }

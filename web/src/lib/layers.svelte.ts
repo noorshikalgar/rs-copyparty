@@ -86,6 +86,7 @@ export const nameDlg = $state({
   ok: 'Save',
   run: (async () => {}) as (name: string) => Promise<void>,
 });
+export const driveHelp = $state({ open: false });
 export const moveDlg = $state({ open: false, paths: [] as string[] });
 export const player = $state({
   track: null as { path: string; name: string } | null,

@@ -1,11 +1,11 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, search every volume (server index), or run an action.
   // On a share page (no server search) it falls back to folders seen so far.
-  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2 } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
-  import { palette } from '../lib/layers.svelte';
+  import { palette, driveHelp } from '../lib/layers.svelte';
   import { kind } from '../lib/format';
   import { join, baseName, parent, search, shareId, type SearchResults } from '../lib/api';
   import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout } from '../lib/actions';
@@ -73,6 +73,7 @@
     { label: 'Sign in', icon: LogIn, run: () => openSignIn(), when: () => !!app.info?.accounts && !app.user },
     { label: 'Sign out', icon: LogOut, run: signOut, when: () => !!app.user },
     { label: 'Your shared links', icon: Link2, run: openShares, when: () => !!app.user },
+    { label: 'Connect as a drive (WebDAV)', icon: HardDrive, run: () => (driveHelp.open = true), when: () => !shareId && !!app.info?.features.includes('dav') },
   ];
 
   const rows = $derived.by(() => {

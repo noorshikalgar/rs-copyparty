@@ -3,9 +3,10 @@
 pub mod access;
 pub mod auth;
 pub mod config;
+mod dav;
 pub mod error;
 mod janitor;
-mod ops;
+pub(crate) mod ops;
 pub mod paths;
 pub mod search;
 pub mod share;
@@ -26,10 +27,10 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Query, Request, State},
+    extract::{ConnectInfo, DefaultBodyLimit, Query, Request, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -46,7 +47,7 @@ use crate::{
 
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
-    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share", "search",
+    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share", "search", "dav",
 ];
 
 #[derive(Clone)]
@@ -94,6 +95,12 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/zip", get(zip::zip))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
+        .route("/dav", any(dav::handle).layer(DefaultBodyLimit::disable()))
+        .route("/dav/", any(dav::handle).layer(DefaultBodyLimit::disable()))
+        .route(
+            "/dav/{*rest}",
+            any(dav::handle).layer(DefaultBodyLimit::disable()),
+        )
         .route("/api/shares", get(share::mine).post(share::create))
         .route("/api/shares/{id}", axum::routing::delete(share::revoke))
         .route("/api/s/{id}", get(share::info))
@@ -580,6 +587,18 @@ async fn mkdir(State(s): State<AppState>, req: Request) -> Result<StatusCode, Ap
 /// - a file → the file, if the user may download it (Range supported; `?dl` forces a download);
 /// - missing → 404 (the UI for browsers, JSON for tools).
 async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
+    // Windows' WebDAV client asks the server root what it supports before mapping /dav.
+    if req.method() == Method::OPTIONS {
+        let mut r = StatusCode::OK.into_response();
+        let h = r.headers_mut();
+        h.insert(
+            header::ALLOW,
+            HeaderValue::from_static("GET, HEAD, OPTIONS"),
+        );
+        h.insert("dav", HeaderValue::from_static("1, 2"));
+        h.insert("ms-author-via", HeaderValue::from_static("DAV"));
+        return r;
+    }
     if req.method() != Method::GET && req.method() != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
