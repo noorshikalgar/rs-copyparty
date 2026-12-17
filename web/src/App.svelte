@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, readOnlyToast } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, readOnlyToast } from './lib/actions';
   import { fade } from './lib/motion';
   import Rail from './components/Rail.svelte';
   import Header from './components/Header.svelte';
@@ -125,6 +125,7 @@
       default:
         switch (lower) {
           case 'g': return toggleView();
+          case '[': return toggleRail();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
           case 'u': return readOnlyToast('nothing can be uploaded here');
@@ -190,7 +191,7 @@
 <svelte:window onkeydown={key} onkeydowncapture={anyKey} onpointerdowncapture={() => (app.kb = false)}
   ondragenter={dragenter} ondragover={dragover} ondragleave={dragleave} ondrop={drop} />
 
-<div class="app">
+<div class="app" class:mini={app.rail === 'mini'}>
   <Rail onTheme={toggleTheme} dark={resolved === 'dark'} />
   <main class="sheet">
     <Header />
@@ -218,7 +219,9 @@
 {/if}
 
 <style>
-  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100%; }
+  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100%; transition: grid-template-columns 160ms cubic-bezier(0.2, 0, 0, 1); }
+  .app.mini { grid-template-columns: 56px minmax(0, 1fr); }
+  @media (prefers-reduced-motion: reduce) { .app { transition: none; } }
   .sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); }
   .sheet > :global(.rows) { flex: 1; }
   .drop { position: fixed; inset: 8px; border: 2px dashed var(--accent); border-radius: var(--r4); background: var(--accent-soft); display: grid; place-items: center; z-index: 85; pointer-events: none; }

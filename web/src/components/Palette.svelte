@@ -1,13 +1,13 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, jump to any folder seen so far, or run an action.
   // Full-volume search arrives with the index (P8); the empty-result text says so.
-  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette } from '../lib/layers.svelte';
   import { kind } from '../lib/format';
   import { join, baseName, parent } from '../lib/api';
-  import { toggleView, openPreview, copyLinks, openSignIn, signOut } from '../lib/actions';
+  import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail } from '../lib/actions';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
 
@@ -36,6 +36,7 @@
 
   const ACTIONS: { label: string; icon: Component<any>; kbd?: string; run: () => void; when?: () => boolean }[] = [
     { label: 'Toggle grid / list', icon: LayoutGrid, kbd: 'G', run: toggleView },
+    { label: 'Collapse or expand the sidebar', icon: PanelLeft, kbd: '[', run: toggleRail },
     { label: 'Switch theme (light / dark)', icon: Sun, run: () => onTheme() },
     { label: 'Follow system theme', icon: Monitor, run: () => onSystemTheme(), when: () => app.theme !== 'system' },
     { label: 'Go to parent folder', icon: CornerLeftUp, kbd: 'Backspace', run: up, when: () => !!app.path },
