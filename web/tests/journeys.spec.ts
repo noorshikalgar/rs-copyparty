@@ -577,3 +577,34 @@ test('islands layout: switch from the palette, floating panes, remembered', asyn
   await page.reload();
   await expect(page.locator('.app.islands')).toBeVisible();
 });
+
+test('sidebar: config sections, pin a folder (P), file it under a section, collapse it', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'noor', 'noor-demo');
+  const rail = page.getByRole('complementary', { name: 'Volumes' });
+  // "Family" section comes from the config and holds the Family volume and Noor's files.
+  const fam = rail.locator('.sec', { hasText: /^Family$/ });
+  await expect(fam).toBeVisible();
+  await row(page, 'Photos').click();
+  await page.keyboard.press('p');
+  await expect(page.locator('.toasts')).toContainText('Pinned Photos to the sidebar');
+  const pinned = rail.locator('.sec', { hasText: /^Pinned$/ });
+  await expect(pinned).toBeVisible();
+  const pinBtn = rail.locator('.nav-i', { hasText: 'Photos' });
+  await pinBtn.click();
+  await expect(page).toHaveURL('/Photos/');
+  await expect(pinBtn).toHaveAttribute('aria-current', 'true');
+  // File the pin under Family: the Pinned section disappears, Family shows it.
+  await pinBtn.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Under Family' }).click();
+  await expect(pinned).toHaveCount(0);
+  // Collapse Family: its items hide, the choice survives a reload.
+  await fam.click();
+  await expect(pinBtn).toBeHidden();
+  await page.reload();
+  await expect(rail.locator('.sec', { hasText: /^Family$/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(rail.locator('.nav-i', { hasText: 'Photos' })).toBeHidden();
+  // Pins are per user: a visitor doesn't see noor's.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(rail.locator('.nav-i', { hasText: 'Photos' })).toHaveCount(0);
+});

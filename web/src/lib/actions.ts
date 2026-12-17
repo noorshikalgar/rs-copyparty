@@ -1,5 +1,6 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff } from '@lucide/svelte';
+import { isPinned, togglePin } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
 import { openMenu, toast, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
@@ -168,6 +169,13 @@ export function toggleRail() {
   app.savePrefs();
 }
 
+/** P: pin the folder under the cursor, or the open folder when the cursor is on a file. */
+export function pinKey() {
+  const it = app.items[app.cur];
+  if (it?.kind === 'dir') return togglePin(api.join(app.path, it.name), it.name);
+  if (app.path && !app.virtual) togglePin(app.path, app.path.split('/').pop()!);
+}
+
 export function toggleDetails() {
   app.details = !app.details;
   app.savePrefs();
@@ -198,6 +206,10 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   }
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });
+  if (one?.kind === 'dir') {
+    const p = api.join(app.path, one.name);
+    items.push({ label: isPinned(p) ? 'Unpin from sidebar' : 'Pin to sidebar', icon: isPinned(p) ? PinOff : Pin, kbd: 'P', run: () => togglePin(p, one.name) });
+  }
   items.push({ sep: true });
   if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv, run: tryRename });
   items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv, run: tryMove });
@@ -216,6 +228,9 @@ export function bgMenu(x: number, y: number) {
       { label: app.view === 'list' ? 'Show as grid' : 'Show as list', icon: app.view === 'list' ? LayoutGrid : List, kbd: 'G', run: toggleView },
       { label: 'Refresh', icon: RefreshCw, kbd: 'R', run: () => refresh() },
       { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
+      ...(app.path && !app.virtual
+        ? [{ label: isPinned(app.path) ? 'Unpin this folder' : 'Pin this folder', icon: isPinned(app.path) ? PinOff : Pin, run: () => togglePin(app.path, app.path.split('/').pop()!) }]
+        : []),
     ],
     x,
     y,

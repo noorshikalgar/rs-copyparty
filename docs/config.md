@@ -22,6 +22,7 @@ family = ["noor", "sara"]
 url = "/"                # where it appears in the browser
 path = "D:/share"        # folder on disk; relative paths start at the config file's folder
 name = "Home"            # optional; defaults to the folder name (or the last part of url)
+section = "Family"       # optional sidebar section; volumes with the same label are listed together
 access = { read = ["*"], rw = ["@family"] }
 
 [[volume]]

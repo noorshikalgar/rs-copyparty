@@ -47,12 +47,14 @@ access = { read = ["*"], rw = ["@family"] }
 [[volume]]
 url = "/Family"
 path = "$N-family"
+section = "Family"
 access = { rw = ["@family"] }
 
 [[volume]]
 url = "/private/noor"
 path = "$N-private/noor"
 name = "Noor's files"
+section = "Family"
 access = { all = ["noor"] }
 TOML
 echo "demo ready: $D (config: $D.toml)"

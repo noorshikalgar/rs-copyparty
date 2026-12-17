@@ -28,6 +28,8 @@ export interface Volume {
   url: string;
   name: string;
   perms: Perms;
+  /** Sidebar section from the config. */
+  section?: string;
   free: number | null;
   total: number | null;
 }

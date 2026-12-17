@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin, nameDlg, moveDlg } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
   import { enqueue, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -141,6 +141,7 @@
           case 'g': return toggleView();
           case '[': return toggleRail();
           case 'i': return toggleDetails();
+          case 'p': return pinKey();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
           case 'u': return pickFiles();

@@ -12,6 +12,8 @@ pub struct Volume {
     pub name: String,
     /// Canonical folder on disk.
     pub root: PathBuf,
+    /// Sidebar section label from the config.
+    pub section: Option<String>,
     pub access: Access,
 }
 
@@ -119,7 +121,7 @@ mod tests {
     use super::*;
 
     fn vol(url: &str) -> Volume {
-        Volume { url: url.into(), name: url.into(), root: PathBuf::from("/x"), access: Access::public_read() }
+        Volume { url: url.into(), name: url.into(), root: PathBuf::from("/x"), section: None, access: Access::public_read() }
     }
 
     #[test]
