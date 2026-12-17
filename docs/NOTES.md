@@ -8,6 +8,7 @@ Decisions and findings, newest first. Keep it short.
 - Black-metal theme (owner preview ask, early slice of P11): pure black, bone text, blood-red accent; theme row cycles dark → black metal → light.
 - Brand mark (owner, revised): plain dark tile with a quiet border; only the drive icon's strokes carry the sun gradient
   (#ff5f1f → #ff9f1c → #ffd84d) with a faint glow. Blue/violet was rejected as childish.
+  Black metal only: tile border deep red → red-orange with a low warm glow (owner: logo only, not the whole app).
 - Islands layout (owner preview ask): sidebar and files float as rounded cards with 8 px gaps; palette "Layout: islands / flat", remembered.
 - Screenshots: docs/design/shots/.
 
