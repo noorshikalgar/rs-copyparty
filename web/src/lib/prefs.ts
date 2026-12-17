@@ -11,7 +11,7 @@ export interface Prefs {
   layout: 'flat' | 'islands';
 }
 const KEY = 'rcp.prefs';
-const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'system', rail: 'full', layout: 'flat' };
+const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'black', rail: 'full', layout: 'flat' };
 
 export function loadPrefs(): Prefs {
   try {
