@@ -9,9 +9,11 @@ export interface Prefs {
   rail: 'full' | 'mini';
   /** Flat panes, or floating rounded islands on the background. */
   layout: 'flat' | 'islands';
+  /** Right-hand details panel. */
+  details: boolean;
 }
 const KEY = 'rcp.prefs';
-const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'black', rail: 'full', layout: 'flat' };
+const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'black', rail: 'full', layout: 'flat', details: true };
 
 export function loadPrefs(): Prefs {
   try {

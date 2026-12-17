@@ -320,3 +320,45 @@ async fn uploads_and_folders_need_write_access_and_clean_names() {
     assert_eq!(post_json(&e.app, "/api/mkdir", Some(("sara", "sara-pw")), serde_json::json!({ "dir": "../..", "name": "x" })).await.status, StatusCode::BAD_REQUEST);
     assert!(get(&e.app, "/api/ls", None).await.names().contains(&"Eid 2027".to_string()));
 }
+
+// ---------- P5: rename, move, trash ----------
+
+#[tokio::test]
+async fn owner_renames_moves_trashes_and_restores() {
+    let e = setup("");
+    let me = Some(("noor", "noor-pw"));
+    let r = post_json(&e.app, "/api/rename", me, serde_json::json!({ "path": "private/noor/diary.txt", "name": "journal.txt" })).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(post_json(&e.app, "/api/mkdir", me, serde_json::json!({ "dir": "private/noor", "name": "Old" })).await.status, StatusCode::CREATED);
+    let r = post_json(&e.app, "/api/move", me, serde_json::json!({ "paths": ["private/noor/journal.txt"], "to": "private/noor/Old" })).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(get(&e.app, "/api/ls?path=private/noor/Old", me).await.names(), ["journal.txt"]);
+    // A folder can't go inside itself.
+    let r = post_json(&e.app, "/api/move", me, serde_json::json!({ "paths": ["private/noor/Old"], "to": "private/noor/Old" })).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    let t: rs_copyparty::Trashed = post_json(&e.app, "/api/delete", me, serde_json::json!({ "paths": ["private/noor/Old/journal.txt"] })).await.json();
+    assert!(get(&e.app, "/api/ls?path=private/noor/Old", me).await.names().is_empty(), "gone, and .trash stays hidden");
+    assert_eq!(get(&e.app, "/api/ls?path=private/noor", me).await.names(), ["Old"]);
+    let r = post_json(&e.app, "/api/restore", me, serde_json::json!({ "dir": "private/noor/Old", "ids": t.ids })).await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text());
+    assert_eq!(get(&e.app, "/private/noor/Old/journal.txt", me).await.body, b"dear diary");
+}
+
+#[tokio::test]
+async fn file_ops_respect_permissions_and_protect_volumes() {
+    let e = setup("");
+    let sara = Some(("sara", "sara-pw")); // rw on "/", no move/delete
+    let r = post_json(&e.app, "/api/rename", sara, serde_json::json!({ "path": "readme.txt", "name": "x.txt" })).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let r = post_json(&e.app, "/api/delete", sara, serde_json::json!({ "paths": ["readme.txt"] })).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let noor = Some(("noor", "noor-pw"));
+    for p in ["private/noor", "private", "music"] {
+        let r = post_json(&e.app, "/api/delete", noor, serde_json::json!({ "paths": [p] })).await;
+        assert_ne!(r.status, StatusCode::OK, "{p}");
+    }
+    let r = post_json(&e.app, "/api/rename", noor, serde_json::json!({ "path": "private/noor/diary.txt", "name": "../x" })).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(get(&e.app, "/private/noor/diary.txt", noor).await.status, StatusCode::OK);
+}

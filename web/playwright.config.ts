@@ -17,7 +17,7 @@ export default defineConfig({
     permissions: ['clipboard-read', 'clipboard-write'],
   },
   webServer: {
-    command: `bash scripts/make-demo.sh data/e2e/demo && cargo run --quiet -- -c data/e2e/demo.toml --port ${PORT} --bind 127.0.0.1`,
+    command: `bash -c "scripts/make-demo.sh data/e2e/demo && CARGO_TARGET_DIR=target/e2e cargo run --quiet -- -c data/e2e/demo.toml --port ${PORT} --bind 127.0.0.1"`,
     cwd: '..',
     url: `http://127.0.0.1:${PORT}/api/info`,
     timeout: 180_000,

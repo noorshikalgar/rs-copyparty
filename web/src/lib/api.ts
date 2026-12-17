@@ -71,8 +71,9 @@ async function json<T>(url: string, signal?: AbortSignal, init: RequestInit = {}
     }
     throw new ApiError(res.status, body.code ?? 'http', body.error ?? `The server answered ${res.status}.`);
   }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  // 201/204 replies may have no body.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const getInfo = () => json<Info>('/api/info');
@@ -82,6 +83,9 @@ export const login = (username: string, password: string) =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ username, password }),
   });
+/** POST JSON to the API; errors become ApiError with the server's own words. */
+export const post = <T>(url: string, body: unknown) =>
+  json<T>(url, undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const logout = () => json<void>('/api/logout', undefined, { method: 'POST' });
 export const ls = (path: string, signal?: AbortSignal) =>
   json<Listing>(`/api/ls?path=${encodeURIComponent(path)}`, signal);

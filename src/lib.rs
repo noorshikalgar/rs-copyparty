@@ -5,6 +5,8 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod paths;
+mod ops;
+pub use ops::{Moved, Renamed, Trashed};
 mod ui;
 pub mod upload;
 pub mod vfs;
@@ -37,7 +39,7 @@ use crate::{
 };
 
 /// Features this build has. The UI only offers what is listed here.
-pub const FEATURES: &[&str] = &["upload", "mkdir"];
+pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete"];
 
 #[derive(Clone)]
 pub struct AppState {
@@ -62,6 +64,10 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/up/{id}/{i}", axum::routing::put(up_chunk))
         .route("/api/up/{id}", axum::routing::delete(up_cancel))
         .route("/api/mkdir", post(mkdir))
+        .route("/api/rename", post(ops::rename))
+        .route("/api/move", post(ops::mv))
+        .route("/api/delete", post(ops::delete))
+        .route("/api/restore", post(ops::restore))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
         .with_state(state)

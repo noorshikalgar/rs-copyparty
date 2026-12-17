@@ -2,6 +2,17 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P5 file ops, details, Docker)
+- Rename (F2, selects name without extension), Move (M: type-to-filter picker of folders seen this session), Delete (Del).
+- Delete never erases: `<volume>/.trash/<id>/<name>` + `.origin`; toast Undo (Ctrl Z) restores, renaming if the name got taken.
+  Volume roots, mount points and folders holding mounts can't be renamed/moved/deleted. Move across disks: refused for now.
+- Details panel (right, `i`, header button, menu "Details"): follows selection, image preview, exact size/date; hidden < 1000 px.
+- Islands (owner): sidebar flat in the background, only the files view floats as the island.
+- Test caught: 201 with empty body broke the shared API helper (mkdir looked like it failed).
+- Preview and e2e servers build into target/preview and target/e2e: a running server no longer locks target/debug.
+  Playwright's webServer runs through cmd on Windows: wrap env-var commands in `bash -c`.
+- Docker: Dockerfile (node → rust musl → alpine, uid 1000), env RCP_PATH / RCP_CONFIG / RCP_PORT, deploy/ for Portainer.
+
 ## 2026-12-17 (P4 uploads)
 - up2k-style: browser BLAKE3s each chunk in a Worker (hash-wasm), POST /api/up handshake → {id, name, chunk, need}, PUT /api/up/{id}/{i}.
   Server checks each chunk's hash, writes at offset into hidden `.name.<id>.part`, renames when complete, keeps the file's date.

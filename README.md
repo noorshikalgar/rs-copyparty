@@ -3,7 +3,7 @@
 A file server written in Rust: one program file, web UI built in, calm modern design.
 Inspired by [copyparty](https://github.com/9001/copyparty). Not a fork.
 
-Status: early. P3 done: browse, preview, keyboard, accounts, per-volume access. See [docs/PRD.md](docs/PRD.md).
+Status: early. P5 done: browse, accounts, uploads, rename / move / trash. Docker: see [deploy/README.md](deploy/README.md). See [docs/PRD.md](docs/PRD.md).
 
 ## Run
 

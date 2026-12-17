@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder } from '@lucide/svelte';
+  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { openMenu, palette } from '../lib/layers.svelte';
-  import { pickFiles, startNewFolder } from '../lib/actions';
+  import { pickFiles, startNewFolder, toggleDetails } from '../lib/actions';
 
   const parts = $derived(app.path ? app.path.split('/') : []);
   const to = (i: number) => parts.slice(0, i + 1).join('/');
@@ -42,6 +42,7 @@
     <button class="btn" aria-pressed={app.view === 'list'} onclick={() => { app.view = 'list'; app.savePrefs(); }} data-tip="List view" data-kbd="G" aria-label="List view"><List size={16} strokeWidth={1.75} /></button>
     <button class="btn" aria-pressed={app.view === 'grid'} onclick={() => { app.view = 'grid'; app.savePrefs(); }} data-tip="Grid view" data-kbd="G" aria-label="Grid view"><LayoutGrid size={16} strokeWidth={1.75} /></button>
   </div>
+  <button class="btn" aria-pressed={app.details} onclick={toggleDetails} data-tip={app.details ? 'Hide details' : 'Show details'} data-kbd="I" aria-label="Details"><PanelRight size={16} strokeWidth={1.75} /></button>
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
   <button class="btn" aria-disabled={app.readOnly} onclick={startNewFolder}
     data-tip={app.writeWhy ?? 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">

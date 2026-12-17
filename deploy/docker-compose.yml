@@ -1,0 +1,18 @@
+# rs-copyparty on Portainer: Stacks → Add stack → paste this.
+# The image must exist on the Docker host first (see deploy/README.md: build there, or import the .tar).
+services:
+  rs-copyparty:
+    image: rs-copyparty:0.1.0
+    container_name: rs-copyparty
+    restart: unless-stopped
+    ports:
+      - "3923:3923"
+    # Runs as uid 1000. The shared folder must be writable by it for uploads (or set `user:` to the owner of /srv/share).
+    # user: "1000:1000"
+    environment:
+      # Remove this line to share /data read-only with everyone (no accounts).
+      RCP_CONFIG: /config/rs-copyparty.toml
+      # RUST_LOG: info
+    volumes:
+      - /srv/share:/data            # the folder to share (change the left side)
+      - /srv/rs-copyparty:/config   # holds rs-copyparty.toml
