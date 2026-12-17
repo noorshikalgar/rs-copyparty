@@ -22,7 +22,7 @@
 <header class="top">
   <nav class="crumbs" aria-label="Folder path">
     <button class="crumb" class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
-      <HardDrive size={16} strokeWidth={1.75} />{app.volName}
+      <HardDrive size={16} strokeWidth={1.75} />{app.rootName}
     </button>
     {#each shown as c (c.path)}
       {@const last = c.i === parts.length - 1}
@@ -44,11 +44,11 @@
   </div>
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
   <button class="btn" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('you can’t make folders here')}
-    data-tip={app.readOnly ? `${app.volName} is read-only, so no new folders` : 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
+    data-tip={app.writeWhy ?? 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
     <FolderPlus size={16} strokeWidth={1.75} />
   </button>
   <button class="btn primary" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('nothing can be uploaded here')}
-    data-tip={app.readOnly ? `${app.volName} is read-only. Ask the owner for write access.` : 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
+    data-tip={app.writeWhy ?? 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
     <Upload size={16} strokeWidth={1.75} />Upload
   </button>
   {#if app.slow}<div class="progress" role="progressbar" aria-label="Loading"></div>{/if}

@@ -1,4 +1,4 @@
-//! Journey-style API tests for P0: browse a folder, download a file, stay inside the root.
+//! Journey-style API tests for zero-config mode: browse a folder, download a file, stay inside the root.
 
 use axum::{
     body::Body,
@@ -122,11 +122,13 @@ async fn guest_downloads_with_unicode_name() {
 }
 
 #[tokio::test]
-async fn info_lists_the_volume_read_only() {
+async fn zero_config_is_read_only_for_everyone() {
     let (_d, app) = setup();
     let (s, body) = get(&app, "/api/info", None).await;
     assert_eq!(s, StatusCode::OK);
     let info: rs_copyparty::Info = serde_json::from_slice(&body).unwrap();
     assert_eq!(info.volumes.len(), 1);
-    assert!(info.volumes[0].read_only, "safe default until write support exists");
+    let p = info.volumes[0].perms;
+    assert!(p.read && !p.write && !p.delete && !p.mv, "safe default: read only");
+    assert!(!info.accounts && info.user.is_none());
 }

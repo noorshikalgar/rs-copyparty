@@ -5,7 +5,7 @@ use axum::{
 };
 use serde_json::json;
 
-/// Errors the API shows to users. Each has a stable `code` the UI can map to a message.
+/// Errors the API shows to users. Each has a stable `code` the UI maps to its own wording and next step.
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("That path is not allowed.")]
@@ -14,6 +14,18 @@ pub enum ApiError {
     NotFound,
     #[error("That path is a file, not a folder.")]
     NotADir,
+    #[error("Sign in to open this.")]
+    LoginRequired,
+    #[error("Your account doesn’t have access to this.")]
+    Forbidden,
+    #[error("You can download files here with a direct link, but you can’t list this folder.")]
+    GetOnly,
+    #[error("Wrong username or password.")]
+    BadLogin,
+    #[error("Too many failed sign-ins from this device. Try again in {0} min.")]
+    Banned(u64),
+    #[error("{0}")]
+    BadRequest(String),
     #[error("Disk error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -28,6 +40,12 @@ impl ApiError {
             ApiError::BadPath => (StatusCode::BAD_REQUEST, "bad_path"),
             ApiError::NotFound => (StatusCode::NOT_FOUND, "not_found"),
             ApiError::NotADir => (StatusCode::BAD_REQUEST, "not_a_dir"),
+            ApiError::LoginRequired => (StatusCode::UNAUTHORIZED, "login_required"),
+            ApiError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            ApiError::GetOnly => (StatusCode::FORBIDDEN, "get_only"),
+            ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
+            ApiError::Banned(_) => (StatusCode::TOO_MANY_REQUESTS, "banned"),
+            ApiError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             ApiError::Io(_) => (StatusCode::INTERNAL_SERVER_ERROR, "io"),
         }
     }
@@ -39,6 +57,10 @@ impl IntoResponse for ApiError {
         if status.is_server_error() {
             tracing::error!(error = %self, "request failed");
         }
-        (status, Json(json!({ "error": self.to_string(), "code": code }))).into_response()
+        let mut body = json!({ "error": self.to_string(), "code": code });
+        if let ApiError::Banned(m) = self {
+            body["retry_minutes"] = m.into();
+        }
+        (status, Json(body)).into_response()
     }
 }

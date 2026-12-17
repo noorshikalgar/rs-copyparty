@@ -1,13 +1,13 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, jump to any folder seen so far, or run an action.
   // Full-volume search arrives with the index (P8); the empty-result text says so.
-  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette } from '../lib/layers.svelte';
   import { kind } from '../lib/format';
   import { join, baseName, parent } from '../lib/api';
-  import { toggleView, openPreview, copyLinks } from '../lib/actions';
+  import { toggleView, openPreview, copyLinks, openSignIn, signOut } from '../lib/actions';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
 
@@ -41,6 +41,8 @@
     { label: 'Go to parent folder', icon: CornerLeftUp, kbd: 'Backspace', run: up, when: () => !!app.path },
     { label: 'Refresh this folder', icon: RefreshCw, kbd: 'R', run: () => refresh() },
     { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
+    { label: 'Sign in', icon: LogIn, run: () => openSignIn(), when: () => !!app.info?.accounts && !app.user },
+    { label: 'Sign out', icon: LogOut, run: signOut, when: () => !!app.user },
   ];
 
   const rows = $derived.by(() => {

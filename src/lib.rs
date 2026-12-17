@@ -1,10 +1,15 @@
-//! rs-copyparty: serve a folder over HTTP with a calm web UI.
+//! rs-copyparty: serve folders over HTTP with a calm web UI.
 
+pub mod access;
+pub mod auth;
+pub mod config;
 pub mod error;
 pub mod paths;
 mod ui;
+pub mod vfs;
 
 use std::{
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     sync::Arc,
     time::UNIX_EPOCH,
@@ -12,50 +17,105 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{Query, Request, State},
-    http::{HeaderValue, Method, StatusCode, Uri, header},
+    extract::{ConnectInfo, Query, Request, State},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
-use crate::error::ApiError;
+use crate::{
+    access::Perms,
+    auth::{Auth, COOKIE, LoginError},
+    config::Settings,
+    error::ApiError,
+    vfs::{Vfs, normalize},
+};
+
+/// Features this build has. The UI only offers what is listed here.
+pub const FEATURES: &[&str] = &[];
 
 #[derive(Clone)]
 pub struct AppState {
-    /// Canonical root folder of the (single, for now) volume.
-    pub root: Arc<PathBuf>,
-    /// Display name of the volume (the folder name).
-    pub name: Arc<str>,
+    pub vfs: Arc<Vfs>,
+    pub auth: Arc<Auth>,
 }
 
-/// Build the router for a canonical `root`.
+/// Zero-config app: one folder, read-only for everyone.
 pub fn app(root: PathBuf) -> Router {
-    let name: Arc<str> = root
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| root.display().to_string())
-        .into();
-    let state = AppState { root: Arc::new(root), name };
+    app_with(config::quick(&root).expect("folder to serve"))
+}
+
+pub fn app_with(s: Settings) -> Router {
+    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)) };
     Router::new()
         .route("/api/info", get(info))
         .route("/api/ls", get(list))
+        .route("/api/login", post(login))
+        .route("/api/logout", post(logout))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
         .with_state(state)
+}
+
+// ---------- who is asking ----------
+
+fn client_ip(parts: &Parts) -> IpAddr {
+    parts
+        .extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip())
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+}
+
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|kv| kv.trim().split_once('='))
+        .find(|(k, _)| *k == name)
+        .map(|(_, v)| v)
+}
+
+/// The signed-in user: `Authorization: Basic` (tools) or the session cookie (browsers).
+/// Bad Basic credentials are an error; a stale cookie just means "signed out".
+fn identify(s: &AppState, parts: &Parts) -> Result<Option<String>, ApiError> {
+    if let Some(basic) = parts
+        .headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Basic "))
+    {
+        let raw = base64::engine::general_purpose::STANDARD.decode(basic.trim()).map_err(|_| ApiError::BadLogin)?;
+        let raw = String::from_utf8(raw).map_err(|_| ApiError::BadLogin)?;
+        let (u, p) = raw.split_once(':').ok_or(ApiError::BadLogin)?;
+        return match s.auth.verify(client_ip(parts), u, p) {
+            Ok(()) => Ok(Some(u.to_string())),
+            Err(LoginError::Bad) => Err(ApiError::BadLogin),
+            Err(LoginError::Banned(m)) => Err(ApiError::Banned(m)),
+        };
+    }
+    Ok(cookie(&parts.headers, COOKIE).and_then(|t| s.auth.session_user(t)))
+}
+
+/// What to say when `perms` don't allow an action.
+fn denied(user: &Option<String>) -> ApiError {
+    if user.is_some() { ApiError::Forbidden } else { ApiError::LoginRequired }
 }
 
 // ---------- /api/info ----------
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Volume {
-    /// URL prefix; "" is the root.
+    /// URL path without slashes; "" is the root.
     pub url: String,
     pub name: String,
-    /// True until write support lands (P3/P4): safe by default.
-    pub read_only: bool,
+    pub perms: Perms,
     /// Free and total bytes on the disk holding the volume, if the OS says.
     pub free: Option<u64>,
     pub total: Option<u64>,
@@ -64,28 +124,45 @@ pub struct Volume {
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Info {
     pub version: String,
+    pub user: Option<String>,
+    /// True when the server has accounts, so the UI offers "Sign in".
+    pub accounts: bool,
+    pub features: Vec<String>,
     pub volumes: Vec<Volume>,
 }
 
-async fn info(State(s): State<AppState>) -> Json<Info> {
-    let root = s.root.clone();
-    let space = tokio::task::spawn_blocking(move || disk_space(&root)).await.ok().flatten();
-    Json(Info {
-        version: env!("CARGO_PKG_VERSION").into(),
-        volumes: vec![Volume {
-            url: String::new(),
-            name: s.name.to_string(),
-            read_only: true,
-            free: space.map(|x| x.0),
-            total: space.map(|x| x.1),
-        }],
+async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let vols: Vec<(String, String, Perms, PathBuf)> = s
+        .vfs
+        .visible_volumes(user.as_deref(), &s.auth.groups)
+        .into_iter()
+        .map(|(v, p)| (v.url.clone(), v.name.clone(), p, v.root.clone()))
+        .collect();
+    let volumes = tokio::task::spawn_blocking(move || {
+        let disks = sysinfo::Disks::new_with_refreshed_list();
+        vols.into_iter()
+            .map(|(url, name, perms, root)| {
+                let space = disk_space(&disks, &root);
+                Volume { url, name, perms, free: space.map(|x| x.0), total: space.map(|x| x.1) }
+            })
+            .collect()
     })
+    .await
+    .map_err(|e| ApiError::Io(std::io::Error::other(e)))?;
+    Ok(Json(Info {
+        version: env!("CARGO_PKG_VERSION").into(),
+        user,
+        accounts: s.auth.has_users(),
+        features: FEATURES.iter().map(|f| f.to_string()).collect(),
+        volumes,
+    }))
 }
 
 /// (free, total) of the disk whose mount point is the longest prefix of `path`.
-fn disk_space(path: &Path) -> Option<(u64, u64)> {
+fn disk_space(disks: &sysinfo::Disks, path: &Path) -> Option<(u64, u64)> {
     let plain = PathBuf::from(path.display().to_string().trim_start_matches(r"\\?\"));
-    let disks = sysinfo::Disks::new_with_refreshed_list();
     disks
         .list()
         .iter()
@@ -117,26 +194,67 @@ pub struct Entry {
     pub size: u64,
     /// Unix time in milliseconds, if the OS gives one.
     pub modified: Option<u64>,
+    /// A mounted volume (or a folder leading to one), not a folder on disk.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mount: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Listing {
     pub path: String,
+    /// What the asking user may do in this folder.
+    pub perms: Perms,
     pub entries: Vec<Entry>,
 }
 
-async fn list(
-    State(s): State<AppState>,
-    Query(q): Query<LsQuery>,
-) -> Result<Json<Listing>, ApiError> {
-    let dir = paths::resolve(&s.root, &q.path)?;
-    if !dir.is_dir() {
-        return Err(ApiError::NotADir);
-    }
-    let entries = tokio::task::spawn_blocking(move || read_dir(&dir))
-        .await
-        .map_err(|e| ApiError::Io(std::io::Error::other(e)))??;
-    Ok(Json(Listing { path: q.path, entries }))
+async fn list(State(s): State<AppState>, Query(q): Query<LsQuery>, req: Request) -> Result<Json<Listing>, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let path = normalize(&q.path).ok_or(ApiError::BadPath)?;
+    let mounts = s.vfs.visible_children(&path, user.as_deref(), &s.auth.groups);
+
+    let (perms, mut entries) = match s.vfs.locate(&path) {
+        Some((vol, rel)) => {
+            let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+            // A folder that only exists as the way to a deeper mount (e.g. "private" for "/private/noor").
+            let on_disk = paths::resolve(&vol.root, &rel);
+            let virtual_only = !mounts.is_empty() && on_disk.as_ref().is_err_and(|e| matches!(e, ApiError::NotFound));
+            if perms.read && !virtual_only {
+                let dir = on_disk?;
+                if !dir.is_dir() {
+                    return Err(ApiError::NotADir);
+                }
+                let entries = tokio::task::spawn_blocking(move || read_dir(&dir))
+                    .await
+                    .map_err(|e| ApiError::Io(std::io::Error::other(e)))??;
+                (perms, entries)
+            } else if !mounts.is_empty() {
+                // Can't read this folder, but volumes mounted below it are visible: show just those.
+                (Perms::default(), Vec::new())
+            } else if perms.get {
+                return Err(ApiError::GetOnly);
+            } else {
+                return Err(denied(&user));
+            }
+        }
+        None if !mounts.is_empty() => (Perms::default(), Vec::new()),
+        None => return Err(ApiError::NotFound),
+    };
+
+    // Mounted volumes show as folders and hide a same-named folder on disk, from everyone.
+    let hidden = s.vfs.mount_names(&path);
+    entries.retain(|e| !hidden.contains(&e.name));
+    entries.extend(mounts.into_iter().map(|(name, _)| Entry { name, kind: Kind::Dir, size: 0, modified: None, mount: true }));
+    sort_entries(&mut entries);
+    Ok(Json(Listing { path, perms, entries }))
+}
+
+fn sort_entries(v: &mut [Entry]) {
+    v.sort_by(|a, b| {
+        (a.kind != Kind::Dir)
+            .cmp(&(b.kind != Kind::Dir))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
 }
 
 fn read_dir(dir: &Path) -> Result<Vec<Entry>, ApiError> {
@@ -160,43 +278,102 @@ fn read_dir(dir: &Path) -> Result<Vec<Entry>, ApiError> {
             kind: if meta.is_dir() { Kind::Dir } else { Kind::File },
             size: if meta.is_dir() { 0 } else { meta.len() },
             modified,
+            mount: false,
         });
     }
-    // Folders first, then case-insensitive name.
-    out.sort_by(|a, b| {
-        (a.kind != Kind::Dir)
-            .cmp(&(b.kind != Kind::Dir))
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    sort_entries(&mut out);
     Ok(out)
+}
+
+// ---------- sign in / out ----------
+
+#[derive(Deserialize)]
+pub struct LoginBody {
+    pub username: String,
+    pub password: String,
+}
+
+async fn login(State(s): State<AppState>, req: Request) -> Result<Response, ApiError> {
+    let (parts, body) = req.into_parts();
+    // JSON only: a plain HTML form on another site can't send it, which blocks login CSRF.
+    let is_json = parts
+        .headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if !is_json {
+        return Err(ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()));
+    }
+    let bytes = axum::body::to_bytes(body, 16 * 1024).await.map_err(|_| ApiError::BadRequest("Body too large.".into()))?;
+    let b: LoginBody = serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()))?;
+    let token = s.auth.login(client_ip(&parts), b.username.trim(), &b.password).map_err(|e| match e {
+        LoginError::Bad => ApiError::BadLogin,
+        LoginError::Banned(m) => ApiError::Banned(m),
+    })?;
+    let max_age = s.auth.session_ttl().as_secs();
+    let mut res = StatusCode::NO_CONTENT.into_response();
+    let c = format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}");
+    res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).expect("cookie"));
+    tracing::info!(user = %b.username.trim(), "signed in");
+    Ok(res)
+}
+
+async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    if let Some(t) = cookie(&headers, COOKIE) {
+        s.auth.logout(t);
+    }
+    let mut res = StatusCode::NO_CONTENT.into_response();
+    let c = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).expect("cookie"));
+    res
 }
 
 // ---------- clean URLs: /Photos/cat.jpg ----------
 
-/// Every other GET is a path in the volume.
-/// - a folder → the web UI (the UI reads the URL and lists it);
-/// - a file → the file, with Range support; `?dl` forces a download;
+/// Every other GET is a path:
+/// - a folder (real or virtual) → the web UI, which lists it via /api/ls and shows any access problem;
+/// - a file → the file, if the user may download it (Range supported; `?dl` forces a download);
 /// - missing → 404 (the UI for browsers, JSON for tools).
-async fn serve_path(State(s): State<AppState>, uri: Uri, req: Request) -> Response {
+async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
     if req.method() != Method::GET && req.method() != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let wants_html = req
-        .headers()
+    let (parts, body) = req.into_parts();
+    let wants_html = parts
+        .headers
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.contains("text/html"));
-    let rel = percent_decode(uri.path());
-    let target = match rel.and_then(|r| paths::resolve(&s.root, &r)) {
+    let fail = |e: ApiError| if wants_html { ui::index(e.status()) } else { e.into_response() };
+
+    let path = match percent_decode(parts.uri.path()).map(|p| normalize(&p)) {
+        Ok(Some(p)) => p,
+        _ => return fail(ApiError::BadPath),
+    };
+    let user = match identify(&s, &parts) {
+        Ok(u) => u,
+        Err(e) => return fail(e),
+    };
+    let has_mounts = !s.vfs.visible_children(&path, user.as_deref(), &s.auth.groups).is_empty();
+    let Some((vol, rel)) = s.vfs.locate(&path) else {
+        return if has_mounts { ui::index(StatusCode::OK) } else { fail(ApiError::NotFound) };
+    };
+    let target = match paths::resolve(&vol.root, &rel) {
         Ok(t) => t,
-        Err(e) if wants_html => return ui::index(e.status()),
-        Err(e) => return e.into_response(),
+        Err(ApiError::NotFound) if has_mounts => return ui::index(StatusCode::OK),
+        Err(e) => return fail(e),
     };
     if target.is_dir() {
+        // The UI shows sign-in or "no access" itself after asking /api/ls.
         return ui::index(StatusCode::OK);
     }
-    let download = uri.query().is_some_and(|q| q.split('&').any(|p| p == "dl"));
+    let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+    if !perms.can_download() {
+        return fail(denied(&user));
+    }
+    let download = parts.uri.query().is_some_and(|q| q.split('&').any(|p| p == "dl"));
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let req = Request::from_parts(parts, body);
     let mut res = match ServeFile::new(&target).oneshot(req).await {
         Ok(res) => res.into_response(),
         Err(never) => match never {},
@@ -262,5 +439,13 @@ mod tests {
             content_disposition("ईद \"x\".jpg"),
             "attachment; filename=\"__ _x_.jpg\"; filename*=UTF-8''%E0%A4%88%E0%A4%A6%20%22x%22.jpg"
         );
+    }
+
+    #[test]
+    fn cookie_parsing() {
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, HeaderValue::from_static("a=1; rcp_session=tok; b=2"));
+        assert_eq!(cookie(&h, "rcp_session"), Some("tok"));
+        assert_eq!(cookie(&h, "nope"), None);
     }
 }

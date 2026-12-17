@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
   import { fileUrl, join, parent, baseName } from '../lib/api';
-  import { itemMenu, bgMenu, openPreview, downloadTargets } from '../lib/actions';
+  import { itemMenu, bgMenu, openPreview, downloadTargets, openSignIn, signOut } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
 
   let el: HTMLDivElement;
@@ -102,7 +102,7 @@
 
 <!-- Keys are handled app-wide (App.svelte), so this grid needs no own key handler. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events -->
-<div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.volName}"
+<div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.rootName}"
   aria-multiselectable="true" aria-busy={app.loading} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
   {#if firstLoad && app.slow}
     {#each Array(8) as _, i (i)}<div class="row skel" aria-hidden="true"><span class="b s"></span><span class="b" style:width="{30 + ((i * 17) % 40)}%"></span></div>{/each}
@@ -113,11 +113,32 @@
         <h3>Can’t reach the server</h3>
         <p>Check that rs-copyparty is still running and you are on the same network.</p>
         <button class="btn primary" onclick={() => refresh()}><RefreshCw size={16} />Try again</button>
+      {:else if err.code === 'login_required'}
+        <Lock size={40} strokeWidth={1.25} />
+        <h3>Sign in to open this folder</h3>
+        <p>{baseName(app.path) || app.rootName} isn’t shared with visitors.</p>
+        <div class="two">
+          <button class="btn primary" onclick={() => openSignIn(`Sign in to open ${baseName(app.path) || app.rootName}.`)}><LogIn size={16} />Sign in</button>
+          {#if app.path}<button class="btn" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>{/if}
+        </div>
+      {:else if err.code === 'forbidden'}
+        <ShieldX size={40} strokeWidth={1.25} />
+        <h3>Your account can’t open this folder</h3>
+        <p>You’re signed in as <b>{app.user}</b>. Ask the person who runs this server for access, or sign in as someone else.</p>
+        <div class="two">
+          {#if app.path}<button class="btn primary" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>{/if}
+          <button class="btn" onclick={signOut}>Sign out</button>
+        </div>
+      {:else if err.code === 'get_only'}
+        <Link2 size={40} strokeWidth={1.25} />
+        <h3>This folder is link-only</h3>
+        <p>Files here open with their exact link, but the folder can’t be listed. Ask the sender for the file’s link.</p>
+        {#if app.path}<button class="btn" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>{/if}
       {:else if err.status === 404}
         <FolderX size={40} strokeWidth={1.25} />
         <h3>This folder doesn’t exist</h3>
         <p>It may have been moved or deleted, or the link has a typo.</p>
-        <button class="btn primary" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.volName}</button>
+        <button class="btn primary" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>
       {:else}
         <FolderX size={40} strokeWidth={1.25} />
         <h3>Can’t open this folder</h3>
@@ -129,19 +150,19 @@
     <div class="empty">
       <FolderOpen size={40} strokeWidth={1.25} />
       <h3>This folder is empty</h3>
-      {#if app.readOnly}<p>{app.volName} is read-only, so nothing can be added here.</p>
+      {#if app.readOnly}<p>{app.writeWhy}, so nothing can be added here.</p>
       {:else}<p>Drop files anywhere on this page, or upload them.</p>{/if}
-      {#if app.path}<button class="btn" onclick={up}><CornerLeftUp size={16} />Back to {baseName(parent(app.path)) || app.volName}</button>{/if}
+      {#if app.path}<button class="btn" onclick={up}><CornerLeftUp size={16} />Back to {baseName(parent(app.path)) || app.rootName}</button>{/if}
     </div>
   {:else if app.view === 'list'}
     {#each app.items as it, i (it.name)}
       {@const k = kind(it)}
       {@const s = size(it.size)}
       <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
-        <span class="ico"><FileIcon kind={k} /></span>
+        <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={k} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
         <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
-        <span class="time" role="gridcell" data-tip={exact(it.modified)}>{ago(it.modified)}</span>
+        <span class="time" role="gridcell" data-tip={it.mount ? 'A volume mounted here' : exact(it.modified)}>{it.mount ? 'Volume' : ago(it.modified)}</span>
         <span class="acts">
           {#if it.kind === 'file'}<button class="btn sm" data-act="dl" data-tip="Download" data-kbd="D" aria-label="Download {it.name}" tabindex="-1"><Download size={16} strokeWidth={1.75} /></button>{/if}
           <button class="btn sm" data-act="more" data-tip="More actions" data-kbd="Shift F10" aria-label="More actions for {it.name}" tabindex="-1"><Ellipsis size={16} strokeWidth={1.75} /></button>
@@ -156,10 +177,10 @@
           {#if isImg(k)}
             <!-- Full images for now; small server-made thumbnails come in P6. -->
             <img src={fileUrl(join(app.path, it.name))} alt="" loading="lazy" decoding="async" draggable="false" />
-          {:else}<FileIcon kind={k} size={40} />{/if}
+          {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={k} size={40} />{/if}
         </div>
         <div class="name trunc">{it.name}</div>
-        <div class="sub">{it.kind === 'dir' ? 'Folder' : sizeText(it.size)} · <span data-tip={exact(it.modified)}>{ago(it.modified)}</span></div>
+        <div class="sub">{#if it.mount}Volume{:else}{it.kind === 'dir' ? 'Folder' : sizeText(it.size)} · <span data-tip={exact(it.modified)}>{ago(it.modified)}</span>{/if}</div>
       </div>
     {/each}
   {/if}
@@ -207,4 +228,7 @@
   .empty :global(svg) { color: var(--text3); }
   .empty h3 { margin: 12px 0 4px; font-size: 15px; color: var(--text); font-weight: 600; }
   .empty p { margin: 0 0 16px; max-width: 420px; }
+  .empty p b { color: var(--text); font-weight: 600; }
+  .two { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  :global(svg.ic-mount) { color: var(--accent); }
 </style>
