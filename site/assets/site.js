@@ -92,3 +92,26 @@ if (side) {
       { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => (location.href = a.href));
   }));
 }
+
+// Phones: a menu button for the header links.
+const bar = document.querySelector('.top');
+if (bar) {
+  const nav = bar.querySelector('nav');
+  nav.id ||= 'site-nav';
+  const b = document.createElement('button');
+  b.className = 'menu-btn';
+  b.setAttribute('aria-label', 'Menu');
+  b.setAttribute('aria-expanded', 'false');
+  b.setAttribute('aria-controls', nav.id);
+  const icon = (open) => open
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  b.innerHTML = icon(false);
+  const set = (open) => { bar.classList.toggle("open", open); b.setAttribute('aria-expanded', String(open)); b.innerHTML = icon(open); };
+  b.addEventListener('click', () => set(!bar.classList.contains('open')));
+  nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  nav.before(b);
+}
+// Docs chips: keep the current page in view.
+document.querySelector('.side a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
