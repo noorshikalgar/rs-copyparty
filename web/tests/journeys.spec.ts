@@ -771,7 +771,8 @@ test('P11 settings: pick a theme (built-in or from the themes folder), change th
   await themes.getByRole('radio', { name: /Dusk/ }).click();
   await expect(dlg.getByRole('list', { name: 'Issues in Dusk' })).toContainText('text3 on surface');
   await themes.getByRole('radio', { name: /Forest/ }).click();
-  await dlg.getByRole('radiogroup', { name: 'Files as' }).getByRole('radio', { name: 'Grid' }).click();
+  await dlg.getByRole('switch', { name: 'Grid view' }).click();
+  await expect(dlg.getByRole('switch', { name: 'Grid view' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
   await page.reload();
@@ -780,7 +781,7 @@ test('P11 settings: pick a theme (built-in or from the themes folder), change th
   // "," opens settings again; switch back so other tests see the default.
   await page.keyboard.press(',');
   await dlg.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: /Black metal/ }).click();
-  await dlg.getByRole('radiogroup', { name: 'Files as' }).getByRole('radio', { name: 'List' }).click();
+  await dlg.getByRole('switch', { name: 'Grid view' }).click();
 });
 
 test('P11 admin sees every link on volumes they manage', async ({ page }) => {

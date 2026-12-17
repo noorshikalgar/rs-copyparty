@@ -66,3 +66,20 @@ if (toc.length) {
   addEventListener('scroll', mark, { passive: true });
   mark();
 }
+
+// Docs sidebar: fold the current list before leaving, unfold the new one after arriving.
+const side = document.querySelector('.side');
+if (side) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const list = side.querySelector('.toc');
+  if (list && sessionStorage.getItem('rcp-unfold')) list.classList.add('unfold');
+  sessionStorage.removeItem('rcp-unfold');
+  side.querySelectorAll(':scope > a').forEach((a) => a.addEventListener('click', (e) => {
+    if (a.getAttribute('aria-current') === 'page' || e.ctrlKey || e.metaKey || e.shiftKey || still) return;
+    sessionStorage.setItem('rcp-unfold', '1');
+    if (!list) return;
+    e.preventDefault();
+    list.animate([{ maxHeight: list.scrollHeight + 'px', opacity: 1 }, { maxHeight: '0px', opacity: 0 }],
+      { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => (location.href = a.href));
+  }));
+}

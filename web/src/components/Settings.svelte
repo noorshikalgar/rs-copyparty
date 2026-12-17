@@ -1,10 +1,10 @@
 <script lang="ts">
   // Settings. Left: sections (click scrolls, scrolling highlights). Right: rows of label + hint | control.
-  // Every control has the same width so they line up; on/off is a switch, 2-way choices are icon segments.
+  // Each view option is one switch: off is the default, on turns the alternative on.
   // Choices apply at once and are remembered in this browser; there is no Save button.
   import {
     Settings as Gear, X, Check, Copy, TriangleAlert, Monitor, Link2, HardDrive, ShieldCheck, ChevronRight,
-    Palette, FolderOpen, Info, List, LayoutGrid, Square, LayoutDashboard, PanelLeft, PanelLeftClose,
+    Palette, FolderOpen, Info,
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { settings, driveHelp } from '../lib/layers.svelte';
@@ -103,16 +103,10 @@
   }
 </script>
 
-{#snippet seg(label: string, hint: string, k: 'view' | 'layout' | 'rail', opts: [string, string, Component<any>][])}
+{#snippet sw(label: string, hint: string, id: string, on: boolean, flip: () => void)}
   <div class="row">
-    <div class="txt"><span class="lbl" id="lbl-{k}">{label}</span><span class="hint">{hint}</span></div>
-    <div class="seg" role="radiogroup" aria-labelledby="lbl-{k}" tabindex="-1" onkeydown={radios}>
-      {#each opts as [v, name, Icon] (v)}
-        <button role="radio" aria-checked={app[k] === v} tabindex={app[k] === v ? 0 : -1} onclick={() => set(k, v as never)}>
-          <Icon size={15} strokeWidth={1.75} />{name}
-        </button>
-      {/each}
-    </div>
+    <div class="txt"><span class="lbl" id="lbl-{id}">{label}</span><span class="hint">{hint}</span></div>
+    <button class="switch" role="switch" aria-checked={on} aria-labelledby="lbl-{id}" onclick={flip}><i></i></button>
   </div>
 {/snippet}
 
@@ -174,13 +168,10 @@
         <section id="st-files" aria-labelledby="h-files">
           <h3 id="h-files">Files</h3>
           <div class="group">
-            {@render seg('Files as', 'How folders are shown', 'view', [['list', 'List', List], ['grid', 'Grid', LayoutGrid]])}
-            {@render seg('Layout', 'Flat panes, or floating islands', 'layout', [['flat', 'Flat', Square], ['islands', 'Islands', LayoutDashboard]])}
-            {#if !shareId}{@render seg('Sidebar', 'Full width, or icons only', 'rail', [['full', 'Full', PanelLeft], ['mini', 'Icons', PanelLeftClose]])}{/if}
-            <div class="row">
-              <div class="txt"><span class="lbl" id="lbl-det">Details panel</span><span class="hint">Shows the selected item on the right</span></div>
-              <button class="switch" role="switch" aria-checked={app.details} aria-labelledby="lbl-det" onclick={() => set('details', !app.details)}><i></i></button>
-            </div>
+            {@render sw('Grid view', 'Show folders as picture tiles instead of a list', 'view', app.view === 'grid', () => set('view', app.view === 'grid' ? 'list' : 'grid'))}
+            {@render sw('Island layout', 'Float the panes as separate cards', 'layout', app.layout === 'islands', () => set('layout', app.layout === 'islands' ? 'flat' : 'islands'))}
+            {#if !shareId}{@render sw('Compact sidebar', 'Show only icons in the sidebar', 'rail', app.rail === 'mini', () => set('rail', app.rail === 'mini' ? 'full' : 'mini'))}{/if}
+            {@render sw('Details panel', 'Show the selected item on the right', 'det', app.details, () => set('details', !app.details))}
           </div>
         </section>
 
@@ -237,16 +228,8 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 10px 14px; width: 100%; text-align: left; }
   .row + .row { border-top: 1px solid var(--line); }
   .txt { display: grid; gap: 2px; min-width: 0; }
-  /* One width for every control, so they form a column. */
-  .seg { flex: none; }
-  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 200px; padding: 3px; gap: 2px; border-radius: var(--r2); background: var(--bg); border: 1px solid var(--line2); }
-  .seg button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border-radius: calc(var(--r2) - 2px); font-size: 13px; color: var(--text3); transition: background 0.12s, color 0.12s; }
-  .seg button:hover { color: var(--text); }
-  .seg button[aria-checked='true'] { background: var(--raise); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line2), 0 1px 2px rgba(0, 0, 0, 0.25); }
-  .seg button[aria-checked='true'] :global(svg) { color: var(--accent); }
-  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  /* Switch: right-aligned under the segments' right edge. */
-  .switch { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); position: relative; transition: background 0.15s; margin-right: 0; }
+  /* Switch: the one control for on/off choices. */
+  .switch { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); cursor: pointer; position: relative; transition: background 0.15s; margin-right: 0; }
   .switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: translate 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
   .switch[aria-checked='true'] { background: var(--accent); }
   .switch[aria-checked='true'] i { translate: 18px 0; background: var(--on-accent); }
@@ -299,8 +282,6 @@
     .x { top: 8px; }
     .body { padding: 16px; }
     .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .row { flex-wrap: wrap; }
-    .seg { width: 100%; }
   }
-  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } .switch, .switch i, .seg button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } .switch, .switch i { transition: none; } }
 </style>

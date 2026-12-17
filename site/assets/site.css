@@ -251,3 +251,12 @@ h2:hover .anchor, .anchor:focus-visible { opacity: 1; }
 ::-webkit-scrollbar-thumb { background: #3a3434; border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: #6a6060; }
 ::-webkit-scrollbar-button { display: none; }
+
+/* Docs page changes: the old "on this page" list folds up, pages cross-fade, the new list unfolds. */
+@view-transition { navigation: auto; }
+.side { view-transition-name: docs-side; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
+.toc { overflow: hidden; }
+.toc.unfold { animation: tocOpen 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes tocOpen { from { max-height: 0; opacity: 0; } to { max-height: 420px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .side { view-transition-name: none; } }

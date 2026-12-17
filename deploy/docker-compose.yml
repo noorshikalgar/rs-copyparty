@@ -2,7 +2,7 @@
 # The image must exist on the Docker host first (see deploy/README.md: build there, or import the .tar).
 services:
   rs-copyparty:
-    image: rs-copyparty:0.1.0
+    image: ghcr.io/noorshikalgar/rs-copyparty:latest
     container_name: rs-copyparty
     restart: unless-stopped
     ports:
