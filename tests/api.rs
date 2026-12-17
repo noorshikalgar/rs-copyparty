@@ -201,3 +201,42 @@ async fn thumbnails_shrink_images_and_refuse_other_files() {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[tokio::test]
+async fn video_thumbnails_come_from_ffmpeg_when_it_is_there() {
+    let (dir, app) = setup();
+    let made = std::process::Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=1280x720:rate=10:duration=1",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(dir.path().join("clip.mp4"))
+        .status();
+    if !made.is_ok_and(|s| s.success()) {
+        eprintln!("ffmpeg not installed: skipped");
+        return;
+    }
+    let (st, body) = get(&app, "/api/thumb?path=clip.mp4&s=320", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let t = image::load_from_memory(&body).unwrap();
+    assert_eq!(
+        (t.width(), t.height()),
+        (320, 180),
+        "1 s clip: the 3 s try fails, the first frame is used"
+    );
+    let info: serde_json::Value =
+        serde_json::from_slice(&get(&app, "/api/info", None).await.1).unwrap();
+    assert!(
+        info["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "thumbs-video")
+    );
+}

@@ -38,7 +38,7 @@ export const exact = (t: number | null) =>
 export type FileKind = 'dir' | 'image' | 'audio' | 'video' | 'archive' | 'code' | 'text' | 'pdf' | 'file';
 const EXT: Record<string, FileKind> = {};
 const add = (k: FileKind, list: string) => list.split(' ').forEach((e) => (EXT[e] = k));
-add('image', 'jpg jpeg png gif webp avif bmp svg ico');
+add('image', 'jpg jpeg png gif webp avif bmp svg ico heic heif');
 add('audio', 'mp3 flac ogg opus m4a aac wav');
 add('video', 'mp4 webm mov mkv m4v');
 add('archive', 'zip tar gz tgz zst xz 7z rar bz2');

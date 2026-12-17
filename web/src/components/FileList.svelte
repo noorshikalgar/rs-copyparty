@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
-  import { thumbUrl, join, parent, baseName, shareId, dirUrl } from '../lib/api';
+  import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
   import { dragged } from '../lib/pins.svelte';
 
   /** A folder dragged to the sidebar becomes a pin; dragged elsewhere it carries its link. */
@@ -84,7 +84,6 @@
       bgMenu(e.clientX, e.clientY);
     }
   }
-  const isImg = (k: FileKind) => k === 'image';
   // Images whose thumbnail failed (unreadable, unsupported): show the icon instead of a broken picture.
   const bad = new SvelteSet<string>();
   const err = $derived(app.error);
@@ -191,9 +190,10 @@
       <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
         draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
         <div class="thumb">
-          {#if isImg(k) && !bad.has(join(app.path, it.name))}
+          {#if hasThumb(k, it.name, app.info) && !bad.has(join(app.path, it.name))}
             <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
               onerror={() => bad.add(join(app.path, it.name))} />
+            {#if k === 'video'}<span class="play" aria-hidden="true"><Play size={14} fill="currentColor" /></span>{/if}
           {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={k} size={40} />{/if}
         </div>
         <div class="name trunc">{it.name}</div>
@@ -237,7 +237,9 @@
   .tile:hover { background: var(--hover); }
   .tile.sel { background: var(--sel); }
   .thumb { height: 108px; border-radius: var(--r2); background: var(--raise); display: grid; place-items: center; overflow: hidden; }
+  .thumb { position: relative; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .play { position: absolute; left: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); color: #fff; padding-left: 2px; }
   .tile .name { margin-top: 6px; font-size: 13px; padding: 0 2px; }
   .tile .sub { font-size: 12.5px; color: var(--text3); padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

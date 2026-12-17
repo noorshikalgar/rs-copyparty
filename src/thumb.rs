@@ -5,7 +5,9 @@
 //!   so a changed file gets a new thumbnail. If the cache can't be written, thumbnails are still served.
 //! - `m` only busts the browser cache; replies are cached for a year (the URL changes when the file does).
 //! - At most one decode per CPU at a time; huge files are refused (decoding them costs too much memory).
-//! - Video and HEIC need ffmpeg: later.
+//! - Video (a frame a few seconds in) and HEIC/HEIF photos go through ffmpeg when it is installed (found at start,
+//!   or RCP_FFMPEG=/path). It runs with a 20 s limit and reads the file as `file:<path>`, never as a URL/protocol.
+//!   Without ffmpeg those files simply show their icon.
 
 use std::{io::Cursor, path::PathBuf, sync::Arc};
 
@@ -28,6 +30,34 @@ const EXTS: [&str; 7] = ["jpg", "jpeg", "png", "gif", "webp", "bmp", "jfif"];
 pub struct Thumbs {
     dir: Option<PathBuf>,
     gate: Arc<Semaphore>,
+    /// ffmpeg, if it runs here.
+    pub ffmpeg: Option<PathBuf>,
+}
+
+const FF_EXTS: [&str; 13] = [
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "mpg", "mpeg", "3gp", "ts", "heic", "heif",
+];
+
+fn find_ffmpeg() -> Option<PathBuf> {
+    let p = std::env::var_os("RCP_FFMPEG")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let ok = std::process::Command::new(&p)
+        .arg("-version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if ok {
+        tracing::info!("video and HEIC thumbnails on (ffmpeg found)");
+    }
+    ok.then_some(p)
+}
+
+fn ext(name: &str) -> String {
+    name.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 impl Default for Thumbs {
@@ -49,6 +79,7 @@ impl Default for Thumbs {
         Self {
             dir,
             gate: Arc::new(Semaphore::new(cpus)),
+            ffmpeg: find_ffmpeg(),
         }
     }
 }
@@ -80,7 +111,11 @@ pub async fn thumb(
     if !p.can_download() {
         return Err(denied(&user));
     }
-    if !supported(&rel) {
+    let ff = FF_EXTS
+        .contains(&ext(&rel).as_str())
+        .then(|| s.thumbs.ffmpeg.clone())
+        .flatten();
+    if !supported(&rel) && ff.is_none() {
         return Err(ApiError::BadRequest(
             "No thumbnail for this kind of file.".into(),
         ));
@@ -90,7 +125,7 @@ pub async fn thumb(
     if !meta.is_file() {
         return Err(ApiError::NotFound);
     }
-    if meta.len() > MAX_BYTES {
+    if meta.len() > MAX_BYTES && ff.is_none() {
         return Err(ApiError::BadRequest("Too big for a thumbnail.".into()));
     }
     let mtime = meta
@@ -121,6 +156,20 @@ pub async fn thumb(
         .await
         .map_err(|_| ApiError::BadRequest("Shutting down.".into()))?;
     let size = q.s;
+    if let Some(ff) = ff {
+        let out = ffmpeg_frame(&ff, &abs, size).await.map_err(|e| {
+            tracing::debug!(file = %abs.display(), error = %e, "no video thumbnail");
+            ApiError::BadRequest("No picture could be taken from this file.".into())
+        })?;
+        if let Some(c) = cached {
+            let tmp = c.with_extension("tmp");
+            let _ = tokio::fs::create_dir_all(c.parent().expect("has parent")).await;
+            if tokio::fs::write(&tmp, &out).await.is_ok() {
+                let _ = tokio::fs::rename(&tmp, &c).await;
+            }
+        }
+        return Ok(reply(out));
+    }
     let bytes = blocking(move || {
         let out = make(&abs, size).map_err(|e| {
             tracing::debug!(file = %abs.display(), error = %e, "no thumbnail");
@@ -157,6 +206,43 @@ fn reply(bytes: Vec<u8>) -> Response {
         bytes,
     )
         .into_response()
+}
+
+/// One frame as JPEG, shrunk to fit `size`. Tries 3 s in (skips black intros), then the first frame.
+async fn ffmpeg_frame(
+    ff: &std::path::Path,
+    abs: &std::path::Path,
+    size: u32,
+) -> anyhow::Result<Vec<u8>> {
+    let input = format!("file:{}", abs.display());
+    let scale =
+        format!("scale='min(iw,{size})':'min(ih,{size})':force_original_aspect_ratio=decrease");
+    for at in ["3", "0"] {
+        let run = tokio::process::Command::new(ff)
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                "-ss",
+                at,
+                "-i",
+                &input,
+                "-frames:v",
+                "1",
+                "-vf",
+                &scale,
+            ])
+            .args(["-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true)
+            .output();
+        let out = tokio::time::timeout(std::time::Duration::from_secs(20), run).await??;
+        if out.status.success() && out.stdout.starts_with(&[0xff, 0xd8]) {
+            return Ok(out.stdout);
+        }
+    }
+    anyhow::bail!("ffmpeg gave no frame")
 }
 
 fn make(abs: &std::path::Path, size: u32) -> anyhow::Result<Vec<u8>> {
