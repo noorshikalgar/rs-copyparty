@@ -30,21 +30,21 @@
       {@const last = c.i === parts.length - 1}
       <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
       {#if collapse && c.i === parts.length - 2}
-        <button class="crumb" onclick={more} data-tip="Show {hidden.length} hidden folders" aria-label="Show hidden folders"><Ellipsis size={16} /></button>
+        <button class="crumb" onclick={more} data-tip="Show the {hidden.length} folders in between" aria-label="Show the {hidden.length} folders in between"><Ellipsis size={16} /></button>
         <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
       {/if}
       <button class="crumb trunc" class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
     {/each}
   </nav>
 
-  <button class="search" onclick={() => (palette.open = true)} data-tip="Search this folder and jump to folders" data-kbd="Ctrl K">
+  <button class="search" onclick={() => (palette.open = true)} data-tip={app.info?.features.includes('search') && !shareId ? 'Search all files, or run an action' : 'Search this folder, or run an action'} data-kbd="Ctrl K">
     <Search size={16} strokeWidth={1.75} /><span>Search</span><kbd>Ctrl K</kbd>
   </button>
   <div class="seg" role="group" aria-label="View">
     <button class="btn" aria-pressed={app.view === 'list'} onclick={() => { app.view = 'list'; app.savePrefs(); }} data-tip="List view" data-kbd="G" aria-label="List view"><List size={16} strokeWidth={1.75} /></button>
     <button class="btn" aria-pressed={app.view === 'grid'} onclick={() => { app.view = 'grid'; app.savePrefs(); }} data-tip="Grid view" data-kbd="G" aria-label="Grid view"><LayoutGrid size={16} strokeWidth={1.75} /></button>
   </div>
-  <button class="btn" aria-pressed={app.details} onclick={toggleDetails} data-tip={app.details ? 'Hide details' : 'Show details'} data-kbd="I" aria-label="Details"><PanelRight size={16} strokeWidth={1.75} /></button>
+  <button class="btn details" aria-pressed={app.details} onclick={toggleDetails} data-tip={app.details ? 'Hide details' : 'Show details'} data-kbd="I" aria-label="Details"><PanelRight size={16} strokeWidth={1.75} /></button>
   {#if shareId}
   <!-- Share page: who shared it and until when, and one way to take it all. -->
   {#if visit.info}<span class="shared" data-tip={visit.info.expires ? `Until ${new Date(visit.info.expires).toLocaleString()}` : undefined}>Shared by {visit.info.owner} · {untilText(visit.info.expires)}</span>{/if}
@@ -88,4 +88,6 @@
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
   @media (max-width: 760px) { .search { width: 36px; padding: 0; justify-content: center; } .search span, .search kbd { display: none; } }
   .shared { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  /* The panel doesn't fit below 1000 px (see Details), so neither does its switch. */
+  @media (max-width: 1000px) { .details { display: none; } }
 </style>

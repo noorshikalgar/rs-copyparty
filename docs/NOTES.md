@@ -2,6 +2,17 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P10 player + intent audit)
+- Player: Previous (restarts past 3 s, like every player), "2 of 3", position bar is a real slider
+  (← → 5 s, PgUp/PgDn 30 s, Home/End), Media Session so media keys / lock screen / headphones work.
+  Sits right of the rail in mini mode, at the edge on share pages.
+- Audit of every control's label and tip:
+  - Breadcrumb "…": said "hidden folders", which reads like dotfiles → "the N folders in between".
+  - Search tip said "this folder" but it searches everything → tip depends on the search feature.
+  - Details toggle showed below 1000 px where the panel can't open → hidden there.
+  - Rest kept: each button has one job, a tip naming it, and a keyboard way.
+- README rewritten: what it does, flags + env, dotfile/trash rules.
+
 ## 2026-12-17 (P9 WebDAV)
 - /dav/ via dav-server 0.12 (LocalFs per volume) behind our own DavFileSystem adapter, built per request for the user:
   volumes, virtual folders, mount shadowing, per-volume perms. FakeLs for LOCK (Windows/macOS need it).
