@@ -1198,3 +1198,72 @@ async fn an_unfinished_upload_carries_on_after_a_server_restart() {
     let left = std::fs::read_to_string(r.join("state/uploads.json")).unwrap();
     assert_eq!(left.trim(), "{}", "finished uploads leave the list");
 }
+
+#[tokio::test]
+async fn uploading_the_same_bytes_again_is_skipped() {
+    let e = setup("");
+    let auth = ("noor", "noor-pw");
+    let data = b"same bytes".to_vec();
+    let shake = |name: &str| serde_json::json!({ "dir": "", "name": name, "size": data.len(), "hashes": hashes(&data) });
+    let h: serde_json::Value = post_json(&e.app, "/api/up", Some(auth), shake("a.txt"))
+        .await
+        .json();
+    assert_eq!(
+        put_chunk(&e.app, h["id"].as_str().unwrap(), 0, auth, data.clone())
+            .await
+            .status,
+        StatusCode::OK
+    );
+    // Same bytes, any name: skipped, the reply names the file that is there.
+    let h: serde_json::Value = post_json(&e.app, "/api/up", Some(auth), shake("copy of a.txt"))
+        .await
+        .json();
+    assert_eq!(h["dup"], true);
+    assert_eq!(h["name"], "a.txt");
+    assert!(!e.root.join("share/copy of a.txt").exists());
+    // Same name, other bytes: a new file as before.
+    let other = b"other bytes".to_vec();
+    let h: serde_json::Value = post_json(&e.app, "/api/up", Some(auth), serde_json::json!({ "dir": "", "name": "a.txt", "size": other.len(), "hashes": hashes(&other) })).await.json();
+    assert!(h.get("dup").is_none());
+    assert_eq!(h["name"], "a (1).txt");
+}
+
+#[tokio::test]
+async fn search_answers_at_once_from_the_saved_index_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join("files/Trips")).unwrap();
+    std::fs::write(r.join("files/Trips/goa-beach.jpg"), "x").unwrap();
+    let cfg = "[[volume]]\nurl = \"/\"\npath = \"files\"\naccess = { read = [\"*\"] }\n";
+    let start = || {
+        let mut s = rs_copyparty::config::parse(cfg, r).unwrap();
+        s.state = Some(r.join("state"));
+        rs_copyparty::app_with(s)
+    };
+    let app = start();
+    assert!(
+        search(&app, "goa", None)
+            .await
+            .hits
+            .iter()
+            .any(|h| h.path.ends_with("goa-beach.jpg"))
+    );
+    for _ in 0..100 {
+        if r.join("state/search.json").exists() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(
+        std::fs::read_to_string(r.join("state/search.json"))
+            .unwrap()
+            .contains("goa-beach.jpg")
+    );
+    drop(app);
+    let app = start();
+    let first = get(&app, "/api/search?q=goa", None).await.text();
+    assert!(
+        first.contains("goa-beach.jpg") && first.contains("\"indexing\":false"),
+        "{first}"
+    );
+}

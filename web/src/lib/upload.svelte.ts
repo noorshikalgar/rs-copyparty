@@ -25,6 +25,8 @@ export interface Job {
   rate: number;
   serverId?: string;
   ctrl?: AbortController;
+  /** The folder already had this exact file: nothing was sent. */
+  dup?: boolean;
 }
 
 export const uploads = $state({ jobs: [] as Job[], open: true });
@@ -148,7 +150,7 @@ async function run(j: Job) {
     j.done = 0;
     const hashes = await hash(j, chunk);
     const shake = () =>
-      call<{ id: string; name: string; chunk: number; need: number[] }>('/api/up', {
+      call<{ id: string; name: string; chunk: number; need: number[]; dup?: boolean }>('/api/up', {
         method: 'POST',
         signal,
         headers: { 'content-type': 'application/json' },
@@ -157,6 +159,13 @@ async function run(j: Job) {
     let h = await shake();
     j.serverId = h.id;
     j.name = h.name;
+    if (h.dup) {
+      j.dup = true;
+      j.state = 'done';
+      j.done = j.file.size;
+      onDone(j);
+      return;
+    }
     j.state = 'sending';
     const total = hashes.length;
     j.done = (total - h.need.length) * chunk;

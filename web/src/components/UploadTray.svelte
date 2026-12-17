@@ -27,7 +27,7 @@
       case 'queued': return 'Waiting';
       case 'hashing': return `Checking · ${Math.floor((j.done / Math.max(1, j.file.size)) * 100)}%`;
       case 'sending': return `${sizeText(j.done)} of ${sizeText(j.file.size)}${j.rate ? ` · ${sizeText(j.rate)}/s` : ''}`;
-      case 'done': return j.name !== j.file.name ? `Saved as ${j.name}` : sizeText(j.file.size);
+      case 'done': return j.dup ? (j.name !== j.file.name ? `Already here as ${j.name}` : 'Already here, skipped') : j.name !== j.file.name ? `Saved as ${j.name}` : sizeText(j.file.size);
       case 'failed': return j.error;
       case 'cancelled': return 'Cancelled';
     }

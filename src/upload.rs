@@ -8,6 +8,8 @@
 //! 3. When the last chunk lands, the part file is renamed into place and gets the original date.
 //!
 //! A name that is taken gets " (1)", " (2)"… so an upload never overwrites anything.
+//! If the folder already holds a file with the same bytes (same size, same chunk hashes), the upload is skipped
+//! and the reply says `dup` with that file's name: dropping a folder again only sends what is new.
 //!
 //! Unfinished uploads are kept in `<state>/uploads.json`, so after a server restart the browser carries on
 //! (same id, only the missing chunks). An entry whose `.part` file is gone (janitor, manual delete) is dropped.
@@ -67,6 +69,9 @@ pub struct HandshakeReply {
     pub chunk: u64,
     /// Chunk indexes still needed. Empty: the file is already complete.
     pub need: Vec<usize>,
+    /// The same file (same bytes) is already in this folder as `name`: nothing was sent or written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dup: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -99,6 +104,41 @@ fn token() -> String {
     let mut b = [0u8; 16];
     getrandom::getrandom(&mut b).expect("OS random source");
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// A visible file in `dir` with exactly these bytes. Only files of the same size are read (the asked name first),
+/// and reading stops at the first chunk that differs, so this is cheap unless the file really is there.
+fn same_file(dir: &Path, want: &str, size: u64, chunk: u64, hashes: &[String]) -> Option<String> {
+    use std::io::Read;
+    let mut cands: Vec<String> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.metadata().is_ok_and(|m| m.is_file() && m.len() == size))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| !n.starts_with('.'))
+        .collect();
+    cands.sort_by_key(|n| n != want);
+    let mut buf = vec![0u8; chunk as usize];
+    'next: for name in cands.into_iter().take(8) {
+        let Ok(mut f) = std::fs::File::open(dir.join(&name)) else {
+            continue;
+        };
+        for want_hash in hashes {
+            let mut n = 0;
+            while n < buf.len() {
+                match f.read(&mut buf[n..]) {
+                    Ok(0) => break,
+                    Ok(k) => n += k,
+                    Err(_) => continue 'next,
+                }
+            }
+            if blake3::hash(&buf[..n]).to_hex().as_str() != want_hash {
+                continue 'next;
+            }
+        }
+        return Some(name);
+    }
+    None
 }
 
 /// "photo.jpg" → "photo (1).jpg", skipping names on disk and names other uploads have reserved.
@@ -188,6 +228,17 @@ impl Uploads {
                 "Chunk hashes don’t match the file size.".into(),
             ));
         }
+        if h.size > 0
+            && let Some(name) = same_file(&dir, &h.name, h.size, chunk, &h.hashes)
+        {
+            return Ok(HandshakeReply {
+                id: String::new(),
+                name,
+                chunk,
+                need: vec![],
+                dup: true,
+            });
+        }
         let mut map = self.map.lock().unwrap();
         if let Some((id, up)) = map.iter().find(|(_, u)| {
             u.owner == owner
@@ -208,6 +259,7 @@ impl Uploads {
                 name: up.name.clone(),
                 chunk,
                 need,
+                dup: false,
             });
         }
         if free.is_some_and(|f| f < h.size) {
@@ -230,6 +282,7 @@ impl Uploads {
                 name,
                 chunk,
                 need: vec![],
+                dup: false,
             });
         }
         let f = std::fs::File::create(&part)?;
@@ -256,6 +309,7 @@ impl Uploads {
             name,
             chunk,
             need: (0..n).collect(),
+            dup: false,
         })
     }
 
