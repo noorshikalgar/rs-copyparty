@@ -9,7 +9,7 @@ Decisions and findings, newest first. Keep it short.
 - Brand mark (owner, revised): plain dark tile with a quiet border; only the drive icon's strokes carry the sun gradient
   (#ff5f1f → #ff9f1c → #ffd84d) with a faint glow. Blue/violet was rejected as childish.
   Tile stays plain grey in every theme (owner: only the icon strokes get colour). Option B "black metal" icon
-  gradient (#7a0a0a → #c4161c → #ff5a1f) rendered side by side in docs/design/shots/logo-compare.png, pick PENDING.
+  gradient (#7a0a0a → #c4161c → #ff5a1f) rendered side by side in docs/design/shots/logo-compare.png, owner picked B (dark red) for all themes; black metal is the default theme. Per-theme logo colours → P11.
 - Islands layout (owner preview ask): sidebar and files float as rounded cards with 8 px gaps; palette "Layout: islands / flat", remembered.
 - Screenshots: docs/design/shots/.
 
