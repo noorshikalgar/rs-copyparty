@@ -29,7 +29,10 @@
       <dt>Folders</dt><dd>{many.filter((x) => x.kind === 'dir').length}</dd>
       <dt>Size</dt><dd>{sizeText(many.reduce((a, b) => a + b.size, 0))} <span class="dim">(files only)</span></dd>
     </dl>
-    <div class="acts"><button class="btn" onclick={copyLinks}><Link size={16} />Copy {many.length} links</button></div>
+    <div class="acts">
+      <button class="btn primary" onclick={downloadTargets}><Download size={16} />Download zip</button>
+      <button class="btn" onclick={copyLinks} data-tip="Copy {many.length} links" aria-label="Copy {many.length} links"><Link size={16} /></button>
+    </div>
   {:else if it}
     {#key path}
       <div class="hero" class:img={k === 'image'}>
@@ -48,6 +51,7 @@
     <div class="acts">
       {#if it.kind === 'dir'}
         <button class="btn primary" onclick={() => go(path)}><FolderOpen size={16} />Open</button>
+        <button class="btn" onclick={downloadTargets} data-tip="Download as zip" data-kbd="D" aria-label="Download as zip"><Download size={16} /></button>
       {:else}
         <button class="btn primary" onclick={downloadTargets}><Download size={16} />Download</button>
         <button class="btn" onclick={() => openPreview(app.cur)} data-tip="Preview" data-kbd="Space" aria-label="Preview"><Eye size={16} /></button>

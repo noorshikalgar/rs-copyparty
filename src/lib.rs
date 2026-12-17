@@ -6,6 +6,8 @@ pub mod config;
 pub mod error;
 pub mod paths;
 mod ops;
+mod zip;
+mod zipout;
 pub use ops::{Moved, Renamed, Trashed};
 mod ui;
 pub mod upload;
@@ -39,7 +41,7 @@ use crate::{
 };
 
 /// Features this build has. The UI only offers what is listed here.
-pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete"];
+pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete", "zip"];
 
 #[derive(Clone)]
 pub struct AppState {
@@ -68,6 +70,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/move", post(ops::mv))
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
+        .route("/api/zip", get(zip::zip))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
         .with_state(state)

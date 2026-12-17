@@ -2,6 +2,12 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (zip)
+- GET /api/zip?dir=&n=: folder or picked items as one zip, streamed while written (no temp file).
+  Own writer (src/zipout.rs): stored, data descriptors, zip64 when needed; zip 2.x can't stream (needs Seek).
+  Skips dotfiles, symlinks, mounted-over folders. Same 401/403/get_only answers as the listing. Dates in UTC.
+- D: one file downloads as itself; folder / several items → zip. Menus: "Download as zip", "Download folder as zip".
+
 ## 2026-12-17 (pins + sections)
 - Sections: from the config (`section = "Family"` on a volume). Admin decides, everyone sees the same; not editable in the UI.
 - Pins: personal, per user, in this browser (localStorage `rcp.pins.<user>`); move server-side with P8 (stored sessions).

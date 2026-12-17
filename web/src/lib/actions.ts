@@ -1,5 +1,5 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive } from '@lucide/svelte';
 import { isPinned, togglePin } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
@@ -147,11 +147,20 @@ export function playFrom(i: number) {
   player.track = { path: api.join(app.path, it.name), name: it.name };
 }
 
+/** One file downloads as itself; a folder or several items as one zip, streamed by the server. */
 export function downloadTargets() {
-  const files = app.targets().filter((x) => x.kind === 'file');
-  if (!files.length) return toast('Folders download as zip in a later version. Pick a file for now.', { icon: Download });
-  if (files.length > 1) return toast('Several files download as one zip in a later version. Pick one file for now.', { icon: Download });
-  download(api.fileUrl(api.join(app.path, files[0].name)));
+  const t = app.targets();
+  if (!t.length) return downloadFolder();
+  if (t.length === 1 && t[0].kind === 'file') return download(api.fileUrl(api.join(app.path, t[0].name)));
+  if (!app.perms.read) return toast('This folder is link-only: open files by their link.', { icon: Download, kind: 'warn' });
+  download(api.zipUrl(app.path, t.map((x) => x.name)));
+  toast(`Zipping ${t.length === 1 ? t[0].name : `${t.length} items`}. The download starts right away.`, { icon: Download });
+}
+
+export function downloadFolder() {
+  if (!app.perms.read || app.virtual) return toast('This folder can’t be downloaded as a zip.', { icon: Download, kind: 'warn' });
+  download(api.zipUrl(app.path, []));
+  toast(`Zipping ${app.path.split('/').pop() || app.rootName}. The download starts right away.`, { icon: Download });
 }
 
 export async function copyLinks() {
@@ -200,10 +209,8 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   const del = whyDelete();
   const items: MenuItem[] = [];
   if (one?.kind === 'dir') items.push({ label: 'Open', icon: FolderOpen, kbd: 'Enter', run: () => go(api.join(app.path, one.name)) });
-  if (one?.kind === 'file') {
-    items.push({ label: kind(one) === 'audio' ? 'Play' : 'Preview', icon: kind(one) === 'audio' ? Play : Eye, kbd: 'Space', run: () => openPreview(app.items.indexOf(one)) });
-    items.push({ label: 'Download', icon: Download, kbd: 'D', run: downloadTargets });
-  }
+  if (one?.kind === 'file') items.push({ label: kind(one) === 'audio' ? 'Play' : 'Preview', icon: kind(one) === 'audio' ? Play : Eye, kbd: 'Space', run: () => openPreview(app.items.indexOf(one)) });
+  items.push({ label: one?.kind === 'file' ? 'Download' : 'Download as zip', icon: one?.kind === 'file' ? Download : FileArchive, kbd: 'D', run: downloadTargets });
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });
   if (one?.kind === 'dir') {
@@ -228,6 +235,7 @@ export function bgMenu(x: number, y: number) {
       { label: app.view === 'list' ? 'Show as grid' : 'Show as list', icon: app.view === 'list' ? LayoutGrid : List, kbd: 'G', run: toggleView },
       { label: 'Refresh', icon: RefreshCw, kbd: 'R', run: () => refresh() },
       { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
+      { label: 'Download folder as zip', icon: FileArchive, disabled: !app.perms.read || app.virtual, run: downloadFolder },
       ...(app.path && !app.virtual
         ? [{ label: isPinned(app.path) ? 'Unpin this folder' : 'Pin this folder', icon: isPinned(app.path) ? PinOff : Pin, run: () => togglePin(app.path, app.path.split('/').pop()!) }]
         : []),
