@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight } from '@lucide/svelte';
+  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight, Download } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { openMenu, palette } from '../lib/layers.svelte';
-  import { pickFiles, startNewFolder, toggleDetails } from '../lib/actions';
+  import { pickFiles, startNewFolder, toggleDetails, downloadFolder } from '../lib/actions';
+  import { shareId } from '../lib/api';
+  import { visit, untilText } from '../lib/share.svelte';
 
   const parts = $derived(app.path ? app.path.split('/') : []);
   const to = (i: number) => parts.slice(0, i + 1).join('/');
@@ -43,6 +45,13 @@
     <button class="btn" aria-pressed={app.view === 'grid'} onclick={() => { app.view = 'grid'; app.savePrefs(); }} data-tip="Grid view" data-kbd="G" aria-label="Grid view"><LayoutGrid size={16} strokeWidth={1.75} /></button>
   </div>
   <button class="btn" aria-pressed={app.details} onclick={toggleDetails} data-tip={app.details ? 'Hide details' : 'Show details'} data-kbd="I" aria-label="Details"><PanelRight size={16} strokeWidth={1.75} /></button>
+  {#if shareId}
+  <!-- Share page: who shared it and until when, and one way to take it all. -->
+  {#if visit.info}<span class="shared" data-tip={visit.info.expires ? `Until ${new Date(visit.info.expires).toLocaleString()}` : undefined}>Shared by {visit.info.owner} · {untilText(visit.info.expires)}</span>{/if}
+  <button class="btn primary" onclick={downloadFolder} data-tip="Download {app.path ? 'this folder' : 'everything'} as one zip">
+    <Download size={16} strokeWidth={1.75} />Download all
+  </button>
+  {:else}
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
   <button class="btn" aria-disabled={app.readOnly} onclick={startNewFolder}
     data-tip={app.writeWhy ?? 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
@@ -52,6 +61,7 @@
     data-tip={app.writeWhy ?? 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
     <Upload size={16} strokeWidth={1.75} />Upload
   </button>
+  {/if}
   {#if app.slow}<div class="progress" role="progressbar" aria-label="Loading"></div>{/if}
 </header>
 
@@ -77,4 +87,5 @@
   .progress::after { content: ''; position: absolute; inset: 0; width: 30%; background: var(--accent); animation: slide 1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
   @media (max-width: 760px) { .search { width: 36px; padding: 0; justify-content: center; } .search span, .search kbd { display: none; } }
+  .shared { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 </style>

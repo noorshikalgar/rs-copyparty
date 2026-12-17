@@ -37,7 +37,11 @@ async fn get_full(
             req = req.header(*k, *v);
         }
     }
-    let res = app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let status = res.status();
     let h = res.headers().clone();
     let body = res.into_body().collect().await.unwrap().to_bytes().to_vec();
@@ -52,7 +56,11 @@ async fn guest_browses_root_then_subfolder() {
     assert_eq!(s, StatusCode::OK);
     let ls: Listing = serde_json::from_slice(&body).unwrap();
     let names: Vec<_> = ls.entries.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Photos", "A.txt", "b.txt", "ईद photo.txt"], "folders first, then name; dotfiles hidden");
+    assert_eq!(
+        names,
+        ["Photos", "A.txt", "b.txt", "ईद photo.txt"],
+        "folders first, then name; dotfiles hidden"
+    );
     assert_eq!(ls.entries[0].kind, Kind::Dir);
     assert_eq!(ls.entries[2].size, 11);
 
@@ -78,7 +86,12 @@ async fn guest_downloads_whole_file_and_a_range() {
 #[tokio::test]
 async fn escapes_and_missing_paths_are_refused() {
     let (_d, app) = setup();
-    for uri in ["/api/ls?path=..", "/api/ls?path=Photos/../..", "/..%2F..%2Fsecret", "/Photos/..%5C..%5Csecret"] {
+    for uri in [
+        "/api/ls?path=..",
+        "/api/ls?path=Photos/../..",
+        "/..%2F..%2Fsecret",
+        "/Photos/..%5C..%5Csecret",
+    ] {
         let (s, body) = get(&app, uri, None).await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{uri}");
         assert!(String::from_utf8_lossy(&body).contains("bad_path"), "{uri}");
@@ -100,12 +113,23 @@ async fn browser_opens_folder_urls_and_gets_the_app() {
     for uri in ["/", "/Photos", "/Photos/"] {
         let (s, h, _) = get_full(&app, uri, &[("accept", "text/html")]).await;
         assert_eq!(s, StatusCode::OK, "{uri}");
-        assert!(h[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"), "{uri}");
+        assert!(
+            h[header::CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/html"),
+            "{uri}"
+        );
     }
     // A missing path in a browser still gets the app (it shows its own "not found" state), with a 404 status.
     let (s, h, _) = get_full(&app, "/nope", &[("accept", "text/html")]).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
-    assert!(h[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"));
+    assert!(
+        h[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/html")
+    );
 }
 
 #[tokio::test]
@@ -115,7 +139,11 @@ async fn guest_downloads_with_unicode_name() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(body, b"eid");
     let cd = h[header::CONTENT_DISPOSITION].to_str().unwrap();
-    assert!(cd.starts_with("attachment;") && cd.contains("filename*=UTF-8''%E0%A4%88%E0%A4%A6%20photo.txt"), "{cd}");
+    assert!(
+        cd.starts_with("attachment;")
+            && cd.contains("filename*=UTF-8''%E0%A4%88%E0%A4%A6%20photo.txt"),
+        "{cd}"
+    );
     // Without ?dl the browser may show it inline.
     let (_, h, _) = get_full(&app, "/b.txt", &[]).await;
     assert!(h.get(header::CONTENT_DISPOSITION).is_none());
@@ -129,7 +157,10 @@ async fn zero_config_is_read_only_for_everyone() {
     let info: rs_copyparty::Info = serde_json::from_slice(&body).unwrap();
     assert_eq!(info.volumes.len(), 1);
     let p = info.volumes[0].perms;
-    assert!(p.read && !p.write && !p.delete && !p.mv, "safe default: read only");
+    assert!(
+        p.read && !p.write && !p.delete && !p.mv,
+        "safe default: read only"
+    );
     assert!(!info.accounts && info.user.is_none());
 }
 
@@ -138,7 +169,9 @@ async fn thumbnails_shrink_images_and_refuse_other_files() {
     let (dir, app) = setup();
     let img = image::RgbImage::from_fn(1200, 600, |x, _| image::Rgb([(x % 256) as u8, 80, 120]));
     img.save(dir.path().join("wide.jpg")).unwrap();
-    image::RgbaImage::from_pixel(50, 40, image::Rgba([0, 0, 0, 0])).save(dir.path().join("dot.png")).unwrap();
+    image::RgbaImage::from_pixel(50, 40, image::Rgba([0, 0, 0, 0]))
+        .save(dir.path().join("dot.png"))
+        .unwrap();
 
     let (st, body) = get(&app, "/api/thumb?path=wide.jpg&s=320", None).await;
     assert_eq!(st, StatusCode::OK);
@@ -146,13 +179,25 @@ async fn thumbnails_shrink_images_and_refuse_other_files() {
     assert_eq!((t.width(), t.height()), (320, 160));
     assert!(body.starts_with(&[0xFF, 0xD8]), "jpeg");
     // Again: served from the cache, same bytes.
-    assert_eq!(get(&app, "/api/thumb?path=wide.jpg&s=320", None).await.1, body);
+    assert_eq!(
+        get(&app, "/api/thumb?path=wide.jpg&s=320", None).await.1,
+        body
+    );
     // Small and transparent: kept at its size, as PNG.
     let (_, body) = get(&app, "/api/thumb?path=dot.png&s=320", None).await;
     assert!(body.starts_with(b"\x89PNG"));
     assert_eq!(image::load_from_memory(&body).unwrap().width(), 50);
 
-    assert_eq!(get(&app, "/api/thumb?path=wide.jpg&s=999", None).await.0, StatusCode::BAD_REQUEST);
-    assert_eq!(get(&app, "/api/thumb?path=notes.md&s=320", None).await.0, StatusCode::BAD_REQUEST);
-    assert_eq!(get(&app, "/api/thumb?path=../x.jpg&s=320", None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        get(&app, "/api/thumb?path=wide.jpg&s=999", None).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get(&app, "/api/thumb?path=notes.md&s=320", None).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get(&app, "/api/thumb?path=../x.jpg&s=320", None).await.0,
+        StatusCode::BAD_REQUEST
+    );
 }

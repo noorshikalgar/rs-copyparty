@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin, nameDlg, moveDlg } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
   import { enqueue, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -23,6 +23,10 @@
   import NameDialog from './components/NameDialog.svelte';
   import MoveDialog from './components/MoveDialog.svelte';
   import Details from './components/Details.svelte';
+  import ShareDialog from './components/ShareDialog.svelte';
+  import ShareGate from './components/ShareGate.svelte';
+  import { shareId } from './lib/api';
+  import { visit, shareDlg } from './lib/share.svelte';
   import UploadTray from './components/UploadTray.svelte';
 
   let list = $state<ReturnType<typeof FileList>>();
@@ -84,7 +88,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open || shareDlg.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -142,6 +146,7 @@
           case '[': return toggleRail();
           case 'i': return toggleDetails();
           case 'p': return pinKey();
+          case 's': return shareKey();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
           case 'u': return pickFiles();
@@ -221,8 +226,11 @@
 <svelte:window onkeydown={key} onkeydowncapture={anyKey} onpointerdowncapture={() => (app.kb = false)}
   ondragenter={dragenter} ondragover={dragover} ondragleave={dragleave} ondrop={drop} />
 
-<div class="app" class:mini={app.rail === 'mini'} class:islands={app.layout === 'islands'}>
-  <Rail onTheme={toggleTheme} theme={resolved} />
+{#if shareId && (visit.error || visit.info?.locked)}
+  <ShareGate />
+{:else}
+<div class="app" class:mini={app.rail === 'mini'} class:islands={app.layout === 'islands'} class:shared={!!shareId}>
+  {#if !shareId}<Rail onTheme={toggleTheme} theme={resolved} />{/if}
   <main class="sheet">
     <Header />
     <div class="body">
@@ -232,6 +240,7 @@
     <StatusBar />
   </main>
 </div>
+{/if}
 
 <ContextMenu />
 <Preview onClose={closePreview} />
@@ -239,6 +248,7 @@
 <SignIn onClose={() => list?.focus()} />
 <NameDialog onClose={() => list?.focus()} />
 <MoveDialog onClose={() => list?.focus()} />
+<ShareDialog onClose={() => list?.focus()} />
 <UploadTray />
 <Player />
 <Toasts />
@@ -263,6 +273,8 @@
 <style>
   .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100%; transition: grid-template-columns 160ms cubic-bezier(0.2, 0, 0, 1); }
   .app.mini { grid-template-columns: 56px minmax(0, 1fr); }
+  .app.shared, .app.shared.mini { grid-template-columns: minmax(0, 1fr); }
+  .app.shared.islands > .sheet { margin: 8px; }
   /* Islands: sidebar and files float as rounded cards on the background, with a gap between them. */
   /* Islands: the sidebar sits flat in the background; only the files view floats, up front, as a rounded card. */
   .app.islands { background: var(--bg); }

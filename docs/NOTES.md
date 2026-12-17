@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P7 share links)
+- Signed-in users share what they can read (S, menus "Share…" / "Share this folder…"). Expiry 1 h / 1 day (default) / 7 / 30 days / never;
+  optional password (≥ 4 chars, argon2, per-IP lockout shared with sign-in). Unlock = 24 h HttpOnly cookie, in memory.
+- Saved in <state>/shares.json (RCP_STATE, else config folder; Docker /config); survives restarts. Expired > 7 days pruned.
+- Visitor: /s/<id>/… same app, no sidebar, read-only, "Shared by X · Expires in …", Download all (zip).
+  Requests rewritten onto ls/zip/thumb/files with a Grant; only read routes reachable. Owner loses access → link dies.
+  File share = its folder with only that file. Nested volumes never reachable. Visitor never sees the real path.
+- "Your shared links" (rail account row, palette): copy, remove (click twice). Removed → "This link doesn't work".
+- Test gotcha: demo data is shared across journeys in one run; J8 uses /Family so earlier renames don't matter.
+
 ## 2026-12-17 (P6 thumbnails)
 - /api/thumb?path&s=320|640&m=mtime: jpg/png/gif/webp/bmp; EXIF upright; JPEG q82, PNG if alpha; only shrinks.
   Disk cache RCP_CACHE/thumbs (Docker: /config/cache), key = path+size+mtime+len; cache failure never breaks serving.

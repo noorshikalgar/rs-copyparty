@@ -31,7 +31,11 @@ pub enum Secret {
 
 impl Secret {
     pub fn from_config(s: &str) -> Secret {
-        if s.starts_with("$argon2") { Secret::Hash(s.to_string()) } else { Secret::Plain(s.to_string()) }
+        if s.starts_with("$argon2") {
+            Secret::Hash(s.to_string())
+        } else {
+            Secret::Plain(s.to_string())
+        }
     }
 }
 
@@ -87,14 +91,21 @@ pub fn hash_password(pw: &str) -> String {
     let mut b = [0u8; 16];
     getrandom::getrandom(&mut b).expect("OS random source");
     let salt = SaltString::encode_b64(&b).expect("salt");
-    Argon2::default().hash_password(pw.as_bytes(), &salt).expect("argon2 hash").to_string()
+    Argon2::default()
+        .hash_password(pw.as_bytes(), &salt)
+        .expect("argon2 hash")
+        .to_string()
 }
 
-fn check(secret: &Secret, pw: &str) -> bool {
+pub(crate) fn check(secret: &Secret, pw: &str) -> bool {
     match secret {
         Secret::Plain(p) => p.as_bytes().ct_eq(pw.as_bytes()).into(),
         Secret::Hash(h) => PasswordHash::new(h)
-            .map(|parsed| Argon2::default().verify_password(pw.as_bytes(), &parsed).is_ok())
+            .map(|parsed| {
+                Argon2::default()
+                    .verify_password(pw.as_bytes(), &parsed)
+                    .is_ok()
+            })
             .unwrap_or(false),
     }
 }
@@ -118,7 +129,11 @@ impl Auth {
     }
 
     pub fn anonymous_only() -> Auth {
-        Auth::new(HashMap::new(), HashMap::<String, HashSet<String>>::new(), AuthConfig::default())
+        Auth::new(
+            HashMap::new(),
+            HashMap::<String, HashSet<String>>::new(),
+            AuthConfig::default(),
+        )
     }
 
     pub fn has_users(&self) -> bool {
@@ -129,7 +144,7 @@ impl Auth {
         self.cfg.session_ttl
     }
 
-    fn banned_minutes(&self, ip: IpAddr) -> Option<u64> {
+    pub(crate) fn banned_minutes(&self, ip: IpAddr) -> Option<u64> {
         let mut fails = self.fails.lock().unwrap();
         let f = fails.get_mut(&ip)?;
         let until = f.banned_until?;
@@ -141,12 +156,16 @@ impl Auth {
         Some((until - now).as_secs().div_ceil(60).max(1))
     }
 
-    fn record_fail(&self, ip: IpAddr) {
+    pub(crate) fn record_fail(&self, ip: IpAddr) {
         let mut fails = self.fails.lock().unwrap();
         let f = fails.entry(ip).or_default();
         let now = Instant::now();
         f.times.push_back(now);
-        while f.times.front().is_some_and(|t| now.duration_since(*t) > self.cfg.window) {
+        while f
+            .times
+            .front()
+            .is_some_and(|t| now.duration_since(*t) > self.cfg.window)
+        {
             f.times.pop_front();
         }
         if f.times.len() as u32 >= self.cfg.attempts {
@@ -185,13 +204,21 @@ impl Auth {
         let mut s = self.sessions.lock().unwrap();
         let now = Instant::now();
         s.retain(|_, v| v.expires > now);
-        s.insert(t.clone(), Session { user: user.to_string(), expires: now + self.cfg.session_ttl });
+        s.insert(
+            t.clone(),
+            Session {
+                user: user.to_string(),
+                expires: now + self.cfg.session_ttl,
+            },
+        );
         Ok(t)
     }
 
     pub fn session_user(&self, token: &str) -> Option<String> {
         let s = self.sessions.lock().unwrap();
-        s.get(token).filter(|v| v.expires > Instant::now()).map(|v| v.user.clone())
+        s.get(token)
+            .filter(|v| v.expires > Instant::now())
+            .map(|v| v.user.clone())
     }
 
     pub fn logout(&self, token: &str) {
@@ -205,10 +232,20 @@ mod tests {
 
     fn auth(attempts: u32) -> Auth {
         let users = HashMap::from([
-            ("noor".to_string(), Secret::from_config(&hash_password("s3cret"))),
+            (
+                "noor".to_string(),
+                Secret::from_config(&hash_password("s3cret")),
+            ),
             ("sara".to_string(), Secret::from_config("plain-pw")),
         ]);
-        Auth::new(users, Groups::new(), AuthConfig { attempts, ..Default::default() })
+        Auth::new(
+            users,
+            Groups::new(),
+            AuthConfig {
+                attempts,
+                ..Default::default()
+            },
+        )
     }
     const IP: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(10, 0, 0, 9));
 
@@ -218,7 +255,11 @@ mod tests {
         assert!(a.verify(IP, "noor", "s3cret").is_ok());
         assert!(a.verify(IP, "sara", "plain-pw").is_ok());
         assert_eq!(a.verify(IP, "noor", "nope"), Err(LoginError::Bad));
-        assert_eq!(a.verify(IP, "nobody", "s3cret"), Err(LoginError::Bad), "same answer for unknown users");
+        assert_eq!(
+            a.verify(IP, "nobody", "s3cret"),
+            Err(LoginError::Bad),
+            "same answer for unknown users"
+        );
     }
 
     #[test]
@@ -227,9 +268,15 @@ mod tests {
         assert_eq!(a.verify(IP, "noor", "x"), Err(LoginError::Bad));
         assert_eq!(a.verify(IP, "noor", "x"), Err(LoginError::Bad));
         assert!(matches!(a.verify(IP, "noor", "x"), Err(LoginError::Banned(m)) if m > 60));
-        assert!(matches!(a.verify(IP, "noor", "s3cret"), Err(LoginError::Banned(_))));
+        assert!(matches!(
+            a.verify(IP, "noor", "s3cret"),
+            Err(LoginError::Banned(_))
+        ));
         let other = IpAddr::V4(std::net::Ipv4Addr::new(10, 0, 0, 10));
-        assert!(a.verify(other, "noor", "s3cret").is_ok(), "only that address is locked out");
+        assert!(
+            a.verify(other, "noor", "s3cret").is_ok(),
+            "only that address is locked out"
+        );
     }
 
     #[test]

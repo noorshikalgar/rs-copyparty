@@ -22,7 +22,8 @@ pub fn index(status: StatusCode) -> Response {
         .unwrap_or_else(|| MISSING.to_string());
     let mut res = (status, Html(body)).into_response();
     // The page is tiny and must pick up new asset hashes after an upgrade.
-    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     res
 }
 

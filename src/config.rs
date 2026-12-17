@@ -80,14 +80,20 @@ pub struct Settings {
     pub users: HashMap<String, Secret>,
     pub groups: Groups,
     pub auth: AuthConfig,
+    /// Where state files (shares.json) live; None = memory only.
+    pub state: Option<PathBuf>,
 }
 
 fn display_name(root: &Path) -> String {
-    root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Files".into())
+    root.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Files".into())
 }
 
 fn canonical_dir(p: &Path, what: &str) -> anyhow::Result<PathBuf> {
-    let c = p.canonicalize().with_context(|| format!("{what}: folder {} does not exist", p.display()))?;
+    let c = p
+        .canonicalize()
+        .with_context(|| format!("{what}: folder {} does not exist", p.display()))?;
     if !c.is_dir() {
         bail!("{what}: {} is a file, not a folder", p.display());
     }
@@ -100,17 +106,31 @@ pub fn quick(path: &Path) -> anyhow::Result<Settings> {
     Ok(Settings {
         bind: None,
         port: None,
-        vfs: Vfs::new(vec![Volume { url: String::new(), name: display_name(&root), root, section: None, access: Access::public_read() }]),
+        vfs: Vfs::new(vec![Volume {
+            url: String::new(),
+            name: display_name(&root),
+            root,
+            section: None,
+            access: Access::public_read(),
+        }]),
         users: HashMap::new(),
         groups: Groups::new(),
         auth: AuthConfig::default(),
+        state: None,
     })
 }
 
 pub fn load(path: &Path) -> anyhow::Result<Settings> {
-    let text = std::fs::read_to_string(path).with_context(|| format!("cannot read config {}", path.display()))?;
-    parse(&text, path.parent().unwrap_or(Path::new(".")))
-        .with_context(|| format!("config {}", path.display()))
+    let text = std::fs::read_to_string(path)
+        .with_context(|| format!("cannot read config {}", path.display()))?;
+    let base = path.parent().unwrap_or(Path::new("."));
+    let mut s = parse(&text, base).with_context(|| format!("config {}", path.display()))?;
+    s.state = Some(if base.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        base.to_path_buf()
+    });
+    Ok(s)
 }
 
 fn valid_name(n: &str) -> bool {
@@ -126,16 +146,26 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
             bail!("[users]: \"{name}\" is not a valid user name (letters, digits, _ . - only)");
         }
     }
-    let users: HashMap<String, Secret> = f.users.iter().map(|(k, v)| (k.clone(), Secret::from_config(v))).collect();
+    let users: HashMap<String, Secret> = f
+        .users
+        .iter()
+        .map(|(k, v)| (k.clone(), Secret::from_config(v)))
+        .collect();
     for (name, secret) in &users {
         if matches!(secret, Secret::Plain(_)) {
-            tracing::warn!("user {name} has a plain-text password; `rs-copyparty --hash-password` makes a hash");
+            tracing::warn!(
+                "user {name} has a plain-text password; `rs-copyparty --hash-password` makes a hash"
+            );
         }
     }
     let known_users = || {
         let mut v: Vec<_> = users.keys().cloned().collect();
         v.sort();
-        if v.is_empty() { "none defined".to_string() } else { v.join(", ") }
+        if v.is_empty() {
+            "none defined".to_string()
+        } else {
+            v.join(", ")
+        }
     };
 
     let mut groups = Groups::new();
@@ -146,7 +176,10 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         let mut set = HashSet::new();
         for m in members {
             if !users.contains_key(m) {
-                bail!("[groups] {g}: \"{m}\" is not a user (users: {})", known_users());
+                bail!(
+                    "[groups] {g}: \"{m}\" is not a user (users: {})",
+                    known_users()
+                );
             }
             set.insert(m.clone());
         }
@@ -159,7 +192,12 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
     let mut seen = HashSet::new();
     let mut volumes = Vec::new();
     for v in &f.volumes {
-        let url = normalize(&v.url).with_context(|| format!("[[volume]] url \"{}\": \".\" and \"..\" are not allowed", v.url))?;
+        let url = normalize(&v.url).with_context(|| {
+            format!(
+                "[[volume]] url \"{}\": \".\" and \"..\" are not allowed",
+                v.url
+            )
+        })?;
         let label = format!("[[volume]] url \"/{url}\"");
         if url.split('/').any(|s| s.starts_with('.')) {
             bail!("{label}: names starting with \".\" are reserved");
@@ -170,13 +208,18 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         let root = canonical_dir(&base.join(&v.path), &label)?;
         let mut grants = Vec::new();
         for (key, who) in &v.access {
-            let perms: Perms = Perms::parse(key).map_err(|e| anyhow::anyhow!("{label} access: {e}"))?;
+            let perms: Perms =
+                Perms::parse(key).map_err(|e| anyhow::anyhow!("{label} access: {e}"))?;
             let mut parsed = Vec::new();
             for w in who {
-                let (neg, p) = Principal::parse(w).map_err(|e| anyhow::anyhow!("{label} access {key}: {e}"))?;
+                let (neg, p) = Principal::parse(w)
+                    .map_err(|e| anyhow::anyhow!("{label} access {key}: {e}"))?;
                 match &p {
                     Principal::User(u) if !users.contains_key(u) => {
-                        bail!("{label} access {key}: \"{u}\" is not a user (users: {}). Use \"*\" for everyone.", known_users())
+                        bail!(
+                            "{label} access {key}: \"{u}\" is not a user (users: {}). Use \"*\" for everyone.",
+                            known_users()
+                        )
                     }
                     Principal::Group(g) if !groups.contains_key(g) => {
                         bail!("{label} access {key}: \"@{g}\" is not a group")
@@ -191,10 +234,21 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
             tracing::warn!("{label} has no access rules, so nobody can open it");
         }
         volumes.push(Volume {
-            name: v.name.clone().unwrap_or_else(|| if url.is_empty() { display_name(&root) } else { url.rsplit('/').next().unwrap_or(&url).to_string() }),
+            name: v.name.clone().unwrap_or_else(|| {
+                if url.is_empty() {
+                    display_name(&root)
+                } else {
+                    url.rsplit('/').next().unwrap_or(&url).to_string()
+                }
+            }),
             url,
             root,
-            section: v.section.as_deref().map(str::trim).filter(|x| !x.is_empty()).map(String::from),
+            section: v
+                .section
+                .as_deref()
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(String::from),
             access: Access { grants },
         });
     }
@@ -209,9 +263,18 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         auth: AuthConfig {
             attempts: f.server.login_attempts.unwrap_or(d.attempts).max(1),
             window: d.window,
-            ban: f.server.lockout_minutes.map(|m| Duration::from_secs(m * 60)).unwrap_or(d.ban),
-            session_ttl: f.server.session_days.map(|x| Duration::from_secs(x * 86400)).unwrap_or(d.session_ttl),
+            ban: f
+                .server
+                .lockout_minutes
+                .map(|m| Duration::from_secs(m * 60))
+                .unwrap_or(d.ban),
+            session_ttl: f
+                .server
+                .session_days
+                .map(|x| Duration::from_secs(x * 86400))
+                .unwrap_or(d.session_ttl),
         },
+        state: None,
     })
 }
 
@@ -246,9 +309,18 @@ mod tests {
     #[test]
     fn mistakes_name_the_place() {
         let base = "[users]\nnoor = \"pw\"\n[[volume]]\nurl = \"/\"\npath = \"share\"\n";
-        assert!(err(&format!("{base}access = {{ read = [\"nora\"] }}")).contains("\"nora\" is not a user (users: noor)"));
-        assert!(err(&format!("{base}access = {{ rx = [\"*\"] }}")).contains("unknown permission \"rx\""));
-        assert!(err(&format!("{base}access = {{ read = [\"@fam\"] }}")).contains("\"@fam\" is not a group"));
+        assert!(
+            err(&format!("{base}access = {{ read = [\"nora\"] }}"))
+                .contains("\"nora\" is not a user (users: noor)")
+        );
+        assert!(
+            err(&format!("{base}access = {{ rx = [\"*\"] }}"))
+                .contains("unknown permission \"rx\"")
+        );
+        assert!(
+            err(&format!("{base}access = {{ read = [\"@fam\"] }}"))
+                .contains("\"@fam\" is not a group")
+        );
         assert!(err("[[volume]]\nurl = \"/\"\npath = \"missing\"").contains("does not exist"));
         assert!(err("[[volume]]\nurl = \"/a/../b\"\npath = \"share\"").contains("not allowed"));
         assert!(err("[[volume]]\nurl = \"/\"\npath = \"share\"\n[[volume]]\nurl = \"\"\npath = \"share\"").contains("same url"));

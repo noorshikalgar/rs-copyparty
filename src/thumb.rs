@@ -18,7 +18,7 @@ use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
-use super::{AppState, blocking, denied, identify};
+use super::{AppState, blocking, denied, identify, perms_at};
 use crate::{error::ApiError, paths, vfs::normalize};
 
 pub const SIZES: [u32; 2] = [320, 640];
@@ -32,7 +32,10 @@ pub struct Thumbs {
 
 impl Default for Thumbs {
     fn default() -> Self {
-        let dir = std::env::var_os("RCP_CACHE").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("rs-copyparty")).join("thumbs");
+        let dir = std::env::var_os("RCP_CACHE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::temp_dir().join("rs-copyparty"))
+            .join("thumbs");
         let dir = match std::fs::create_dir_all(&dir) {
             Ok(()) => Some(dir),
             Err(e) => {
@@ -40,8 +43,13 @@ impl Default for Thumbs {
                 None
             }
         };
-        let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
-        Self { dir, gate: Arc::new(Semaphore::new(cpus)) }
+        let cpus = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(2);
+        Self {
+            dir,
+            gate: Arc::new(Semaphore::new(cpus)),
+        }
     }
 }
 
@@ -52,10 +60,15 @@ pub struct ThumbQuery {
 }
 
 pub fn supported(name: &str) -> bool {
-    name.rsplit_once('.').is_some_and(|(_, e)| EXTS.contains(&e.to_ascii_lowercase().as_str()))
+    name.rsplit_once('.')
+        .is_some_and(|(_, e)| EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-pub async fn thumb(State(s): State<AppState>, Query(q): Query<ThumbQuery>, req: Request) -> Result<Response, ApiError> {
+pub async fn thumb(
+    State(s): State<AppState>,
+    Query(q): Query<ThumbQuery>,
+    req: Request,
+) -> Result<Response, ApiError> {
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
     if !SIZES.contains(&q.s) {
@@ -63,12 +76,14 @@ pub async fn thumb(State(s): State<AppState>, Query(q): Query<ThumbQuery>, req: 
     }
     let path = normalize(&q.path).ok_or(ApiError::BadPath)?;
     let (vol, rel) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
-    let p = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+    let p = perms_at(&s, &parts, &user, vol, &path);
     if !p.can_download() {
         return Err(denied(&user));
     }
     if !supported(&rel) {
-        return Err(ApiError::BadRequest("No thumbnail for this kind of file.".into()));
+        return Err(ApiError::BadRequest(
+            "No thumbnail for this kind of file.".into(),
+        ));
     }
     let abs = paths::resolve(&vol.root, &rel)?;
     let meta = tokio::fs::metadata(&abs).await?;
@@ -78,16 +93,33 @@ pub async fn thumb(State(s): State<AppState>, Query(q): Query<ThumbQuery>, req: 
     if meta.len() > MAX_BYTES {
         return Err(ApiError::BadRequest("Too big for a thumbnail.".into()));
     }
-    let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
-    let key = blake3::hash(format!("{}\n{}\n{}\n{}", abs.display(), q.s, mtime, meta.len()).as_bytes()).to_hex();
-    let cached = s.thumbs.dir.as_ref().map(|d| d.join(&key[..2]).join(&key[2..]));
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let key =
+        blake3::hash(format!("{}\n{}\n{}\n{}", abs.display(), q.s, mtime, meta.len()).as_bytes())
+            .to_hex();
+    let cached = s
+        .thumbs
+        .dir
+        .as_ref()
+        .map(|d| d.join(&key[..2]).join(&key[2..]));
 
     if let Some(c) = &cached
         && let Ok(bytes) = tokio::fs::read(c).await
     {
         return Ok(reply(bytes));
     }
-    let _slot = s.thumbs.gate.clone().acquire_owned().await.map_err(|_| ApiError::BadRequest("Shutting down.".into()))?;
+    let _slot = s
+        .thumbs
+        .gate
+        .clone()
+        .acquire_owned()
+        .await
+        .map_err(|_| ApiError::BadRequest("Shutting down.".into()))?;
     let size = q.s;
     let bytes = blocking(move || {
         let out = make(&abs, size).map_err(|e| {
@@ -109,8 +141,22 @@ pub async fn thumb(State(s): State<AppState>, Query(q): Query<ThumbQuery>, req: 
 
 fn reply(bytes: Vec<u8>) -> Response {
     // PNG starts with 0x89 'P'; everything else is JPEG.
-    let kind = if bytes.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
-    ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=31536000, immutable")], bytes).into_response()
+    let kind = if bytes.starts_with(b"\x89PNG") {
+        "image/png"
+    } else {
+        "image/jpeg"
+    };
+    (
+        [
+            (header::CONTENT_TYPE, kind),
+            (
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable",
+            ),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 fn make(abs: &std::path::Path, size: u32) -> anyhow::Result<Vec<u8>> {
@@ -125,13 +171,19 @@ fn make(abs: &std::path::Path, size: u32) -> anyhow::Result<Vec<u8>> {
     let mut img = DynamicImage::from_decoder(dec)?;
     img.apply_orientation(orient);
     // Only shrink: a small image is sent at its own size.
-    let img = if img.width() > size || img.height() > size { img.thumbnail(size, size) } else { img };
+    let img = if img.width() > size || img.height() > size {
+        img.thumbnail(size, size)
+    } else {
+        img
+    };
     let mut out = Cursor::new(Vec::new());
     if img.color().has_alpha() {
         img.write_to(&mut out, ImageFormat::Png)?;
     } else {
         let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
-        rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82))?;
+        rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+            &mut out, 82,
+        ))?;
     }
     Ok(out.into_inner())
 }

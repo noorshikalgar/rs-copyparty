@@ -30,7 +30,15 @@ pub struct Perms {
 }
 
 impl Perms {
-    pub const ALL: Perms = Perms { read: true, write: true, mv: true, delete: true, admin: true, get: true, dots: true };
+    pub const ALL: Perms = Perms {
+        read: true,
+        write: true,
+        mv: true,
+        delete: true,
+        admin: true,
+        get: true,
+        dots: true,
+    };
 
     pub fn any(&self) -> bool {
         self.read || self.write || self.mv || self.delete || self.admin || self.get
@@ -55,13 +63,34 @@ impl Perms {
     pub fn parse(key: &str) -> Result<Perms, String> {
         let k = key.trim();
         let word = match k.to_ascii_lowercase().as_str() {
-            "read" => Some(Perms { read: true, ..Default::default() }),
-            "write" | "upload" => Some(Perms { write: true, ..Default::default() }),
-            "move" => Some(Perms { mv: true, ..Default::default() }),
-            "delete" => Some(Perms { delete: true, ..Default::default() }),
-            "admin" => Some(Perms { admin: true, ..Default::default() }),
-            "get" => Some(Perms { get: true, ..Default::default() }),
-            "dots" => Some(Perms { dots: true, ..Default::default() }),
+            "read" => Some(Perms {
+                read: true,
+                ..Default::default()
+            }),
+            "write" | "upload" => Some(Perms {
+                write: true,
+                ..Default::default()
+            }),
+            "move" => Some(Perms {
+                mv: true,
+                ..Default::default()
+            }),
+            "delete" => Some(Perms {
+                delete: true,
+                ..Default::default()
+            }),
+            "admin" => Some(Perms {
+                admin: true,
+                ..Default::default()
+            }),
+            "get" => Some(Perms {
+                get: true,
+                ..Default::default()
+            }),
+            "dots" => Some(Perms {
+                dots: true,
+                ..Default::default()
+            }),
             "all" => Some(Perms::ALL),
             _ => None,
         };
@@ -131,7 +160,9 @@ impl Principal {
         match self {
             Principal::Everyone => true,
             Principal::SignedIn => user.is_some(),
-            Principal::Group(g) => user.is_some_and(|u| groups.get(g).is_some_and(|m| m.contains(u))),
+            Principal::Group(g) => {
+                user.is_some_and(|u| groups.get(g).is_some_and(|m| m.contains(u)))
+            }
             Principal::User(n) => user == Some(n.as_str()),
         }
     }
@@ -160,7 +191,15 @@ pub struct Access {
 impl Access {
     /// Read for everyone: the zero-config default.
     pub fn public_read() -> Access {
-        Access { grants: vec![Grant { perms: Perms { read: true, ..Default::default() }, who: vec![(false, Principal::Everyone)] }] }
+        Access {
+            grants: vec![Grant {
+                perms: Perms {
+                    read: true,
+                    ..Default::default()
+                },
+                who: vec![(false, Principal::Everyone)],
+            }],
+        }
     }
 
     pub fn perms_for(&self, user: Option<&str>, groups: &Groups) -> Perms {
@@ -176,21 +215,44 @@ mod tests {
     use super::*;
 
     fn grant(key: &str, who: &[&str]) -> Grant {
-        Grant { perms: Perms::parse(key).unwrap(), who: who.iter().map(|w| Principal::parse(w).unwrap()).collect() }
+        Grant {
+            perms: Perms::parse(key).unwrap(),
+            who: who.iter().map(|w| Principal::parse(w).unwrap()).collect(),
+        }
     }
 
     #[test]
     fn keys_parse_as_words_or_letters() {
-        assert_eq!(Perms::parse("rw").unwrap(), Perms { read: true, write: true, ..Default::default() });
-        assert_eq!(Perms::parse("upload").unwrap(), Perms { write: true, ..Default::default() });
+        assert_eq!(
+            Perms::parse("rw").unwrap(),
+            Perms {
+                read: true,
+                write: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(
+            Perms::parse("upload").unwrap(),
+            Perms {
+                write: true,
+                ..Default::default()
+            }
+        );
         assert_eq!(Perms::parse("A").unwrap(), Perms::ALL);
-        assert!(Perms::parse("rx").unwrap_err().contains("unknown permission"));
+        assert!(
+            Perms::parse("rx")
+                .unwrap_err()
+                .contains("unknown permission")
+        );
     }
 
     #[test]
     fn grants_combine_and_subtract() {
         let mut groups = Groups::new();
-        groups.insert("family".into(), ["noor".to_string(), "sara".to_string()].into());
+        groups.insert(
+            "family".into(),
+            ["noor".to_string(), "sara".to_string()].into(),
+        );
         let a = Access {
             grants: vec![
                 grant("read", &["*", "-guest"]),
@@ -201,10 +263,16 @@ mod tests {
         let anon = a.perms_for(None, &groups);
         assert!(anon.read && !anon.write && !anon.delete);
         let guest = a.perms_for(Some("guest"), &groups);
-        assert!(!guest.read && guest.delete, "guest taken out of read, but still signed in");
+        assert!(
+            !guest.read && guest.delete,
+            "guest taken out of read, but still signed in"
+        );
         let noor = a.perms_for(Some("noor"), &groups);
         assert!(noor.read && noor.write && noor.delete);
         let sara = a.perms_for(Some("sara"), &groups);
-        assert!(sara.read && !sara.write, "sara subtracted from the family write grant");
+        assert!(
+            sara.read && !sara.write,
+            "sara subtracted from the family write grant"
+        );
     }
 }

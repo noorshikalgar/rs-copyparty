@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown } from '@lucide/svelte';
+  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
+  import { openShares } from '../lib/share.svelte';
   import { pins, loadPins, groups, toggleSection, pinMenu } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
@@ -52,7 +53,7 @@
 
   function accountMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu([{ label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
+    openMenu([{ label: 'Your shared links', icon: Link2, run: openShares }, { label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
   }
 </script>
 
@@ -129,6 +130,7 @@
           <div class="who">
             <span class="avatar" aria-hidden="true">{app.user.slice(0, 1).toUpperCase()}</span>
             <span class="grow" data-tip="Signed in as {app.user}">{app.user}</span>
+            <button class="btn sm" onclick={openShares} data-tip="Your shared links" aria-label="Your shared links"><Link2 size={16} strokeWidth={1.75} /></button>
             <button class="btn sm" onclick={signOut} data-tip="Sign out" aria-label="Sign out"><LogOut size={16} strokeWidth={1.75} /></button>
           </div>
         {/if}

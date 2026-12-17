@@ -1,7 +1,8 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, jump to any folder seen so far, or run an action.
   // Full-volume search arrives with the index (P8); the empty-result text says so.
-  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2 } from '@lucide/svelte';
+  import { openShares } from '../lib/share.svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette } from '../lib/layers.svelte';
@@ -46,6 +47,7 @@
     { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
     { label: 'Sign in', icon: LogIn, run: () => openSignIn(), when: () => !!app.info?.accounts && !app.user },
     { label: 'Sign out', icon: LogOut, run: signOut, when: () => !!app.user },
+    { label: 'Your shared links', icon: Link2, run: openShares, when: () => !!app.user },
   ];
 
   const rows = $derived.by(() => {
