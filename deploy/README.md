@@ -28,5 +28,7 @@ Open `http://<host>:3923`.
 - Deleted items go to `.trash` inside each volume (hidden in the UI). Empty it by hand for now.
 - Sign-ins live in memory: restarting the container signs everyone out (share links stay).
 - Share links are saved in `/config/shares.json`: keep `/config` on a volume or links vanish when the container is recreated.
+- Search: files are indexed at start (a minute on big drives), then kept fresh by a watcher. Changes a watcher can't see
+  (network drives, Docker Desktop on Windows) show up within 15 minutes.
 - Thumbnails are cached in `/config/cache` (safe to delete).
 - Health check: `GET /api/info`.

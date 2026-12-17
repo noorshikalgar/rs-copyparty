@@ -235,7 +235,7 @@ test('palette: Ctrl K finds a folder seen before and jumps to it; actions run', 
   await expect(page).toHaveURL('/Videos/');
   await page.keyboard.press('/');
   await page.getByRole('combobox').fill('zzzz');
-  await expect(page.locator('.palette')).toContainText('Nothing here matches');
+  await expect(page.locator('.palette')).toContainText('Nothing matches');
   await page.getByRole('combobox').fill('grid');
   await page.keyboard.press('Enter');
   await expect(page.locator('.rows.grid')).toBeVisible();
@@ -692,4 +692,26 @@ test('J8: owner shares a folder for 24 h with a password; a visitor opens it rea
   await expect(page.locator('.toasts')).toContainText('no longer opens');
   await v.reload();
   await expect(v.getByRole('heading', { name: 'This link doesn’t work' })).toBeVisible();
+});
+
+test('search finds files in every volume you can read, and jumps to them', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  const pal = page.getByRole('dialog', { name: 'Search and actions' });
+  await page.keyboard.type('eid-din');
+  const hit = pal.getByRole('option', { name: /eid-dinner-01\.jpg/ });
+  await expect(hit).toContainText('/Photos/2026');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/Photos/2026/');
+  await expect.poll(() => cursorName(page)).toBe('eid-dinner-01.jpg');
+
+  // A visitor can't find what's in the family volume; noor can.
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('budget-2027');
+  await expect(pal).toContainText('Nothing matches');
+  await page.keyboard.press('Escape');
+  await signIn(page, 'noor', 'noor-demo');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('budget-2027');
+  await expect(pal.getByRole('option', { name: /budget-2027\.csv/ })).toContainText('/Family');
 });

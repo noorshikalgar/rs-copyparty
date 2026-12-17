@@ -6,6 +6,7 @@ pub mod config;
 pub mod error;
 mod ops;
 pub mod paths;
+pub mod search;
 pub mod share;
 mod thumb;
 mod zip;
@@ -44,7 +45,7 @@ use crate::{
 
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
-    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share",
+    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share", "search",
 ];
 
 #[derive(Clone)]
@@ -54,6 +55,7 @@ pub struct AppState {
     pub uploads: Arc<upload::Uploads>,
     pub thumbs: Arc<thumb::Thumbs>,
     pub shares: Arc<share::Shares>,
+    pub index: Arc<search::Index>,
 }
 
 /// Zero-config app: one folder, read-only for everyone.
@@ -65,7 +67,9 @@ pub fn app_with(s: Settings) -> Router {
     if let Some(d) = &s.state {
         let _ = std::fs::create_dir_all(d);
     }
+    let index = search::Index::start(&s.vfs, true);
     let state = AppState {
+        index,
         vfs: Arc::new(s.vfs),
         auth: Arc::new(Auth::new(s.users, s.groups, s.auth)),
         uploads: Arc::default(),
@@ -87,6 +91,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
         .route("/api/thumb", get(thumb::thumb))
+        .route("/api/search", get(search::search))
         .route("/api/shares", get(share::mine).post(share::create))
         .route("/api/shares/{id}", axum::routing::delete(share::revoke))
         .route("/api/s/{id}", get(share::info))

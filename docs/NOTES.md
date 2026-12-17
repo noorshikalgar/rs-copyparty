@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P8 search)
+- In-memory name index instead of SQLite (PRD changed): no DB to manage, ~1M names searched in tens of ms.
+  Cost: a walk after each restart (background; results say "Still indexing"). Revisit if big libraries start slow.
+- notify watcher (recursive) + full rescan every 15 min for what watchers miss (network drives, Docker Desktop
+  bind mounts from Windows, inotify watch limits). Watch errors only log a warning.
+- Skips dotfiles (.trash), symlinks, folders shadowed by mounts. Results filtered to volumes the user can read.
+- Match: all words in the full path (volume URL included), case-insensitive; name hits rank first, then shallow, then short.
+- Ctrl K: "Everywhere" group from /api/search (150 ms debounce, older answers aborted); picks a file → its folder
+  with the cursor on it. Share pages keep the old folder-only search (no /api/search through shares).
+
 ## 2026-12-17 (P7 share links)
 - Signed-in users share what they can read (S, menus "Share…" / "Share this folder…"). Expiry 1 h / 1 day (default) / 7 / 30 days / never;
   optional password (≥ 4 chars, argon2, per-IP lockout shared with sign-in). Unlock = 24 h HttpOnly cookie, in memory.

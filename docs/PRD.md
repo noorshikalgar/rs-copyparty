@@ -59,7 +59,7 @@ Long-term goal: full copyparty parity. The full map, phase by phase, is in [FEAT
 - **Download:** single file, or a folder as streamed zip/tar.
 - **File ops:** new folder, rename, move, delete (to a `.trash` per volume).
 - **Share links:** read-only link to a file or folder, with optional expiry and password.
-- **Search:** filename search across volumes (index in SQLite, kept fresh by a file watcher).
+- **Search:** filename search across volumes (in-memory index, kept fresh by a file watcher + 15 min rescan).
 - **WebDAV:** read/write, enough for the Windows, macOS and Linux clients.
 - **Audio player:** a small queue that persists while you navigate.
 
@@ -97,7 +97,7 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | P5 ✓ | File ops + trash + undo | J7 green |
 | P6 ✓ | Zip/tar streaming, thumbnails | J3 green |
 | P7 ✓ | Share links | J8 green |
-| P8 | Search index + watcher | Search journey green |
+| P8 ✓ | Search index + watcher | Search journey green |
 | P9 | WebDAV | J9 green (Windows Explorer mount) |
 | P10 | Audio player, polish pass, intent audit, README | J10 green, audit clean |
 | P11 | Settings page + themes: theme picker, a minimal black-metal theme (pure black, bone white, one blood-red accent; inspired by the genre, no band names or logos), per-theme logo colours (pick the icon gradient per theme), and user themes: drop a small `.toml` of colour tokens into a themes folder and it appears in the picker | User makes a theme without touching code |
