@@ -10,6 +10,7 @@ pub(crate) mod ops;
 pub mod paths;
 pub mod search;
 pub mod share;
+pub mod themes;
 mod thumb;
 mod zip;
 mod zipout;
@@ -58,6 +59,8 @@ pub struct AppState {
     pub thumbs: Arc<thumb::Thumbs>,
     pub shares: Arc<share::Shares>,
     pub index: Arc<search::Index>,
+    /// Where sessions, share links and user themes live (none in zero-config mode).
+    pub state: Option<Arc<PathBuf>>,
 }
 
 /// Zero-config app: one folder, read-only for everyone.
@@ -77,6 +80,7 @@ pub fn app_with(s: Settings) -> Router {
         auth: Arc::new(Auth::new(s.users, s.groups, s.auth).with_store(s.state.as_deref())),
         uploads: Arc::default(),
         thumbs: Arc::default(),
+        state: s.state.clone().map(Arc::new),
         shares: Arc::new(share::Shares::load(s.state)),
     };
     let inner = Router::new()
@@ -95,6 +99,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/zip", get(zip::zip))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
+        .route("/api/themes", get(themes::list))
         .route("/dav", any(dav::handle).layer(DefaultBodyLimit::disable()))
         .route("/dav/", any(dav::handle).layer(DefaultBodyLimit::disable()))
         .route(

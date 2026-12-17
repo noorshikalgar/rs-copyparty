@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { Lock } from '@lucide/svelte';
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
-  import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp } from './lib/layers.svelte';
+  import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
   import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
   import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
@@ -25,6 +25,8 @@
   import Details from './components/Details.svelte';
   import ShareDialog from './components/ShareDialog.svelte';
   import DriveHelp from './components/DriveHelp.svelte';
+  import Settings from './components/Settings.svelte';
+  import { themes, loadThemes, applyTheme } from './lib/themes.svelte';
   import ShareGate from './components/ShareGate.svelte';
   import { shareId } from './lib/api';
   import { visit, shareDlg } from './lib/share.svelte';
@@ -35,10 +37,12 @@
   // ----- theme: system / light / dark -----
   const sysLight = matchMedia('(prefers-color-scheme: light)');
   let sys = $state(sysLight.matches ? 'light' : 'dark');
-  const resolved = $derived<'dark' | 'light' | 'black'>(app.theme === 'system' ? (sys as 'dark' | 'light') : app.theme);
+  // A user theme is applied once /api/themes answers; until then its base (or black metal) shows.
   $effect(() => {
-    document.documentElement.dataset.theme = resolved;
+    void themes.user;
+    applyTheme(app.theme, sys as 'dark' | 'light');
   });
+  void loadThemes();
   // Focus rings only for keyboard users (body class, read by CSS everywhere).
   $effect(() => {
     document.body.classList.toggle('kb', app.kb);
@@ -59,15 +63,6 @@
     });
   });
 
-  function toggleTheme() {
-    // Cycle: dark → black metal → light → dark.
-    app.theme = resolved === 'dark' ? 'black' : resolved === 'black' ? 'light' : 'dark';
-    app.savePrefs();
-  }
-  function systemTheme() {
-    app.theme = 'system';
-    app.savePrefs();
-  }
 
   // ----- keyboard users get focus rings; the next pointer press hides them -----
   const NAV = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
@@ -89,7 +84,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open || settings.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -108,6 +103,7 @@
       return;
     }
     if (mod || e.altKey) return;
+    if (k === ',') { e.preventDefault(); settings.open = true; return; }
     // While a folder is loading, the rows on screen belong to the previous folder: don't act on them.
     if (app.stale && k !== 'Backspace' && k !== '/' && k !== 'Escape') { if (k.length === 1 || k.startsWith('Arrow') || k === 'Enter') e.preventDefault(); return; }
     // Plain keys act on the file list only when focus isn't on another control.
@@ -239,7 +235,7 @@
   <ShareGate />
 {:else}
 <div class="app" class:mini={app.rail === 'mini'} class:islands={app.layout === 'islands'} class:shared={!!shareId}>
-  {#if !shareId}<Rail onTheme={toggleTheme} theme={resolved} />{/if}
+  {#if !shareId}<Rail />{/if}
   <main class="sheet">
     <Header />
     <div class="body">
@@ -253,12 +249,13 @@
 
 <ContextMenu />
 <Preview onClose={closePreview} />
-<Palette onTheme={toggleTheme} onSystemTheme={systemTheme} onClose={() => list?.focus()} />
+<Palette onClose={() => list?.focus()} />
 <SignIn onClose={() => list?.focus()} />
 <NameDialog onClose={() => list?.focus()} />
 <MoveDialog onClose={() => list?.focus()} />
 <ShareDialog onClose={() => list?.focus()} />
 <DriveHelp onClose={() => list?.focus()} />
+<Settings onClose={() => list?.focus()} />
 <UploadTray />
 <Player />
 <Toasts />

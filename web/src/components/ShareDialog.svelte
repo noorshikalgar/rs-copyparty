@@ -46,7 +46,7 @@
   async function load() {
     list = null;
     try {
-      list = await myShares();
+      list = await myShares(shareDlg.mode === 'all');
     } catch (e) {
       error = (e as Error).message;
       list = [];
@@ -131,7 +131,7 @@
         </div>
         <div class="err" id="sh-err" role="alert">{#if error}<span><CircleAlert size={14} strokeWidth={2} />{error}</span>{/if}</div>
         <div class="row">
-          <button type="button" class="btn ghost" onclick={openShares}>Your links</button>
+          <button type="button" class="btn ghost" onclick={() => openShares()}>Your links</button>
           <span class="grow"></span>
           <button type="button" class="btn" onclick={close}>Cancel</button>
           <button type="submit" class="btn primary" disabled={busy}>{busy ? 'Making…' : 'Create link'}</button>
@@ -146,17 +146,19 @@
       <p class="meta">{untilText(made.expires)}{#if made.password} · <Lock size={13} /> Needs the password{/if}</p>
       {#if made.password}<p class="note">Send the password separately, not next to the link.</p>{/if}
       <div class="row">
-        <button type="button" class="btn ghost" onclick={openShares}>Your links</button>
+        <button type="button" class="btn ghost" onclick={() => openShares()}>Your links</button>
         <span class="grow"></span>
         <button class="btn primary" data-done onclick={close}>Done</button>
       </div>
     {:else}
-      <h2 id="sh-h"><Link2 size={18} strokeWidth={1.75} />Your shared links</h2>
+      {@const all = shareDlg.mode === 'all'}
+      <h2 id="sh-h"><Link2 size={18} strokeWidth={1.75} />{all ? 'All shared links' : 'Your shared links'}</h2>
+      {#if all}<p class="note">Links anyone made on the volumes you manage. Removing one stops it working at once.</p>{/if}
       {#if error}<div class="err" role="alert"><span><CircleAlert size={14} strokeWidth={2} />{error}</span></div>{/if}
       {#if !list}
         <p class="note">Loading…</p>
       {:else if !list.length}
-        <p class="note">No links yet. Right-click a file or folder and pick <b>Share…</b>, or press <kbd>S</kbd>.</p>
+        <p class="note">{#if all}No links on your volumes.{:else}No links yet. Right-click a file or folder and pick <b>Share…</b>, or press <kbd>S</kbd>.{/if}</p>
       {:else}
         <ul class="list">
           {#each list as s (s.id)}
@@ -164,7 +166,7 @@
               <span class="ic">{#if s.dir}<Folder size={16} />{:else}<File size={16} />{/if}</span>
               <span class="what">
                 <span class="trunc name">{s.name}</span>
-                <span class="sub">{untilText(s.expires)}{#if s.password} · <Lock size={12} /> password{/if} · /{s.path}</span>
+                <span class="sub">{untilText(s.expires)}{#if s.password} · <Lock size={12} /> password{/if} · /{s.path}{#if all} · by <b>{s.owner}</b>{/if}</span>
               </span>
               {#if !s.expired}<button class="btn sm" onclick={() => copy(s.url)} data-tip="Copy link" aria-label="Copy link to {s.name}"><Copy size={15} /></button>{/if}
               <button class="btn sm" class:danger={confirm === s.id} onclick={() => remove(s)}

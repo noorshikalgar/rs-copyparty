@@ -58,3 +58,35 @@ section = "Family"
 access = { all = ["noor"] }
 TOML
 echo "demo ready: $D (config: $D.toml)"
+
+# Two user themes: one good, one with a too-dim text colour (Settings shows why it was replaced).
+T="$(dirname "$D")/themes"; rm -rf "$T"; mkdir -p "$T"
+cat > "$T/forest.toml" <<'TOML'
+name = "Forest"
+base = "dark"
+logo = ["#14532d", "#22c55e", "#bef264"]
+[colors]
+bg = "#07110b"
+surface = "#0c1a11"
+raise = "#11231a"
+hover = "#132a1c"
+sel = "#12301d"
+line = "#1a2e21"
+line2 = "#24402e"
+text = "#e6f2e9"
+text2 = "#b5cdbb"
+text3 = "#8fb39a"
+accent = "#4ade80"
+on-accent = "#04140a"
+folder-fill = "#143020"
+folder-line = "#8fd6a5"
+logo-tile = "#06100a"
+logo-edge = "#1f3a28"
+TOML
+cat > "$T/dusk.toml" <<'TOML'
+name = "Dusk"
+base = "light"
+[colors]
+accent = "#9333ea"
+text3 = "#c4c4c4"
+TOML

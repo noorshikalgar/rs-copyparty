@@ -4,7 +4,8 @@
 export interface Prefs {
   view: 'list' | 'grid';
   sort: { key: 'name' | 'size' | 'modified'; dir: 1 | -1 };
-  theme: 'dark' | 'light' | 'black' | 'system';
+  /** 'system', a built-in ('dark' | 'light' | 'black'), or 'user:<id>' for a theme from the server's themes folder. */
+  theme: string;
   /** Sidebar: full, or icons only. */
   rail: 'full' | 'mini';
   /** Flat panes, or floating rounded islands on the background. */

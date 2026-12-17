@@ -1,18 +1,25 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, search every volume (server index), or run an action.
   // On a share page (no server search) it falls back to folders seen so far.
-  import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
-  import { palette, driveHelp } from '../lib/layers.svelte';
+  import { palette, driveHelp, settings } from '../lib/layers.svelte';
+  import { themes, BUILTIN, userId } from '../lib/themes.svelte';
   import { kind } from '../lib/format';
   import { join, baseName, parent, search, shareId, type SearchResults } from '../lib/api';
   import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout } from '../lib/actions';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
 
-  let { onTheme, onSystemTheme, onClose }: { onTheme: () => void; onSystemTheme: () => void; onClose: () => void } = $props();
+  let { onClose }: { onClose: () => void } = $props();
+  const setTheme = (pref: string) => { app.theme = pref; app.savePrefs(); };
+  const THEME_ACTIONS = $derived([
+    { id: 'system', name: 'System' },
+    ...BUILTIN.map((b) => ({ id: b.id as string, name: b.name })),
+    ...themes.user.map((t) => ({ id: userId(t.id), name: t.name })),
+  ]);
   let q = $state('');
   let on = $state(0);
   let input = $state<HTMLInputElement>();
@@ -65,14 +72,14 @@
     { label: 'Collapse or expand the sidebar', icon: PanelLeft, kbd: '[', run: toggleRail },
     { label: 'Layout: islands', icon: LayoutDashboard, run: toggleLayout, when: () => app.layout === 'flat' },
     { label: 'Layout: flat', icon: LayoutDashboard, run: toggleLayout, when: () => app.layout === 'islands' },
-    { label: 'Switch theme (dark → black metal → light)', icon: Sun, run: () => onTheme() },
-    { label: 'Follow system theme', icon: Monitor, run: () => onSystemTheme(), when: () => app.theme !== 'system' },
+    { label: 'Settings', icon: Settings, kbd: ',', run: () => (settings.open = true) },
     { label: 'Go to parent folder', icon: CornerLeftUp, kbd: 'Backspace', run: up, when: () => !!app.path },
     { label: 'Refresh this folder', icon: RefreshCw, kbd: 'R', run: () => refresh() },
     { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
     { label: 'Sign in', icon: LogIn, run: () => openSignIn(), when: () => !!app.info?.accounts && !app.user },
     { label: 'Sign out', icon: LogOut, run: signOut, when: () => !!app.user },
-    { label: 'Your shared links', icon: Link2, run: openShares, when: () => !!app.user },
+    { label: 'Your shared links', icon: Link2, run: () => openShares(), when: () => !!app.user },
+    { label: 'All shared links on your volumes', icon: Link2, run: () => openShares(true), when: () => !!app.info?.volumes.some((v) => v.perms.admin) },
     { label: 'Connect as a drive (WebDAV)', icon: HardDrive, run: () => (driveHelp.open = true), when: () => !shareId && !!app.info?.features.includes('dav') },
   ];
 
@@ -97,7 +104,8 @@
       if (m) out.push({ group: 'Folders', html: m.html, sub: '/' + parent(d), icon: Folder, score: m.score, run: () => go(d) });
     }
     if (!query) out.splice(0, out.length, ...out.filter((r) => r.group === 'In this folder').slice(0, 6));
-    const acts: Row[] = ACTIONS.filter((a) => !a.when || a.when()).flatMap((a): Row[] => { const m = match(query, a.label); return m ? [{ group: 'Actions', html: m.html, icon: a.icon, kbd: a.kbd, score: m.score, run: a.run }] : []; });
+    const themeActs = THEME_ACTIONS.filter((t) => t.id !== app.theme).map((t) => ({ label: `Theme: ${t.name}`, icon: t.id === 'system' ? Monitor : Palette, run: () => setTheme(t.id), kbd: undefined as string | undefined }));
+    const acts: Row[] = [...ACTIONS.filter((a) => !a.when || a.when()), ...themeActs].flatMap((a): Row[] => { const m = match(query, a.label); return m ? [{ group: 'Actions', html: m.html, icon: a.icon, kbd: a.kbd, score: m.score, run: a.run }] : []; });
     const by = (g: string, n: number) => out.filter((r) => r.group === g).sort((a, b) => b.score - a.score).slice(0, n);
     // Server hits keep the server's order (it ranks across all volumes).
     const ev = out.filter((r) => r.group === 'Everywhere').slice(0, 12);

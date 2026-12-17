@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (P11 settings + themes, admin links)
+- Settings dialog (`,` key, rail "Settings", palette): theme cards with live mini previews, view (list/grid, flat/islands,
+  sidebar, details), links + drive. No Save button: each choice applies and is remembered in the browser.
+- Rail theme-cycle button replaced by Settings (one place for appearance). Palette lists "Theme: X" for each theme.
+- Logo colours per theme: --logo-a/b/c + --logo-tile/--logo-edge tokens; the SVG gradient reads them.
+- User themes: `<state>/themes/*.toml` (Docker /config/themes), read per request (no restart). Base dark|light,
+  only known tokens + #rgb/#rrggbb. Server checks contrast: text* < 5:1 or accent < 3:1 on surface/sel → dropped,
+  base used, warning shown in Settings. A broken file is listed with its error. Max 50 files, 16 KB each.
+- Admin view of share links: `GET /api/shares?all=true` = links on volumes where you have admin; admins can remove them.
+
 ## 2026-12-17 (P10 player + intent audit)
 - Player: Previous (restarts past 3 s, like every player), "2 of 3", position bar is a real slider
   (← → 5 s, PgUp/PgDn 30 s, Home/End), Media Session so media keys / lock screen / headphones work.

@@ -303,16 +303,6 @@ test('copy link gives the full URL of the file', async ({ page }) => {
   expect(clip).toBe('http://127.0.0.1:3941/Photos/sunset-goa.jpg');
 });
 
-test('theme toggle switches and is remembered', async ({ page }) => {
-  await page.goto('/');
-  const before = await page.locator('html').getAttribute('data-theme');
-  await page.getByRole('button', { name: /theme, switch to/ }).click();
-  const after = await page.locator('html').getAttribute('data-theme');
-  expect(after).not.toBe(before);
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', after!);
-});
-
 test('keys pressed while a folder is still loading never act on the old list', async ({ page }) => {
   await page.goto('/');
   await page.route('**/api/ls?path=Projects', async (r) => {
@@ -763,4 +753,40 @@ test('J9: "Connect as a drive" shows the WebDAV address and steps per system', a
   await expect(dlg).toContainText('https'); // the http warning on a server with accounts
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
+});
+
+test('P11 settings: pick a theme (built-in or from the themes folder), change the view, all remembered', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Settings' });
+  const themes = dlg.getByRole('radiogroup', { name: 'Theme' });
+  await themes.getByRole('radio', { name: /^Light/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  // A user theme: its colours go on <html>, the logo follows it.
+  await themes.getByRole('radio', { name: /Forest/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#4ade80');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--logo-b').trim())).toBe('#22c55e');
+  // A theme with an unreadable colour says why.
+  await themes.getByRole('radio', { name: /Dusk/ }).click();
+  await expect(dlg.getByRole('list', { name: 'Issues in Dusk' })).toContainText('text3 on surface');
+  await themes.getByRole('radio', { name: /Forest/ }).click();
+  await dlg.getByRole('radiogroup', { name: 'Files as' }).getByRole('radio', { name: 'Grid' }).click();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.rows.grid')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#4ade80');
+  // "," opens settings again; switch back so other tests see the default.
+  await page.keyboard.press(',');
+  await dlg.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: /Black metal/ }).click();
+  await dlg.getByRole('radiogroup', { name: 'Files as' }).getByRole('radio', { name: 'List' }).click();
+});
+
+test('P11 admin sees every link on volumes they manage', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'noor', 'noor-demo');
+  await page.keyboard.press(',');
+  await page.getByRole('button', { name: 'All shared links on your volumes' }).click();
+  await expect(page.getByRole('dialog', { name: 'All shared links' })).toBeVisible();
 });
