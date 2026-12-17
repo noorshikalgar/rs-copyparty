@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (video + HEIC thumbnails)
+- ffmpeg found at start (or RCP_FFMPEG). Video: frame at 3 s, else first frame; HEIC/HEIF via ffmpeg too.
+  Input passed as `file:<abs path>` (no protocol tricks), 20 s timeout, kill_on_drop. Same disk cache + CPU gate.
+- /api/info features gets "thumbs-video" so the UI only asks when it will work; grid shows a play badge.
+- Docker image now ships ffmpeg: 24 MB → 220 MB. `--build-arg FFMPEG=0` keeps the small one.
+- Checked: mp4 in Rust test (skips without ffmpeg); HEIC 1600×1200 → 320×240 in the container (ffmpeg 9.1).
+
 ## 2026-12-18 (uploads survive a restart)
 - Unfinished uploads saved to `<state>/uploads.json` (tmp+rename, under the map lock so writes don't reorder).
   On start, entries whose .part is gone are dropped. Same id after restart → open tabs just carry on.

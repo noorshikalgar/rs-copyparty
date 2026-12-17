@@ -257,7 +257,16 @@ async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, Api
         version: env!("CARGO_PKG_VERSION").into(),
         user,
         accounts: s.auth.has_users(),
-        features: FEATURES.iter().map(|f| f.to_string()).collect(),
+        features: FEATURES
+            .iter()
+            .map(|f| f.to_string())
+            .chain(
+                s.thumbs
+                    .ffmpeg
+                    .is_some()
+                    .then(|| "thumbs-video".to_string()),
+            )
+            .collect(),
         volumes,
     }))
 }

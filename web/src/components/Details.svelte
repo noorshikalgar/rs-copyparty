@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X, Download, Link, Eye, FolderOpen, Files } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
-  import { thumbUrl, join } from '../lib/api';
+  import { thumbUrl, hasThumb, join } from '../lib/api';
   import { kind, sizeText, exact, ago } from '../lib/format';
   import { downloadTargets, copyLinks, openPreview, toggleDetails } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
@@ -36,8 +36,8 @@
     </div>
   {:else if it}
     {#key path}
-      <div class="hero" class:img={k === 'image'}>
-        {#if k === 'image' && broken !== path}
+      <div class="hero" class:img={hasThumb(k, it.name, app.info)}>
+        {#if hasThumb(k, it.name, app.info) && broken !== path}
           <img src={thumbUrl(path, 640, it.modified)} alt="Preview of {it.name}" decoding="async" onerror={() => (broken = path)} />
         {:else}<FileIcon kind={k} size={44} />{/if}
       </div>

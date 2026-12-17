@@ -18,6 +18,9 @@ COPY --from=web /web/dist ./web/dist
 RUN cargo build --release --locked
 
 FROM alpine:3
+# ffmpeg gives video and HEIC thumbnails (~+80 MB). Build with --build-arg FFMPEG=0 for the small image.
+ARG FFMPEG=1
+RUN if [ "$FFMPEG" = "1" ]; then apk add --no-cache ffmpeg; fi
 RUN adduser -D -H -u 1000 rcp && mkdir -p /data /config && chown rcp:rcp /data /config
 COPY --from=server /src/target/release/rs-copyparty /usr/local/bin/rs-copyparty
 USER rcp

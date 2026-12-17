@@ -127,6 +127,10 @@ export const fileUrl = (path: string) =>
   PAGE + '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 const THUMBABLE = /\.(jpe?g|jfif|png|gif|webp|bmp)$/i;
 /** Small server-made preview of an image (sizes 320 or 640); other images load whole. `m` busts the cache on change. */
+/** Has a server thumbnail: pictures always; video and HEIC only when the server has ffmpeg. */
+export const hasThumb = (k: string, name: string, info: { features: string[] } | null) =>
+  (k === 'image' && (!/\.(heic|heif)$/i.test(name) || !!info?.features.includes('thumbs-video'))) ||
+  (k === 'video' && !!info?.features.includes('thumbs-video'));
 export const thumbUrl = (path: string, s: 320 | 640, m?: number | null) =>
   THUMBABLE.test(path) ? `${API}/thumb?${new URLSearchParams({ path, s: String(s), m: String(m ?? 0) })}` : fileUrl(path);
 /** Folder URLs end in "/" so relative links and copy-paste behave. */

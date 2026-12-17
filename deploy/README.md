@@ -33,4 +33,6 @@ Open `http://<host>:3923`.
 - Thumbnails are cached in `/config/cache` (safe to delete).
 - Network drive (WebDAV): `http(s)://<host>:3923/dav/`. Windows sends passwords only over https: put it behind
   your reverse proxy with TLS for Explorer to sign in.
+- Video and HEIC thumbnails use the ffmpeg inside the image (~220 MB). For the ~24 MB image without them:
+  `docker build --build-arg FFMPEG=0 -t rs-copyparty .`
 - Health check: `GET /api/info`.
