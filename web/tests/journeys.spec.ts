@@ -608,3 +608,24 @@ test('sidebar: config sections, pin a folder (P), file it under a section, colla
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(rail.locator('.nav-i', { hasText: 'Photos' })).toHaveCount(0);
 });
+
+test('download a folder or several items as one zip (D)', async ({ page }) => {
+  await page.goto('/');
+  await row(page, 'Photos').click();
+  let dl = page.waitForEvent('download');
+  await page.keyboard.press('d');
+  let d = await dl;
+  expect(d.suggestedFilename()).toBe('Photos.zip');
+  const buf = await (await import('node:fs/promises')).readFile(await d.path());
+  expect(buf.subarray(0, 4).toString('hex')).toBe('504b0304');
+  expect(buf.length).toBeGreaterThan(100_000);
+
+  await page.goto('/Photos/');
+  await row(page, 'cat-on-sofa.jpg').click();
+  await row(page, 'receipt-scan.png').click({ modifiers: ['Control'] });
+  await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('2 items selected');
+  dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download zip' }).click();
+  d = await dl;
+  expect(d.suggestedFilename()).toBe('Photos.zip');
+});

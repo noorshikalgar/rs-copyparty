@@ -362,3 +362,26 @@ async fn file_ops_respect_permissions_and_protect_volumes() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert_eq!(get(&e.app, "/private/noor/diary.txt", noor).await.status, StatusCode::OK);
 }
+
+// ---------- zip ----------
+
+#[tokio::test]
+async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    let r = get(&e.app, "/api/zip?dir=", noor).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(r.body)).unwrap();
+    let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+    assert!(names.iter().any(|n| n == "readme.txt"), "{names:?}");
+    assert!(names.iter().all(|n| !n.split('/').any(|p| p.starts_with('.'))), "no dotfiles: {names:?}");
+    assert!(names.iter().all(|n| !n.starts_with("music") && !n.starts_with("private")), "mounts stay out: {names:?}");
+    let mut s = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("readme.txt").unwrap(), &mut s).unwrap();
+    assert!(!s.is_empty());
+    // Picked items only; and a visitor can't zip a private volume.
+    let r = get(&e.app, "/api/zip?dir=private/noor&n=diary.txt", noor).await;
+    assert_eq!(zip::ZipArchive::new(std::io::Cursor::new(r.body)).unwrap().len(), 1);
+    assert_eq!(get(&e.app, "/api/zip?dir=private/noor", None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(get(&e.app, "/api/zip?dir=&n=..", noor).await.status, StatusCode::BAD_REQUEST);
+}

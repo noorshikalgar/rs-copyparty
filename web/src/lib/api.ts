@@ -86,6 +86,10 @@ export const login = (username: string, password: string) =>
     body: JSON.stringify({ username, password }),
   });
 /** POST JSON to the API; errors become ApiError with the server's own words. */
+/** Zip of `names` in folder `dir` (all of it when empty). */
+export const zipUrl = (dir: string, names: string[]) =>
+  '/api/zip?' + new URLSearchParams([['dir', dir], ...names.map((n) => ['n', n])]).toString();
+
 export const post = <T>(url: string, body: unknown) =>
   json<T>(url, undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const logout = () => json<void>('/api/logout', undefined, { method: 'POST' });
