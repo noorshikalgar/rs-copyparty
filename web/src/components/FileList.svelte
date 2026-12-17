@@ -2,7 +2,17 @@
   import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
-  import { thumbUrl, join, parent, baseName } from '../lib/api';
+  import { thumbUrl, join, parent, baseName, shareId, dirUrl } from '../lib/api';
+  import { dragged } from '../lib/pins.svelte';
+
+  /** A folder dragged to the sidebar becomes a pin; dragged elsewhere it carries its link. */
+  function dragDir(e: DragEvent, name: string) {
+    const path = join(app.path, name);
+    dragged.item = { path, name };
+    e.dataTransfer!.effectAllowed = 'linkMove';
+    e.dataTransfer!.setData('text/uri-list', location.origin + dirUrl(path));
+    e.dataTransfer!.setData('text/plain', location.origin + dirUrl(path));
+  }
   import { SvelteSet } from 'svelte/reactivity';
   import { itemMenu, bgMenu, openPreview, downloadTargets, openSignIn, signOut } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
@@ -161,7 +171,9 @@
     {#each app.items as it, i (it.name)}
       {@const k = kind(it)}
       {@const s = size(it.size)}
-      <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
+      <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
+      <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
+        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
         <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={k} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
         <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
@@ -175,7 +187,9 @@
   {:else}
     {#each app.items as it, i (it.name)}
       {@const k = kind(it)}
-      <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
+      <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
+      <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
+        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
         <div class="thumb">
           {#if isImg(k) && !bad.has(join(app.path, it.name))}
             <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
