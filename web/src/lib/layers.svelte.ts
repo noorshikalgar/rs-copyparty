@@ -1,0 +1,82 @@
+// Floating layers: menus, toasts, preview, palette, player. Only one menu at a time.
+import type { Component } from 'svelte';
+import type { Entry } from './api';
+
+export interface MenuItem {
+  label?: string;
+  icon?: Component<any>;
+  kbd?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Shown under a disabled item: why it can't run. */
+  why?: string;
+  run?: () => void;
+  sep?: boolean;
+}
+
+export const menu = $state({
+  open: false,
+  items: [] as MenuItem[],
+  x: 0,
+  y: 0,
+  /** Opened from the keyboard: highlight the first item. */
+  fromKey: false,
+  /** Anchor point for flipping (the opposite edge of the trigger). */
+  flipX: undefined as number | undefined,
+  flipY: undefined as number | undefined,
+  alignRight: false,
+  returnFocus: null as HTMLElement | null,
+});
+
+export function openMenu(
+  items: MenuItem[],
+  x: number,
+  y: number,
+  opts: { fromKey?: boolean; flipX?: number; flipY?: number; alignRight?: boolean } = {},
+) {
+  Object.assign(menu, {
+    open: true,
+    items,
+    x,
+    y,
+    fromKey: !!opts.fromKey,
+    flipX: opts.flipX,
+    flipY: opts.flipY,
+    alignRight: !!opts.alignRight,
+    returnFocus: document.activeElement as HTMLElement | null,
+  });
+}
+export function closeMenu() {
+  if (!menu.open) return;
+  menu.open = false;
+  menu.returnFocus?.focus({ preventScroll: true });
+}
+
+// ----- toasts -----
+export interface Toast {
+  id: number;
+  msg: string;
+  icon?: Component<any>;
+  kind?: 'ok' | 'warn';
+  action?: { label: string; kbd?: string; run: () => void };
+  ms: number;
+}
+let tid = 0;
+export const toasts = $state<Toast[]>([]);
+export function toast(msg: string, opts: Partial<Omit<Toast, 'id' | 'msg'>> = {}) {
+  toasts.push({ id: ++tid, msg, ms: 4000, ...opts });
+  while (toasts.length > 3) toasts.shift();
+}
+export function dismiss(id: number) {
+  const i = toasts.findIndex((t) => t.id === id);
+  if (i >= 0) toasts.splice(i, 1);
+}
+
+// ----- preview / palette / player -----
+export const preview = $state({ index: -1, originX: 0, originY: 0 });
+export const palette = $state({ open: false });
+export const player = $state({
+  track: null as { path: string; name: string } | null,
+  queue: [] as { path: string; name: string }[],
+});
+export type { Entry };

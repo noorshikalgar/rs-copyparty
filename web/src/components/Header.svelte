@@ -1,0 +1,79 @@
+<script lang="ts">
+  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder } from '@lucide/svelte';
+  import { app, go } from '../lib/state.svelte';
+  import { openMenu, palette } from '../lib/layers.svelte';
+  import { readOnlyToast } from '../lib/actions';
+
+  const parts = $derived(app.path ? app.path.split('/') : []);
+  const to = (i: number) => parts.slice(0, i + 1).join('/');
+  // Long paths collapse the middle into "…": first folder, then the last two stay visible.
+  const collapse = $derived(parts.length > 4);
+  const hidden = $derived(collapse ? parts.slice(1, parts.length - 2).map((p, k) => ({ name: p, path: to(k + 1) })) : []);
+  const shown = $derived(
+    parts.map((p, i) => ({ name: p, path: to(i), i })).filter((x) => !collapse || x.i === 0 || x.i >= parts.length - 2),
+  );
+
+  function more(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openMenu(hidden.map((h) => ({ label: h.name, icon: Folder, run: () => go(h.path) })), r.left, r.bottom + 4, { fromKey: e.detail === 0, flipY: r.top - 4 });
+  }
+</script>
+
+<header class="top">
+  <nav class="crumbs" aria-label="Folder path">
+    <button class="crumb" class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
+      <HardDrive size={16} strokeWidth={1.75} />{app.volName}
+    </button>
+    {#each shown as c (c.path)}
+      {@const last = c.i === parts.length - 1}
+      <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
+      {#if collapse && c.i === parts.length - 2}
+        <button class="crumb" onclick={more} data-tip="Show {hidden.length} hidden folders" aria-label="Show hidden folders"><Ellipsis size={16} /></button>
+        <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
+      {/if}
+      <button class="crumb trunc" class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
+    {/each}
+  </nav>
+
+  <button class="search" onclick={() => (palette.open = true)} data-tip="Search this folder and jump to folders" data-kbd="Ctrl K">
+    <Search size={16} strokeWidth={1.75} /><span>Search</span><kbd>Ctrl K</kbd>
+  </button>
+  <div class="seg" role="group" aria-label="View">
+    <button class="btn" aria-pressed={app.view === 'list'} onclick={() => { app.view = 'list'; app.savePrefs(); }} data-tip="List view" data-kbd="G" aria-label="List view"><List size={16} strokeWidth={1.75} /></button>
+    <button class="btn" aria-pressed={app.view === 'grid'} onclick={() => { app.view = 'grid'; app.savePrefs(); }} data-tip="Grid view" data-kbd="G" aria-label="Grid view"><LayoutGrid size={16} strokeWidth={1.75} /></button>
+  </div>
+  <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
+  <button class="btn" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('you can’t make folders here')}
+    data-tip={app.readOnly ? `${app.volName} is read-only, so no new folders` : 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
+    <FolderPlus size={16} strokeWidth={1.75} />
+  </button>
+  <button class="btn primary" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('nothing can be uploaded here')}
+    data-tip={app.readOnly ? `${app.volName} is read-only. Ask the owner for write access.` : 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
+    <Upload size={16} strokeWidth={1.75} />Upload
+  </button>
+  {#if app.slow}<div class="progress" role="progressbar" aria-label="Loading"></div>{/if}
+</header>
+
+<style>
+  .top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 56px; position: relative; }
+  .crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1; overflow: hidden; }
+  .crumb { height: 32px; padding: 0 8px; border-radius: var(--r2); color: var(--text2); display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 32px; flex: none; }
+  .crumb:first-child { display: flex; }
+  .crumb:hover { background: var(--hover); color: var(--text); }
+  .crumb.here { color: var(--text); font-weight: 600; cursor: default; flex: 0 1 auto; }
+  .crumb.here:hover { background: none; }
+  .sep { color: var(--text3); display: flex; flex: none; }
+  .search { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border: 1px solid var(--line2); border-radius: var(--r2); color: var(--text3); width: 220px; flex: none; }
+  .search span { flex: 1; text-align: left; }
+  .search:hover { border-color: var(--text3); color: var(--text2); }
+  .seg { display: flex; padding: 2px; border-radius: var(--r2); background: var(--raise); gap: 2px; flex: none; }
+  .seg .btn { height: 28px; min-width: 28px; }
+  .seg .btn[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+  .btn[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary[aria-disabled='true']:hover { filter: none; }
+  .btn:not(.primary)[aria-disabled='true']:hover { background: none; color: var(--text2); }
+  .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
+  .progress::after { content: ''; position: absolute; inset: 0; width: 30%; background: var(--accent); animation: slide 1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+  @media (max-width: 760px) { .search { width: 36px; padding: 0; justify-content: center; } .search span, .search kbd { display: none; } }
+</style>

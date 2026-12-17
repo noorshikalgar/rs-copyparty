@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Builds data/demo (or the folder given as $1): a folder with real images, audio, video, text and nesting, for UI checks and journey tests.
+# Needs ffmpeg on PATH. Safe to re-run (it rebuilds the folder).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+D=${1:-data/demo}
+rm -rf "$D"; mkdir -p "$D"/{Photos/2025,Photos/2026,Music,Videos,Projects/rs-copyparty,Empty,"Deep/one/two/three/four/five"}
+ff() { ffmpeg -loglevel error -y "$@"; }
+i=0
+for n in cat-on-sofa sunset-goa eid-family-portrait-with-everyone-in-the-garden IMG_2041 IMG_2042; do
+  i=$((i+1)); ff -f lavfi -i "gradients=s=1600x1067:c0=0x$(printf '%02x' $((40*i)))6688:c1=0x22$(printf '%02x' $((30*i)))55:seed=$i,format=rgb24" -frames:v 1 "$D/Photos/$n.jpg"
+done
+ff -f lavfi -i "testsrc2=s=800x600" -frames:v 1 "$D/Photos/receipt-scan.png"
+ff -f lavfi -i "gradients=s=1200x800:seed=9" -frames:v 1 "$D/Photos/2026/eid-dinner-01.jpg"
+for t in "01 - Morning Raga:220" "02 - Rain on Tin:330" "03 - Night Train:440"; do
+  name=${t%%:*}; hz=${t##*:}; ff -f lavfi -i "sine=frequency=$hz:duration=20" -c:a libmp3lame -b:a 96k "$D/Music/$name.mp3"
+done
+ff -f lavfi -i "testsrc2=s=640x360:d=6" -f lavfi -i "sine=frequency=330:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$D/Videos/eid-2026.mp4"
+printf '# Notes\n\n- Back up the photo drive on Sunday\n- Share the Eid album with family\n- Try the WebDAV mount on the laptop\n' > "$D/notes.md"
+printf '#!/bin/sh\nset -eu\nrs-copyparty /srv/share --port 3923\n' > "$D/setup.sh"
+python -c "import sys; sys.stdout.write(''.join(f'line {i}: the quick brown fox jumps over the lazy dog\n' for i in range(12000)))" > "$D/big-log.txt"
+cp docs/PRD.md "$D/Projects/rs-copyparty/PRD.md"; cp docs/NOTES.md "$D/Projects/rs-copyparty/NOTES.md"
+printf 'deep file\n' > "$D/Deep/one/two/three/four/five/here.txt"
+printf 'SECRET=should-never-show\n' > "$D/.env"
+head -c 300000 /dev/urandom > "$D/backup-2026-12.tar.zst"
+printf '%%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj 4 0 obj<</Length 44>>stream\nBT /F1 18 Tf 40 70 Td (Invoice December) Tj ET\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > "$D/invoice-dec.pdf"
+echo "demo ready: $D"

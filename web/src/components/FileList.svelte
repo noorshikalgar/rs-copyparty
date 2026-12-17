@@ -1,0 +1,210 @@
+<script lang="ts">
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp } from '@lucide/svelte';
+  import { app, go, refresh, up } from '../lib/state.svelte';
+  import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
+  import { fileUrl, join, parent, baseName } from '../lib/api';
+  import { itemMenu, bgMenu, openPreview, downloadTargets } from '../lib/actions';
+  import FileIcon from './FileIcon.svelte';
+
+  let el: HTMLDivElement;
+  export const focus = () => el?.focus({ preventScroll: true });
+  export const rowRect = (i: number) => el?.querySelector(`[data-i="${i}"]`)?.getBoundingClientRect();
+
+  const SORTS = [
+    { key: 'name', label: 'Name' },
+    { key: 'size', label: 'Size' },
+    { key: 'modified', label: 'Modified' },
+  ] as const;
+  function sortBy(key: (typeof SORTS)[number]['key']) {
+    const keep = app.items[app.cur]?.name;
+    app.sort = app.sort.key === key ? { key, dir: app.sort.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' ? 1 : -1 };
+    app.savePrefs();
+    const i = keep ? app.items.findIndex((x) => x.name === keep) : -1;
+    if (i >= 0) app.cur = app.anchor = i;
+  }
+
+  // Keep the cursor row in view when it moves by keyboard.
+  $effect(() => {
+    const i = app.cur;
+    if (!app.kb) return;
+    queueMicrotask(() => el?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }));
+  });
+
+  const idx = (e: Event) => {
+    const r = (e.target as Element).closest('[data-i]') as HTMLElement | null;
+    return r ? +r.dataset.i! : -1;
+  };
+  function click(e: MouseEvent) {
+    if (app.stale) return;
+    const act = (e.target as Element).closest('[data-act]') as HTMLElement | null;
+    const i = idx(e);
+    if (i < 0) {
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey) app.sel.clear();
+      return;
+    }
+    if (act) {
+      if (!app.sel.has(app.items[i].name)) app.selectOnly(i);
+      const r = act.getBoundingClientRect();
+      if (act.dataset.act === 'dl') return downloadTargets();
+      return itemMenu(r.right, r.bottom + 4, { alignRight: true, fromKey: e.detail === 0, flipY: r.top - 4 });
+    }
+    if (e.shiftKey) app.range(i);
+    else if (e.ctrlKey || e.metaKey) app.toggle(i);
+    else app.selectOnly(i);
+  }
+  function dbl(e: MouseEvent) {
+    if (app.stale) return;
+    const i = idx(e);
+    if (i < 0 || (e.target as Element).closest('[data-act]')) return;
+    const it = app.items[i];
+    if (it.kind === 'dir') go(join(app.path, it.name));
+    else openPreview(i, rowRect(i));
+  }
+  function ctx(e: MouseEvent) {
+    e.preventDefault();
+    if (app.stale) return;
+    const i = idx(e);
+    if (i >= 0) {
+      if (!app.sel.has(app.items[i].name)) app.selectOnly(i);
+      else app.cur = i;
+      itemMenu(e.clientX, e.clientY);
+    } else {
+      app.sel.clear();
+      bgMenu(e.clientX, e.clientY);
+    }
+  }
+  const isImg = (k: FileKind) => k === 'image';
+  const err = $derived(app.error);
+  const stale = $derived(!!err && err.offline && app.entries.length > 0);
+  const firstLoad = $derived(app.shownPath === null);
+</script>
+
+{#if app.view === 'list' && app.items.length > 0}
+  <div class="cols" role="presentation">
+    <span></span>
+    {#each SORTS as s (s.key)}
+      <button class:num={s.key !== 'name'} class:on={app.sort.key === s.key} onclick={() => sortBy(s.key)}
+        data-tip={app.sort.key === s.key ? `Sorted by ${s.label.toLowerCase()}, ${app.sort.dir === 1 ? 'ascending' : 'descending'}. Click to reverse.` : `Sort by ${s.label.toLowerCase()}`}>
+        {s.label}
+        {#if app.sort.key === s.key}{#if app.sort.dir === 1}<ArrowUp size={13} />{:else}<ArrowDown size={13} />{/if}{/if}
+      </button>
+    {/each}
+    <span></span>
+  </div>
+{/if}
+
+{#if stale}
+  <div class="banner" role="status">
+    <WifiOff size={16} strokeWidth={1.75} /><span><b>Can’t reach the server.</b> Showing the list from {ago(app.fetchedAt)}.</span>
+    <button class="btn sm" onclick={() => refresh()} data-tip="Try again" aria-label="Try again"><RefreshCw size={14} /></button>
+  </div>
+{/if}
+
+<!-- Keys are handled app-wide (App.svelte), so this grid needs no own key handler. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events -->
+<div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.volName}"
+  aria-multiselectable="true" aria-busy={app.loading} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
+  {#if firstLoad && app.slow}
+    {#each Array(8) as _, i (i)}<div class="row skel" aria-hidden="true"><span class="b s"></span><span class="b" style:width="{30 + ((i * 17) % 40)}%"></span></div>{/each}
+  {:else if err && !stale && app.items.length === 0}
+    <div class="empty">
+      {#if err.offline}
+        <WifiOff size={40} strokeWidth={1.25} />
+        <h3>Can’t reach the server</h3>
+        <p>Check that rs-copyparty is still running and you are on the same network.</p>
+        <button class="btn primary" onclick={() => refresh()}><RefreshCw size={16} />Try again</button>
+      {:else if err.status === 404}
+        <FolderX size={40} strokeWidth={1.25} />
+        <h3>This folder doesn’t exist</h3>
+        <p>It may have been moved or deleted, or the link has a typo.</p>
+        <button class="btn primary" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.volName}</button>
+      {:else}
+        <FolderX size={40} strokeWidth={1.25} />
+        <h3>Can’t open this folder</h3>
+        <p>{err.message}</p>
+        <button class="btn primary" onclick={() => refresh()}><RefreshCw size={16} />Try again</button>
+      {/if}
+    </div>
+  {:else if !firstLoad && app.items.length === 0}
+    <div class="empty">
+      <FolderOpen size={40} strokeWidth={1.25} />
+      <h3>This folder is empty</h3>
+      {#if app.readOnly}<p>{app.volName} is read-only, so nothing can be added here.</p>
+      {:else}<p>Drop files anywhere on this page, or upload them.</p>{/if}
+      {#if app.path}<button class="btn" onclick={up}><CornerLeftUp size={16} />Back to {baseName(parent(app.path)) || app.volName}</button>{/if}
+    </div>
+  {:else if app.view === 'list'}
+    {#each app.items as it, i (it.name)}
+      {@const k = kind(it)}
+      {@const s = size(it.size)}
+      <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
+        <span class="ico"><FileIcon kind={k} /></span>
+        <span class="name trunc" role="gridcell">{it.name}</span>
+        <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
+        <span class="time" role="gridcell" data-tip={exact(it.modified)}>{ago(it.modified)}</span>
+        <span class="acts">
+          {#if it.kind === 'file'}<button class="btn sm" data-act="dl" data-tip="Download" data-kbd="D" aria-label="Download {it.name}" tabindex="-1"><Download size={16} strokeWidth={1.75} /></button>{/if}
+          <button class="btn sm" data-act="more" data-tip="More actions" data-kbd="Shift F10" aria-label="More actions for {it.name}" tabindex="-1"><Ellipsis size={16} strokeWidth={1.75} /></button>
+        </span>
+      </div>
+    {/each}
+  {:else}
+    {#each app.items as it, i (it.name)}
+      {@const k = kind(it)}
+      <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}>
+        <div class="thumb">
+          {#if isImg(k)}
+            <!-- Full images for now; small server-made thumbnails come in P6. -->
+            <img src={fileUrl(join(app.path, it.name))} alt="" loading="lazy" decoding="async" draggable="false" />
+          {:else}<FileIcon kind={k} size={40} />{/if}
+        </div>
+        <div class="name trunc">{it.name}</div>
+        <div class="sub">{it.kind === 'dir' ? 'Folder' : sizeText(it.size)} · <span data-tip={exact(it.modified)}>{ago(it.modified)}</span></div>
+      </div>
+    {/each}
+  {/if}
+</div>
+
+<style>
+  .cols { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px 128px 76px; padding: 0 12px; margin: 8px 8px 0; height: 32px; align-items: center; font-size: 12.5px; color: var(--text3); }
+  .cols button { display: flex; align-items: center; gap: 4px; height: 28px; border-radius: var(--r1); padding: 0 4px; margin-left: -4px; width: max-content; }
+  .cols button:hover, .cols button.on { color: var(--text2); }
+  .cols button:hover { color: var(--text); }
+  .cols .num { justify-self: end; margin: 0 -4px 0 0; }
+
+  .banner { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 6px 6px 6px 12px; border-radius: var(--r2); background: rgba(233, 180, 76, 0.1); color: var(--warn); font-size: 12.5px; }
+  .banner span { flex: 1; color: var(--text2); }
+  .banner b { color: var(--warn); font-weight: 600; }
+
+  .rows.waiting { opacity: 0.6; transition: opacity 120ms; }
+  .rows { overflow: auto; padding: 0 8px 96px; outline: none; position: relative; min-height: 0; }
+  .row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px 128px 76px; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r2); user-select: none; }
+  .row:hover { background: var(--hover); }
+  .row.sel { background: var(--sel); }
+  :global(.kb) .rows:focus .row.cur, :global(.kb) .rows:focus .tile.cur { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ico { display: flex; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
+  .size, .time { justify-self: end; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+  .size u { text-decoration: none; color: var(--text3); margin-left: 3px; }
+  .acts { justify-self: end; display: flex; gap: 2px; opacity: 0; transition: opacity 90ms; }
+  .row:hover .acts, .row.sel .acts, :global(.kb) .rows:focus .row.cur .acts { opacity: 1; }
+
+  .skel .b { display: block; height: 10px; border-radius: 4px; background: var(--line); }
+  .skel .b.s { width: 16px; height: 16px; }
+  .skel { animation: breathe 1.2s ease-in-out infinite alternate; }
+  @keyframes breathe { from { opacity: 0.5; } to { opacity: 1; } }
+
+  .rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 8px; padding: 16px 16px 96px; align-content: start; }
+  .tile { border-radius: var(--r3); padding: 6px; user-select: none; min-width: 0; }
+  .tile:hover { background: var(--hover); }
+  .tile.sel { background: var(--sel); }
+  .thumb { height: 108px; border-radius: var(--r2); background: var(--raise); display: grid; place-items: center; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .tile .name { margin-top: 6px; font-size: 13px; padding: 0 2px; }
+  .tile .sub { font-size: 12.5px; color: var(--text3); padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .empty { display: grid; justify-items: center; text-align: center; padding: 80px 24px; color: var(--text2); grid-column: 1 / -1; }
+  .empty :global(svg) { color: var(--text3); }
+  .empty h3 { margin: 12px 0 4px; font-size: 15px; color: var(--text); font-weight: 600; }
+  .empty p { margin: 0 0 16px; max-width: 420px; }
+</style>
