@@ -1,16 +1,43 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut } from '@lucide/svelte';
 import * as api from './api';
-import { app, go, refresh } from './state.svelte';
-import { openMenu, toast, preview, player, type MenuItem } from './layers.svelte';
+import { app, go, refresh, identityChanged } from './state.svelte';
+import { openMenu, toast, preview, player, signin, type MenuItem } from './layers.svelte';
 import { copyText, download } from './clipboard';
 import { kind } from './format';
 
 const absUrl = (path: string, dir: boolean) => location.origin + (dir ? api.dirUrl(path) : api.fileUrl(path));
-const roWhy = () => `${app.volName} is read-only`;
+const roWhy = () => app.writeWhy ?? undefined;
 
+/** A write action was tried where it can't run: say why, and offer sign-in when that could help. */
 export function readOnlyToast(what: string) {
-  toast(`${app.volName} is read-only, so ${what}.`, { icon: Lock, kind: 'warn' });
+  const offerSignIn = !!app.info?.accounts && !app.user && !app.perms.write;
+  toast(`${app.writeWhy}, so ${what}.`, {
+    icon: Lock,
+    kind: 'warn',
+    action: offerSignIn ? { label: 'Sign in', run: () => openSignIn() } : undefined,
+  });
+}
+
+export function openSignIn(reason = '') {
+  signin.reason = reason;
+  signin.open = true;
+}
+
+export async function signOut() {
+  const who = app.user;
+  try {
+    await api.logout();
+  } catch {
+    return toast('Couldn’t sign out: the server can’t be reached.', { icon: LogOut, kind: 'warn' });
+  }
+  await identityChanged();
+  toast(who ? `Signed out of ${who}` : 'Signed out', { icon: LogOut, kind: 'ok' });
+}
+
+export async function signedIn() {
+  await identityChanged();
+  toast(`Signed in as ${app.user}`, { icon: LogIn, kind: 'ok' });
 }
 
 export function openPreview(i: number, from?: DOMRect) {

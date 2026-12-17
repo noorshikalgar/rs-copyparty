@@ -6,20 +6,38 @@ export interface Entry {
   kind: Kind;
   size: number;
   modified: number | null;
+  /** A mounted volume (or the way to one), not a folder on disk. */
+  mount?: boolean;
 }
+export interface Perms {
+  read: boolean;
+  write: boolean;
+  move: boolean;
+  delete: boolean;
+  admin: boolean;
+  get: boolean;
+  dots: boolean;
+}
+export const NO_PERMS: Perms = { read: false, write: false, move: false, delete: false, admin: false, get: false, dots: false };
 export interface Listing {
   path: string;
+  perms: Perms;
   entries: Entry[];
 }
 export interface Volume {
   url: string;
   name: string;
-  read_only: boolean;
+  perms: Perms;
   free: number | null;
   total: number | null;
 }
 export interface Info {
   version: string;
+  user: string | null;
+  /** The server has accounts, so signing in is possible. */
+  accounts: boolean;
+  /** Features this server build has (e.g. "upload"). */
+  features: string[];
   volumes: Volume[];
 }
 
@@ -36,10 +54,10 @@ export class ApiError extends Error {
   }
 }
 
-async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function json<T>(url: string, signal?: AbortSignal, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: { accept: 'application/json' } });
+    res = await fetch(url, { signal, ...init, headers: { accept: 'application/json', ...init.headers } });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'offline', 'Can’t reach the server.');
@@ -53,10 +71,18 @@ async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
     }
     throw new ApiError(res.status, body.code ?? 'http', body.error ?? `The server answered ${res.status}.`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
 export const getInfo = () => json<Info>('/api/info');
+export const login = (username: string, password: string) =>
+  json<void>('/api/login', undefined, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+export const logout = () => json<void>('/api/logout', undefined, { method: 'POST' });
 export const ls = (path: string, signal?: AbortSignal) =>
   json<Listing>(`/api/ls?path=${encodeURIComponent(path)}`, signal);
 

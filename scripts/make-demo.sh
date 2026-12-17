@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Builds data/demo (or the folder given as $1): a folder with real images, audio, video, text and nesting, for UI checks and journey tests.
+# Also writes $1.toml: a config with demo accounts (test-only passwords), a family-only volume and a private one.
 # Needs ffmpeg on PATH. Safe to re-run (it rebuilds the folder).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=${1:-data/demo}
-rm -rf "$D"; mkdir -p "$D"/{Photos/2025,Photos/2026,Music,Videos,Projects/rs-copyparty,Empty,"Deep/one/two/three/four/five"}
+rm -rf "$D" "$D-family" "$D-private"; mkdir -p "$D-family" "$D-private/noor"; mkdir -p "$D"/{Photos/2025,Photos/2026,Music,Videos,Projects/rs-copyparty,Empty,"Deep/one/two/three/four/five"}
 ff() { ffmpeg -loglevel error -y "$@"; }
 i=0
 for n in cat-on-sofa sunset-goa eid-family-portrait-with-everyone-in-the-garden IMG_2041 IMG_2042; do
@@ -24,4 +25,34 @@ printf 'deep file\n' > "$D/Deep/one/two/three/four/five/here.txt"
 printf 'SECRET=should-never-show\n' > "$D/.env"
 head -c 300000 /dev/urandom > "$D/backup-2026-12.tar.zst"
 printf '%%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj 4 0 obj<</Length 44>>stream\nBT /F1 18 Tf 40 70 Td (Invoice December) Tj ET\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > "$D/invoice-dec.pdf"
-echo "demo ready: $D"
+printf '# Eid lunch\n\n- Biryani (Ammi)\n- Sheer khurma (Sara)\n' > "$D-family/eid-menu.md"
+printf 'month,rent,food\n2027-01,1200,400\n' > "$D-family/budget-2027.csv"
+printf 'Private notes. Only noor can open this.\n' > "$D-private/noor/diary.md"
+N=$(basename "$D")
+cat > "$D.toml" <<TOML
+# Demo config written by scripts/make-demo.sh. Passwords are demo-only test values.
+[users]
+noor = "noor-demo"
+sara = "sara-demo"
+guest = "guest-demo"
+
+[groups]
+family = ["noor", "sara"]
+
+[[volume]]
+url = "/"
+path = "$N"
+access = { read = ["*"], rw = ["@family"] }
+
+[[volume]]
+url = "/Family"
+path = "$N-family"
+access = { rw = ["@family"] }
+
+[[volume]]
+url = "/private/noor"
+path = "$N-private/noor"
+name = "Noor's files"
+access = { all = ["noor"] }
+TOML
+echo "demo ready: $D (config: $D.toml)"

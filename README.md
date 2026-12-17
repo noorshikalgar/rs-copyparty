@@ -3,14 +3,15 @@
 A file server written in Rust: one program file, web UI built in, calm modern design.
 Inspired by [copyparty](https://github.com/9001/copyparty). Not a fork.
 
-Status: early. P2 done: browse, preview, keyboard, read-only. See [docs/PRD.md](docs/PRD.md).
+Status: early. P3 done: browse, preview, keyboard, accounts, per-volume access. See [docs/PRD.md](docs/PRD.md).
 
 ## Run
 
 ```
 pnpm -C web install
 pnpm -C web build
-cargo run -- ./some-folder
+cargo run -- ./some-folder          # one folder, read-only for everyone
+cargo run -- -c rs-copyparty.toml   # users, groups, volumes: see docs/config.md
 ```
 
 Then open http://localhost:3923.
@@ -28,6 +29,6 @@ Then open http://localhost:3923.
 | Rust tests | `cargo test` |
 | UI type check | `pnpm -C web check` |
 | Journey tests (Edge) | `pnpm -C web test` |
-| Demo data (needs ffmpeg) | `bash scripts/make-demo.sh` |
+| Demo data + config (needs ffmpeg) | `bash scripts/make-demo.sh` then `cargo run -- -c data/demo.toml` |
 
 In debug builds the server reads `web/dist` from disk, so `pnpm -C web build` is enough after UI changes.

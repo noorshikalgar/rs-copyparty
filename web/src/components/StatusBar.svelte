@@ -20,10 +20,13 @@
   {#if offline}
     <span class="st-warn" data-tip="Last updated {ago(app.fetchedAt)}"><WifiOff size={14} />Offline</span>
   {/if}
-  {#if app.readOnly}
-    <span class="st-warn" data-tip="You can browse and download. Uploads, renames and deletes are off for {app.volName}."><Lock size={14} />Read-only</span>
-  {:else}
-    <span class="st-ok"><CircleCheck size={14} />Read &amp; write</span>
+  <!-- Access badge only for a folder that is actually open: not on errors, not on folders that only hold volumes. -->
+  {#if !app.error && app.perms.read}
+    {#if app.readOnly}
+      <span class="st-warn" data-tip="{app.writeWhy}. You can browse and download."><Lock size={14} />Read-only</span>
+    {:else}
+      <span class="st-ok" data-tip="You can upload, rename and delete here"><CircleCheck size={14} />Read &amp; write</span>
+    {/if}
   {/if}
 </footer>
 

@@ -14,6 +14,8 @@ class Store {
   /** The folder whose entries are on screen (can lag `path` while loading). */
   shownPath = $state<string | null>(null);
   entries = $state.raw<api.Entry[]>([]);
+  /** What the signed-in user (or a visitor) may do in the folder on screen. */
+  perms = $state.raw<api.Perms>(api.NO_PERMS);
   loading = $state(false);
   /** Loading for more than 150 ms: only then show progress, so fast loads never flash. */
   slow = $state(false);
@@ -32,9 +34,34 @@ class Store {
 
   /** The list on screen belongs to another folder (navigation in flight): item actions must wait. */
   stale = $derived(this.shownPath !== this.path);
-  volume = $derived(this.info?.volumes[0] ?? null);
-  readOnly = $derived(this.volume?.read_only ?? true);
-  volName = $derived(this.volume?.name ?? 'Files');
+  /** The volume the current folder lives in: the deepest mount that contains it. */
+  volume = $derived.by(() => {
+    const p = this.path;
+    let best: api.Volume | null = null;
+    for (const v of this.info?.volumes ?? []) {
+      const inside = v.url === '' || p === v.url || p.startsWith(v.url + '/');
+      if (inside && (!best || v.url.length > best.url.length)) best = v;
+    }
+    return best;
+  });
+  volName = $derived(this.volume?.name ?? this.info?.volumes[0]?.name ?? 'Files');
+  user = $derived(this.info?.user ?? null);
+  /** Name for the top of the tree: the root volume, or "Volumes" when "/" only holds other volumes. */
+  rootName = $derived(this.info?.volumes.find((v) => v.url === '')?.name ?? 'Volumes');
+  /** A folder that only leads to volumes (e.g. "private" above "private/noor"). */
+  virtual = $derived(!this.perms.read && this.entries.length > 0 && this.entries.every((e) => e.mount));
+  /** Why changing files here is not possible, or null when it is. One sentence, no full stop. */
+  writeWhy = $derived.by((): string | null => {
+    if (this.virtual) return 'This folder only holds volumes. Open one first';
+    if (!this.perms.write) {
+      if (!this.info?.accounts) return `${this.volName} is read-only`;
+      if (!this.user) return `${this.volName} is read-only for visitors`;
+      return `Your account can only view ${this.volName}`;
+    }
+    if (!this.info?.features.includes('upload')) return 'Changing files arrives in a later version of rs-copyparty';
+    return null;
+  });
+  readOnly = $derived(this.writeWhy !== null);
 
   items = $derived.by(() => {
     const { key, dir } = this.sort;
@@ -89,7 +116,7 @@ class Store {
 export const app = new Store();
 
 // ----- navigation -----
-const cache = new Map<string, api.Entry[]>();
+const cache = new Map<string, { entries: api.Entry[]; perms: api.Perms }>();
 let ctrl: AbortController | null = null;
 
 /** Every folder seen this session; the palette uses it to jump. */
@@ -106,13 +133,14 @@ export function go(path: string, { push = true, focus }: { push?: boolean; focus
   const inside = path ? path + '/' : '';
   const back = focus ?? (from !== path && from.startsWith(inside) ? from.slice(inside.length).split('/')[0] : undefined);
   const cached = cache.get(path);
-  if (cached) show(path, cached, back);
+  if (cached) show(path, cached.entries, cached.perms, back);
   return refresh(back, !cached);
 }
 
-function show(path: string, entries: api.Entry[], focusName?: string) {
+function show(path: string, entries: api.Entry[], perms: api.Perms, focusName?: string) {
   app.sel.clear();
   app.entries = entries;
+  app.perms = perms;
   app.shownPath = path;
   app.error = null;
   const i = focusName ? app.items.findIndex((x) => x.name === focusName) : -1;
@@ -127,16 +155,17 @@ export async function refresh(focusName?: string, fresh = false) {
   const slowT = setTimeout(() => ctrl === c && (app.slow = true), 150);
   try {
     const l = await api.ls(path, c.signal);
-    cache.set(path, l.entries);
+    cache.set(path, { entries: l.entries, perms: l.perms });
     seenDirs.add(path);
     for (const e of l.entries) if (e.kind === 'dir') seenDirs.add(api.join(path, e.name));
     if (app.path !== path) return;
     if (fresh || app.shownPath !== path) {
-      show(path, l.entries, focusName);
+      show(path, l.entries, l.perms, focusName);
     } else {
       // Quiet refresh: keep the cursor on the same item and drop vanished names from the selection.
       const keep = app.items[app.cur]?.name;
       app.entries = l.entries;
+      app.perms = l.perms;
       const names = new Set(l.entries.map((e) => e.name));
       for (const n of [...app.sel]) if (!names.has(n)) app.sel.delete(n);
       const i = keep ? app.items.findIndex((x) => x.name === keep) : -1;
@@ -147,9 +176,11 @@ export async function refresh(focusName?: string, fresh = false) {
   } catch (e) {
     if ((e as Error).name === 'AbortError') return;
     if (app.path !== path) return;
-    app.error = e as api.ApiError;
-    if (app.shownPath !== path) {
+    const err = (app.error = e as api.ApiError);
+    if (app.shownPath !== path || err.status === 401 || err.status === 403) {
+      // An access error replaces the list: never keep showing what this user may no longer see.
       app.entries = [];
+      app.perms = api.NO_PERMS;
       app.shownPath = path;
       app.sel.clear();
     }
@@ -179,4 +210,12 @@ export async function loadInfo() {
   } catch {
     /* the listing shows the connection problem */
   }
+}
+
+/** Who is signed in changed: what each folder shows may differ now. */
+export async function identityChanged() {
+  cache.clear();
+  seenDirs.clear();
+  seenDirs.add('');
+  await Promise.all([loadInfo(), refresh(app.items[app.cur]?.name, true)]);
 }

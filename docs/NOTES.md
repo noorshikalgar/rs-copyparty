@@ -2,6 +2,30 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P3 access)
+- Config: TOML (`-c file`), reference in docs/config.md. Zero-config `rs-copyparty <folder>` stays: read-only for everyone.
+  `deny_unknown_fields` everywhere and every user/group name checked: a typo in a permission list is a security bug, so startup fails and names the place.
+- Permissions: copyparty's model (r w m d g a, `*`, `@acct`, `@group`, `-user`), but the config also takes words (`read`, `upload`, `all`).
+- Users: per-user argon2 hash (`--hash-password`), plain text allowed with a warning. No password-only login and no static salt (see study).
+- Sessions: random 32-byte token, HttpOnly + SameSite=Lax cookie, in memory (DB in P8). Basic auth for tools.
+  Login takes JSON only, so a plain HTML form on another site can't post it (login CSRF).
+- Lockout: per address, copyparty defaults (9 fails / 1 h → 24 h). Unknown user is checked against a dummy hash, so timing doesn't reveal names.
+- Decision: a signed-out visitor following a link to a protected volume gets **Sign in** (401), not 404.
+  A family link must lead to the sign-in, and only the volume's existence is revealed, never content. Signed in without access → 403.
+- Volumes the user can't use are invisible in listings and the sidebar. A mount hides a same-named disk folder from EVERYONE
+  (test caught: it stayed visible to people who couldn't open the volume, leading to a folder that then refused them).
+- Virtual folders: "/private" for a mount at "/private/noor" lists just the mounts (test caught: under a root volume it 404'd).
+- UI: one `writeWhy` sentence for every write action (signed out / no access / not built yet). Toast offers **Sign in** only when that could help.
+  The status bar shows Read-only / Read & write only for a folder that is really open (screenshot caught a green "Read & write" on a locked folder).
+- Theme toggle is now its own row above the disk meter (owner request); account row above it.
+- `pnpm test` now runs `vite build` first: a test passed against a stale build once (debug server reads web/dist from disk).
+- Demo: `scripts/make-demo.sh` also writes `data/demo.toml` with demo-only accounts noor / sara / guest.
+
+## 2026-12-17 (owner, before P3)
+- Theme toggle: its own row in the rail, above the disk-space meter (done in P3).
+- Settings page + theme system = last phase (P11). Owner wants a minimal "black metal" look and easy user-made themes.
+  Name it after the style, not a band (no "Bathory" name or logo in the product).
+
 ## 2026-12-17 (P2 UI shell)
 - Stack: plain Svelte 5 + Vite (no SvelteKit: one page, smaller), TypeScript, Lucide, Inter (embedded, works offline on LAN).
   Built to web/dist, embedded with rust-embed under `/.rcp/` (dot prefix: can never clash with a user folder; dot paths are never served from disk).

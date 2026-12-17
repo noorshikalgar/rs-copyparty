@@ -194,7 +194,7 @@ test('tooltips: wait first, then flow instantly; read-only buttons say why', asy
   await page.waitForTimeout(200);
   await expect(tip).not.toHaveClass(/open/);
   await expect(tip).toHaveClass(/open/, { timeout: 1500 });
-  await expect(tip).toContainText('demo is read-only. Ask the owner for write access.');
+  await expect(tip).toContainText('demo is read-only for visitors');
   // Moving to the neighbour shows its tooltip without the wait.
   await page.getByRole('button', { name: 'New folder' }).hover();
   await page.waitForTimeout(60);
@@ -299,7 +299,7 @@ test('copy link gives the full URL of the file', async ({ page }) => {
 test('theme toggle switches and is remembered', async ({ page }) => {
   await page.goto('/');
   const before = await page.locator('html').getAttribute('data-theme');
-  await page.getByRole('button', { name: 'Switch theme' }).click();
+  await page.getByRole('button', { name: /theme, switch to/ }).click();
   const after = await page.locator('html').getAttribute('data-theme');
   expect(after).not.toBe(before);
   await page.reload();
@@ -320,4 +320,109 @@ test('keys pressed while a folder is still loading never act on the old list', a
   await expect(rows(page)).toHaveCount(1);
   await expect(page.locator('.toast')).toHaveCount(0);
   expect(await cursorName(page)).toBe('rs-copyparty');
+});
+
+// ---------- P3: accounts and access ----------
+
+const dialog = (p: Page) => p.getByRole('dialog', { name: 'Sign in' });
+async function signIn(page: Page, user: string, pw: string) {
+  await page.getByRole('button', { name: 'Sign in' }).first().click();
+  await dialog(page).getByLabel('Username').fill(user);
+  await dialog(page).getByLabel('Password', { exact: true }).fill(pw);
+  await dialog(page).getByLabel('Password', { exact: true }).press('Enter');
+  await expect(dialog(page)).toBeHidden();
+}
+
+test('visitor opens a family link, signs in, sees it, then signs out', async ({ page }) => {
+  await page.goto('/Family/');
+  await expect(page.getByRole('heading', { name: 'Sign in to open this folder' })).toBeVisible();
+  await expect(page.locator('.rail')).not.toContainText('Family');
+
+  await page.locator('.empty').getByRole('button', { name: 'Sign in' }).click();
+  await expect(dialog(page)).toContainText('Sign in to open Family.');
+  await expect(dialog(page).getByLabel('Username')).toBeFocused();
+
+  // Wrong password: the message is shown, the name stays, the password is cleared and focused.
+  await dialog(page).getByLabel('Username').fill('sara');
+  await dialog(page).getByLabel('Password', { exact: true }).fill('wrong');
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Wrong username or password.');
+  await expect(dialog(page).getByLabel('Username')).toHaveValue('sara');
+  await expect(dialog(page).getByLabel('Password', { exact: true })).toHaveValue('');
+  await expect(dialog(page).getByLabel('Password', { exact: true })).toBeFocused();
+
+  await dialog(page).getByLabel('Password', { exact: true }).fill('sara-demo');
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.locator('.toasts')).toContainText('Signed in as sara');
+  expect(await names(page)).toEqual(['budget-2027.csv', 'eid-menu.md']);
+  await expect(page.locator('.rail')).toContainText('Family');
+  await expect(page.locator('.rail .who')).toContainText('sara');
+  // The list has focus again, so the keyboard keeps working.
+  await page.keyboard.press('ArrowDown');
+  expect(await cursorName(page)).toBe('eid-menu.md');
+
+  // A reload keeps the session.
+  await page.reload();
+  await expect(page.locator('.rail .who')).toContainText('sara');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.locator('.toasts')).toContainText('Signed out of sara');
+  await expect(page.getByRole('heading', { name: 'Sign in to open this folder' })).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test('sign-in dialog: Esc closes and gives focus back; Tab stays inside', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.rail').getByRole('button', { name: 'Sign in' }).click();
+  await expect(dialog(page).getByLabel('Username')).toBeFocused();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+  const inside = await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'));
+  expect(inside).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.locator('.rows')).toBeFocused();
+  // An empty submit says what is missing instead of calling the server.
+  await page.locator('.rail').getByRole('button', { name: 'Sign in' }).click();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page).getByRole('alert')).toContainText('Enter your username.');
+});
+
+test('signed in without access: told plainly, with a way out', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'guest', 'guest-demo');
+  await page.goto('/Family/');
+  await expect(page.getByRole('heading', { name: 'Your account can’t open this folder' })).toBeVisible();
+  await expect(page.locator('.empty')).toContainText('signed in as guest');
+  await page.locator('.empty').getByRole('button', { name: 'Go to demo' }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('owner reaches a private volume through a virtual folder', async ({ page }) => {
+  await page.goto('/');
+  expect(await names(page)).not.toContain('private');
+  await signIn(page, 'noor', 'noor-demo');
+  await expect(row(page, 'private')).toBeVisible();
+  await expect(row(page, 'Family')).toContainText('Volume');
+  await row(page, 'private').dblclick();
+  await expect(page).toHaveURL('/private/');
+  await expect(rows(page)).toHaveCount(1);
+  expect(await names(page)).toEqual(['noor']);
+  // Nothing to change in a folder that only holds volumes, and the reason says so.
+  await page.keyboard.press('u');
+  await expect(page.locator('.toasts')).toContainText('This folder only holds volumes');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/private/noor/');
+  await expect(row(page, 'diary.md')).toBeVisible();
+  expect(await names(page)).toEqual(['diary.md']);
+  // The rail marks the volume you are in, by its configured name.
+  await expect(page.locator('.rail [aria-current="true"]')).toContainText("Noor's files");
+});
+
+test('family member has write access, but writes are honest about not being built yet', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'noor', 'noor-demo');
+  await page.keyboard.press('u');
+  await expect(page.locator('.toasts')).toContainText('Changing files arrives in a later version');
+  await expect(page.locator('.toasts')).not.toContainText('Sign in');
 });

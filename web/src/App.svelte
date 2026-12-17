@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { Lock } from '@lucide/svelte';
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
-  import { menu, palette, preview } from './lib/layers.svelte';
+  import { menu, palette, preview, signin } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
   import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, readOnlyToast } from './lib/actions';
   import { fade } from './lib/motion';
@@ -16,6 +16,7 @@
   import Preview from './components/Preview.svelte';
   import Palette from './components/Palette.svelte';
   import Player from './components/Player.svelte';
+  import SignIn from './components/SignIn.svelte';
 
   let list = $state<ReturnType<typeof FileList>>();
 
@@ -32,7 +33,7 @@
   });
   // The tab title follows the folder; the volume name arrives a moment after the first listing.
   $effect(() => {
-    const name = app.path.split('/').pop() || (app.info ? app.volName : '');
+    const name = app.path.split('/').pop() || (app.info ? app.rootName : '');
     document.title = name ? `${name} — rs-copyparty` : 'rs-copyparty';
   });
 
@@ -75,7 +76,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.index >= 0 || signin.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -201,6 +202,7 @@
 <ContextMenu />
 <Preview onClose={closePreview} />
 <Palette onTheme={toggleTheme} onSystemTheme={systemTheme} onClose={() => list?.focus()} />
+<SignIn onClose={() => list?.focus()} />
 <Player />
 <Toasts />
 <Tooltip />

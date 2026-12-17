@@ -92,7 +92,7 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | P1 ✓ | Design: UI concepts as a mockup (`docs/design/mockup.html`) → **user picks** | User picks a concept |
 | P1.5 ✓ | Study copyparty source (local read-only clone, outside the repo): up2k protocol, permissions, index | Notes in docs/study/ |
 | P2 ✓ | Web UI shell: browse, list/grid, breadcrumbs, keyboard, preview | J1, J2, J11 green |
-| P3 | Config: volumes, users, permissions, sessions | J6 green |
+| P3 ✓ | Config: volumes, users, permissions, sessions | J6 green |
 | P4 | Upload engine: chunked, resumable, dedup | J4, J5 green |
 | P5 | File ops + trash + undo | J7 green |
 | P6 | Zip/tar streaming, thumbnails | J3 green |
@@ -100,6 +100,7 @@ Copying copyparty's UI or wording. Supporting old browsers (we target evergreen 
 | P8 | Search index + watcher | Search journey green |
 | P9 | WebDAV | J9 green (Windows Explorer mount) |
 | P10 | Audio player, polish pass, intent audit, README | J10 green, audit clean |
+| P11 | Settings page + themes: theme picker, a minimal black-metal theme (pure black, bone white, one blood-red accent; inspired by the genre, no band names or logos), and user themes: drop a small `.toml` of colour tokens into a themes folder and it appears in the picker | User makes a theme without touching code |
 
 ## 8. Quality bar
 - Every feature is tested from the user's side, every way it can be reached (button, key, menu, right-click).
