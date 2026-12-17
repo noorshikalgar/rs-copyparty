@@ -1,0 +1,6 @@
+/target
+/data
+*.log
+.env
+node_modules/
+/web/dist
