@@ -32,6 +32,20 @@
   color-scheme: light;
 }
 
+/* Black metal: pure black, bone-white text, one blood-red accent. Cold and quiet; red only where it means something.
+   Contrast checked: text3 #8f887a on #050505 = 5.6:1, on --sel = 5.0:1; accent #e63946 on black = 5.1:1. */
+:root[data-theme='black'] {
+  --bg: #000000; --surface: #050505; --raise: #0b0b0b; --hover: #111111; --sel: #1c0a0c;
+  --line: #1a1a1a; --line2: #2a2727;
+  --text: #ebe5d6; --text2: #b9b2a2; --text3: #8f887a;
+  --accent: #e63946; --accent-soft: rgba(230, 57, 70, 0.14); --on-accent: #0a0000;
+  --ok: #7fae7a; --warn: #d9a441; --danger: #ff5a5f;
+  --folder-fill: #120d0b; --folder-line: #b9b2a2;
+  --scrim: rgba(0, 0, 0, 0.78);
+  --shadow: 0 0 0 1px #1f1c1c, 0 20px 48px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); overflow: hidden; }

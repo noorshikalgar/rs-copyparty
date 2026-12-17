@@ -4,7 +4,7 @@
 export interface Prefs {
   view: 'list' | 'grid';
   sort: { key: 'name' | 'size' | 'modified'; dir: 1 | -1 };
-  theme: 'dark' | 'light' | 'system';
+  theme: 'dark' | 'light' | 'black' | 'system';
   /** Sidebar: full, or icons only. */
   rail: 'full' | 'mini';
 }

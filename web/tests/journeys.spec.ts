@@ -444,3 +444,18 @@ test('sidebar collapses to icons, shows storage on hover, and remembers it', asy
   await page.keyboard.press('[');
   await expect(page.locator('.rail')).toContainText('Volumes');
 });
+
+test('icon-only rail: tooltips open to the right of the icon, not under it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(page.locator('.rail')).toHaveCSS('width', '56px'); // let the slide finish
+  const icon = page.locator('.rail .nav-i').first();
+  await icon.hover();
+  const tip = page.locator('.tip');
+  await expect(tip).toHaveClass(/open/, { timeout: 1500 });
+  await expect(tip).toContainText('demo · Read-only');
+  const a = (await icon.boundingBox())!;
+  const b = (await tip.boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+  expect(Math.abs(b.y + b.height / 2 - (a.y + a.height / 2))).toBeLessThan(2);
+});

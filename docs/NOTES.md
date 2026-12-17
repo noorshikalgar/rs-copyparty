@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (rail polish, theme preview)
+- Rail collapses to icons (`[`), storage ring + hover card. Icon-only rail sets `data-tip-side="right"`: tooltips open beside the icon.
+  Test lesson: wait for the 160 ms slide before hovering, or the pointer lands where the icon used to be.
+- Black-metal theme (owner preview ask, early slice of P11): pure black, bone text, blood-red accent; theme row cycles dark → black metal → light.
+- Brand mark: near-black tile, cyan → violet → magenta border with soft glow, same in every theme (owner ask).
+- Screenshots: docs/design/shots/.
+
 ## 2026-12-17 (P3 access)
 - Config: TOML (`-c file`), reference in docs/config.md. Zero-config `rs-copyparty <folder>` stays: read-only for everyone.
   `deny_unknown_fields` everywhere and every user/group name checked: a typo in a permission list is a security bug, so startup fails and names the place.

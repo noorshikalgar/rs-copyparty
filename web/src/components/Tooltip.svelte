@@ -3,6 +3,7 @@
   // - First tooltip waits 500 ms, so a passing mouse never triggers one.
   // - While one is open (or just closed), the next shows instantly: scanning a toolbar flows.
   // - Truncated text (.trunc) gets its full text as a tooltip, but only when it is actually cut.
+  // - Inside [data-tip-side="right"] (the icon-only rail) it opens beside the target, flipping left if there is no room.
   // - Touch is ignored (a tap would leave a stuck tooltip); keys, clicks and scroll hide it.
   import { onMount, tick } from 'svelte';
 
@@ -13,6 +14,7 @@
   let instant = $state(false);
   let x = $state(0);
   let y = $state(0);
+  let side = $state(false);
 
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,8 +31,14 @@
       const r = t.getBoundingClientRect();
       const w = el.offsetWidth;
       const h = el.offsetHeight;
-      x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
-      y = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+      side = t.closest('[data-tip-side]')?.getAttribute('data-tip-side') === 'right';
+      if (side) {
+        x = r.right + 8 + w > innerWidth - 8 ? r.left - w - 8 : r.right + 8;
+        y = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2));
+      } else {
+        x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+        y = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+      }
       open = true;
     }
     function hide() {
@@ -82,7 +90,7 @@
   });
 </script>
 
-<div bind:this={el} class="tip" class:open class:instant role="tooltip" style:left="{x}px" style:top="{y}px" aria-hidden={!open}>
+<div bind:this={el} class="tip" class:open class:instant class:side role="tooltip" style:left="{x}px" style:top="{y}px" aria-hidden={!open}>
   <span>{text}</span>
   {#if kbd}<kbd>{kbd}</kbd>{/if}
 </div>
@@ -94,6 +102,7 @@
     display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere;
     opacity: 0; transform: translateY(2px); transition: opacity 80ms, transform 80ms;
   }
+  .tip.side { transform: translateX(-2px); }
   .tip.open { opacity: 1; transform: none; transition: opacity 120ms cubic-bezier(.2,.8,.2,1), transform 120ms cubic-bezier(.2,.8,.2,1); }
   .tip.instant { transition: none; }
   kbd { background: transparent; color: inherit; border-color: currentColor; opacity: 0.7; flex: none; }
