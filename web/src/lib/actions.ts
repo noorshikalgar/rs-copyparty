@@ -2,21 +2,50 @@
 import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut } from '@lucide/svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
-import { openMenu, toast, preview, player, signin, type MenuItem } from './layers.svelte';
+import { openMenu, toast, preview, player, signin, newFolder, type MenuItem } from './layers.svelte';
+import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import { kind } from './format';
 
 const absUrl = (path: string, dir: boolean) => location.origin + (dir ? api.dirUrl(path) : api.fileUrl(path));
 const roWhy = () => app.writeWhy ?? undefined;
+const whyMove = () => app.why('move', 'move', 'move or rename', 'Moving and renaming') ?? undefined;
+const whyDelete = () => app.why('delete', 'delete', 'delete', 'Deleting') ?? undefined;
 
 /** A write action was tried where it can't run: say why, and offer sign-in when that could help. */
-export function readOnlyToast(what: string) {
+export function readOnlyToast(what: string, why = app.writeWhy) {
   const offerSignIn = !!app.info?.accounts && !app.user && !app.perms.write;
-  toast(`${app.writeWhy}, so ${what}.`, {
+  toast(`${why}, so ${what}.`, {
     icon: Lock,
     kind: 'warn',
     action: offerSignIn ? { label: 'Sign in', run: () => openSignIn() } : undefined,
   });
+}
+
+// ----- upload / new folder -----
+let picker: HTMLInputElement | null = null;
+export function pickFiles() {
+  if (app.readOnly) return readOnlyToast('nothing can be uploaded here');
+  picker ??= Object.assign(document.createElement('input'), { type: 'file', multiple: true });
+  picker.onchange = () => {
+    const files = [...(picker!.files ?? [])];
+    picker!.value = '';
+    if (files.length) enqueue(files, app.path);
+  };
+  picker.click();
+}
+export function startNewFolder() {
+  if (app.readOnly) return readOnlyToast('you can’t make folders here');
+  newFolder.open = true;
+}
+export function tryDelete() {
+  readOnlyToast('nothing was deleted', whyDelete() ?? 'Deleting arrives in a later version');
+}
+export function tryRename() {
+  readOnlyToast('names can’t be changed', whyMove() ?? 'Renaming arrives in a later version');
+}
+export function tryMove() {
+  readOnlyToast('nothing can be moved', whyMove() ?? 'Moving arrives in a later version');
 }
 
 export function openSignIn(reason = '') {
@@ -94,7 +123,8 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   const t = app.targets();
   if (!t.length) return;
   const one = t.length === 1 ? t[0] : null;
-  const ro = app.readOnly;
+  const mv = whyMove();
+  const del = whyDelete();
   const items: MenuItem[] = [];
   if (one?.kind === 'dir') items.push({ label: 'Open', icon: FolderOpen, kbd: 'Enter', run: () => go(api.join(app.path, one.name)) });
   if (one?.kind === 'file') {
@@ -103,9 +133,9 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   }
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ sep: true });
-  if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: ro, why: ro ? roWhy() : undefined });
-  items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: ro, why: ro ? roWhy() : undefined });
-  items.push({ label: 'Move to trash', icon: Trash2, kbd: 'Del', danger: !ro, disabled: ro, why: ro ? roWhy() : undefined });
+  if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv });
+  items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv });
+  items.push({ label: 'Move to trash', icon: Trash2, kbd: 'Del', danger: !del, disabled: !!del, why: del });
   openMenu(items, x, y, opts);
 }
 
@@ -114,8 +144,8 @@ export function bgMenu(x: number, y: number) {
   const ro = app.readOnly;
   openMenu(
     [
-      { label: 'Upload files…', icon: Upload, kbd: 'U', disabled: ro, why: ro ? roWhy() : undefined },
-      { label: 'New folder', icon: FolderPlus, kbd: 'N', disabled: ro, why: ro ? roWhy() : undefined },
+      { label: 'Upload files…', icon: Upload, kbd: 'U', disabled: ro, why: ro ? roWhy() : undefined, run: pickFiles },
+      { label: 'New folder', icon: FolderPlus, kbd: 'N', disabled: ro, why: ro ? roWhy() : undefined, run: startNewFolder },
       { sep: true },
       { label: app.view === 'list' ? 'Show as grid' : 'Show as list', icon: app.view === 'list' ? LayoutGrid : List, kbd: 'G', run: toggleView },
       { label: 'Refresh', icon: RefreshCw, kbd: 'R', run: () => refresh() },

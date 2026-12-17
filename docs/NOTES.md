@@ -2,6 +2,17 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P4 uploads)
+- up2k-style: browser BLAKE3s each chunk in a Worker (hash-wasm), POST /api/up handshake → {id, name, chunk, need}, PUT /api/up/{id}/{i}.
+  Server checks each chunk's hash, writes at offset into hidden `.name.<id>.part`, renames when complete, keeps the file's date.
+- Resume = ask again with the same file: server lists only missing chunks (in memory; survives page reload, not server restart → P8).
+- Never overwrite: taken names become "x (1).ext", checked again at finish. Upload belongs to its uploader (others get 410).
+- Chunk rule shared by both sides: 1 MiB, doubled until ≤256 chunks, cap 32 MiB.
+- New folder (N): dialog explains bad names while typing; server refuses dot names, / \ : * ? " < > |, existing names (409).
+- Every not-built action names its own reason: "Your account can’t delete in demo" vs "Deleting arrives in a later version".
+- Test caught: after making a folder the cursor stayed on the old row (quiet refresh ignored the focus name).
+- Later: folder drop (skipped with a toast), dedup by content, stale .part cleanup, IndexedDB resume list.
+
 ## 2026-12-17 (rail polish, theme preview)
 - Rail collapses to icons (`[`), storage ring + hover card. Icon-only rail sets `data-tip-side="right"`: tooltips open beside the icon.
   Test lesson: wait for the 160 ms slide before hovering, or the pointer lands where the icon used to be.

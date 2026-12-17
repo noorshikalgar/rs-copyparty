@@ -419,12 +419,71 @@ test('owner reaches a private volume through a virtual folder', async ({ page })
   await expect(page.locator('.rail [aria-current="true"]')).toContainText("Noor's files");
 });
 
-test('family member has write access, but writes are honest about not being built yet', async ({ page }) => {
+test('family member makes a folder: N, a name, Enter; bad names are explained while typing', async ({ page }) => {
+  await page.goto('/Family/');
+  await signIn(page, 'noor', 'noor-demo');
+  await expect(status(page)).toContainText('Read & write');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('n');
+  const dlg = page.getByRole('dialog', { name: 'New folder' });
+  await dlg.getByLabel('Folder name').fill('.secret');
+  await expect(dlg.getByRole('alert')).toContainText('starting with a dot');
+  await dlg.getByLabel('Folder name').fill('Eid 2027');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  await expect(row(page, 'Eid 2027')).toBeVisible();
+  expect(await cursorName(page)).toBe('Eid 2027');
+  // Same name again: told plainly, dialog stays open.
+  await page.keyboard.press('n');
+  await dlg.getByLabel('Folder name').fill('Eid 2027');
+  await page.keyboard.press('Enter');
+  await expect(dlg.getByRole('alert')).toContainText('already here');
+});
+
+test('family member uploads with U and by dropping; a taken name is never overwritten', async ({ page }) => {
+  await page.goto('/Family/');
+  await signIn(page, 'noor', 'noor-demo');
+  const big = Buffer.alloc(2_621_440, 7); // 3 chunks
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('u');
+  await (await chooser).setFiles([
+    { name: 'eid-menu.md', mimeType: 'text/markdown', buffer: Buffer.from('# new menu') },
+    { name: 'video.bin', mimeType: 'application/octet-stream', buffer: big },
+  ]);
+  const tray = page.getByRole('region', { name: 'Uploads' });
+  await expect(tray).toContainText('2 files uploaded', { timeout: 15_000 });
+  await expect(tray).toContainText('Saved as eid-menu (1).md');
+  await expect(row(page, 'eid-menu (1).md')).toBeVisible();
+  await expect(row(page, 'video.bin')).toContainText('2.6');
+  const got = await page.request.get('/Family/eid-menu%20(1).md');
+  expect(await got.text()).toBe('# new menu');
+
+  // Drop a file from the desktop.
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['dropped'], 'dropped.txt', { type: 'text/plain' }));
+    for (const type of ['dragenter', 'dragover', 'drop']) document.querySelector('.sheet')!.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(row(page, 'dropped.txt')).toBeVisible({ timeout: 10_000 });
+  await tray.getByRole('button', { name: 'Close uploads' }).click();
+  await expect(tray).toBeHidden();
+});
+
+test('actions not built yet say so instead of failing silently', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'noor', 'noor-demo');
-  await page.keyboard.press('u');
-  await expect(page.locator('.toasts')).toContainText('Changing files arrives in a later version');
-  await expect(page.locator('.toasts')).not.toContainText('Sign in');
+  await page.locator('.rows').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Delete');
+  // Root: noor may upload but not delete, and is told exactly that.
+  await expect(page.locator('.toasts')).toContainText('Your account can’t delete in demo');
+  // Own volume: allowed, just not built yet.
+  await page.goto('/private/noor/');
+  await expect(row(page, 'diary.md')).toBeVisible();
+  await page.locator('.rows').focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.toasts')).toContainText('Deleting arrives in a later version');
 });
 
 test('sidebar collapses to icons, shows storage on hover, and remembers it', async ({ page }) => {

@@ -2,7 +2,7 @@
   import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { openMenu, palette } from '../lib/layers.svelte';
-  import { readOnlyToast } from '../lib/actions';
+  import { pickFiles, startNewFolder } from '../lib/actions';
 
   const parts = $derived(app.path ? app.path.split('/') : []);
   const to = (i: number) => parts.slice(0, i + 1).join('/');
@@ -43,11 +43,11 @@
     <button class="btn" aria-pressed={app.view === 'grid'} onclick={() => { app.view = 'grid'; app.savePrefs(); }} data-tip="Grid view" data-kbd="G" aria-label="Grid view"><LayoutGrid size={16} strokeWidth={1.75} /></button>
   </div>
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
-  <button class="btn" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('you can’t make folders here')}
+  <button class="btn" aria-disabled={app.readOnly} onclick={startNewFolder}
     data-tip={app.writeWhy ?? 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
     <FolderPlus size={16} strokeWidth={1.75} />
   </button>
-  <button class="btn primary" aria-disabled={app.readOnly} onclick={() => app.readOnly && readOnlyToast('nothing can be uploaded here')}
+  <button class="btn primary" aria-disabled={app.readOnly} onclick={pickFiles}
     data-tip={app.writeWhy ?? 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
     <Upload size={16} strokeWidth={1.75} />Upload
   </button>

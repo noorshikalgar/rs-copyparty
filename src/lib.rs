@@ -6,6 +6,7 @@ pub mod config;
 pub mod error;
 pub mod paths;
 mod ui;
+pub mod upload;
 pub mod vfs;
 
 use std::{
@@ -36,12 +37,13 @@ use crate::{
 };
 
 /// Features this build has. The UI only offers what is listed here.
-pub const FEATURES: &[&str] = &[];
+pub const FEATURES: &[&str] = &["upload", "mkdir"];
 
 #[derive(Clone)]
 pub struct AppState {
     pub vfs: Arc<Vfs>,
     pub auth: Arc<Auth>,
+    pub uploads: Arc<upload::Uploads>,
 }
 
 /// Zero-config app: one folder, read-only for everyone.
@@ -50,12 +52,16 @@ pub fn app(root: PathBuf) -> Router {
 }
 
 pub fn app_with(s: Settings) -> Router {
-    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)) };
+    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)), uploads: Arc::default() };
     Router::new()
         .route("/api/info", get(info))
         .route("/api/ls", get(list))
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
+        .route("/api/up", post(up_handshake))
+        .route("/api/up/{id}/{i}", axum::routing::put(up_chunk))
+        .route("/api/up/{id}", axum::routing::delete(up_cancel))
+        .route("/api/mkdir", post(mkdir))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
         .with_state(state)
@@ -326,6 +332,85 @@ async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Response {
     let c = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
     res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).expect("cookie"));
     res
+}
+
+// ---------- uploads and new folders ----------
+
+/// The folder at `dir` on disk, if the user may write there.
+fn writable_dir(s: &AppState, user: &Option<String>, dir: &str) -> Result<PathBuf, ApiError> {
+    let dir = normalize(dir).ok_or(ApiError::BadPath)?;
+    let (vol, rel) = s.vfs.locate(&dir).ok_or(ApiError::NotFound)?;
+    let perms = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+    if !perms.write {
+        return Err(if perms.any() { denied(user) } else { ApiError::NotFound });
+    }
+    let p = paths::resolve(&vol.root, &rel)?;
+    if !p.is_dir() {
+        return Err(ApiError::NotADir);
+    }
+    Ok(p)
+}
+
+async fn json_body<T: serde::de::DeserializeOwned>(body: axum::body::Body, limit: usize) -> Result<T, ApiError> {
+    let bytes = axum::body::to_bytes(body, limit).await.map_err(|_| ApiError::BadRequest("Request too large.".into()))?;
+    serde_json::from_slice(&bytes).map_err(|e| ApiError::BadRequest(format!("Bad JSON: {e}")))
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, ApiError> + Send + 'static) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f).await.map_err(|e| ApiError::Io(std::io::Error::other(e)))?
+}
+
+async fn up_handshake(State(s): State<AppState>, req: Request) -> Result<Json<upload::HandshakeReply>, ApiError> {
+    let (parts, body) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let h: upload::Handshake = json_body(body, 8 * 1024 * 1024).await?;
+    let dir = writable_dir(&s, &user, &h.dir)?;
+    blocking(move || {
+        let free = disk_space(&sysinfo::Disks::new_with_refreshed_list(), &dir).map(|x| x.0);
+        s.uploads.handshake(user, dir, h, free)
+    })
+    .await
+    .map(Json)
+}
+
+async fn up_chunk(State(s): State<AppState>, axum::extract::Path((id, i)): axum::extract::Path<(String, usize)>, req: Request) -> Result<Json<upload::ChunkReply>, ApiError> {
+    let (parts, body) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let data = axum::body::to_bytes(body, upload::MAX_CHUNK as usize).await.map_err(|_| ApiError::BadRequest("Chunk too large.".into()))?;
+    blocking(move || s.uploads.chunk(&user, &id, i, &data)).await.map(Json)
+}
+
+async fn up_cancel(State(s): State<AppState>, axum::extract::Path(id): axum::extract::Path<String>, req: Request) -> Result<StatusCode, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    blocking(move || {
+        s.uploads.cancel(&user, &id);
+        Ok(StatusCode::NO_CONTENT)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct MkdirBody {
+    dir: String,
+    name: String,
+}
+
+async fn mkdir(State(s): State<AppState>, req: Request) -> Result<StatusCode, ApiError> {
+    let (parts, body) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let b: MkdirBody = json_body(body, 16 * 1024).await?;
+    let name = b.name.trim().to_string();
+    if !upload::valid_name(&name) {
+        return Err(ApiError::BadName);
+    }
+    let dir = writable_dir(&s, &user, &b.dir)?;
+    blocking(move || match std::fs::create_dir(dir.join(&name)) {
+        Ok(()) => Ok(StatusCode::CREATED),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(ApiError::Exists),
+        Err(e) => Err(e.into()),
+    })
+    .await
 }
 
 // ---------- clean URLs: /Photos/cat.jpg ----------
