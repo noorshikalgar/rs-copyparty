@@ -42,7 +42,7 @@ access = { all = ["noor"] }
 | `move` (`m`) | move and rename |
 | `delete` (`d`) | delete |
 | `get` (`g`) | download with an exact link, but no listing |
-| `admin` (`a`) | see who uploaded what, reload config |
+| `admin` (`a`) | see and remove everyone's share links on the volume |
 | `all` (`A`) | everything |
 
 Letters combine like in copyparty: `rw`, `rwmd`.
@@ -80,6 +80,6 @@ Unknown keys (`[srever]`) are errors too: a typo in a permission file is a secur
 
 ## Sign-in
 
-- Browsers: the sign-in dialog sets an `HttpOnly`, `SameSite=Lax` cookie. Sessions live in memory for now, so a restart signs everyone out.
+- Browsers: the sign-in dialog sets an `HttpOnly`, `SameSite=Lax` cookie. Sign-ins are kept in `sessions.json` (by token hash) and survive restarts.
 - Tools (curl, scripts): `Authorization: Basic`, e.g. `curl -u noor:pw http://host:3923/file.txt`.
 - Wrong user and wrong password get the same answer, in the same time.

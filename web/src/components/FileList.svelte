@@ -232,6 +232,11 @@
   .skel { animation: breathe 1.2s ease-in-out infinite alternate; }
   @keyframes breathe { from { opacity: 0.5; } to { opacity: 1; } }
 
+  /* Phones: the name gets the room. Dates and the download button step aside (both stay in the menu and details). */
+  @media (max-width: 560px) {
+    .cols, .row { grid-template-columns: 28px minmax(0, 1fr) 72px 36px; }
+    .cols > button:nth-of-type(3), .row .time, .row [data-act='dl'] { display: none; }
+  }
   .rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 8px; padding: 16px 16px 96px; align-content: start; }
   .tile { border-radius: var(--r3); padding: 6px; user-select: none; min-width: 0; }
   .tile:hover { background: var(--hover); }

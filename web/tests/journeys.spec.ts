@@ -811,3 +811,10 @@ test('drag a folder onto the sidebar to pin it, drag pins to reorder, or move th
   await expect(rail.locator('[data-pin]')).toHaveText(['Photos', 'Music']);
   await page.evaluate(() => localStorage.removeItem('rcp.pins.~'));
 });
+test('phone list keeps names readable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/Photos/');
+  const w = await page.locator('[role=row] .name').first().evaluate((e) => e.getBoundingClientRect().width);
+  expect(w).toBeGreaterThan(180);
+
+});

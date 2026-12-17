@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Themes · rs-copyparty docs</title>
+  <meta name="description" content="Black metal, dark and light are built in. Your own theme is a few colours in a TOML file.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
+    <nav aria-label="Site">
+      <a href="../#features">Features</a>
+      <a href="./" >Docs</a>
+      <a href="config.html" >Config</a>
+      <a href="docker.html" >Docker</a>
+      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap docs">
+  <nav class="side" aria-label="Docs">
+      <p>Docs</p>
+      <a href="index.html">Getting started</a>
+      <a href="guide.html">Using it</a>
+      <a href="config.html">Configuration</a>
+      <a href="docker.html">Docker & Portainer</a>
+      <a href="webdav.html">Network drive</a>
+      <a href="themes.html" aria-current="page">Themes</a>
+      <a href="keys.html">Keyboard</a>
+  </nav>
+  <article>
+    <h1>Themes</h1>
+    <p class="lede">Black metal, dark and light are built in. Your own theme is a few colours in a TOML file.</p>
+
+    <h2>Make one</h2>
+    <ol>
+      <li>Make a folder <code>themes</code> next to your config (in Docker: <code>/config/themes</code>).</li>
+      <li>Save a file like the one below as <code>themes/forest.toml</code>.</li>
+      <li>Reload the app, open <strong>Settings</strong> (<kbd>,</kbd>) and pick it. No restart needed.</li>
+    </ol>
+    <pre class="code" aria-label="themes/forest.toml"><span class="k">name</span> = <span class="s">"Forest"</span>
+<span class="k">base</span> = <span class="s">"dark"</span>     <span class="c"># "dark" or "light": every colour you leave out comes from it</span>
+<span class="k">logo</span> = [<span class="s">"#14532d"</span>, <span class="s">"#22c55e"</span>, <span class="s">"#bef264"</span>]   <span class="c"># the logo gradient, dark to light (1 to 3 colours)</span>
+
+<span class="h">[colors]</span>
+<span class="k">bg</span>        = <span class="s">"#07110b"</span>
+<span class="k">surface</span>   = <span class="s">"#0c1a11"</span>
+<span class="k">sel</span>       = <span class="s">"#12301d"</span>
+<span class="k">text</span>      = <span class="s">"#e6f2e9"</span>
+<span class="k">text3</span>     = <span class="s">"#8fb39a"</span>
+<span class="k">accent</span>    = <span class="s">"#4ade80"</span>
+<span class="k">on-accent</span> = <span class="s">"#04140a"</span></pre>
+
+    <h2>Colour names</h2>
+    <p>Colours are <code>#rgb</code> or <code>#rrggbb</code>. Set as few or as many as you like.</p>
+    <table>
+      <tr><th>Name</th><th>Used for</th></tr>
+      <tr><td><code>bg</code></td><td>The page behind everything</td></tr>
+      <tr><td><code>surface</code></td><td>Main panels</td></tr>
+      <tr><td><code>raise</code></td><td>Raised parts: code, menus</td></tr>
+      <tr><td><code>hover</code></td><td>Hovered rows and buttons</td></tr>
+      <tr><td><code>sel</code></td><td>Selected rows</td></tr>
+      <tr><td><code>line</code></td><td>Thin dividers</td></tr>
+      <tr><td><code>line2</code></td><td>Borders of inputs and cards</td></tr>
+      <tr><td><code>text</code></td><td>Main text</td></tr>
+      <tr><td><code>text2</code></td><td>Secondary text</td></tr>
+      <tr><td><code>text3</code></td><td>Quiet text: dates, sizes, labels</td></tr>
+      <tr><td><code>accent</code></td><td>Buttons, focus rings, the current place</td></tr>
+      <tr><td><code>on-accent</code></td><td>Text on accent buttons</td></tr>
+      <tr><td><code>ok</code></td><td>Success</td></tr>
+      <tr><td><code>warn</code></td><td>Warnings</td></tr>
+      <tr><td><code>danger</code></td><td>Errors and delete</td></tr>
+      <tr><td><code>folder-fill</code></td><td>Folder icon fill</td></tr>
+      <tr><td><code>folder-line</code></td><td>Folder icon outline</td></tr>
+      <tr><td><code>logo-tile</code></td><td>Logo tile background</td></tr>
+      <tr><td><code>logo-edge</code></td><td>Logo tile border</td></tr>
+    </table>
+
+    <h2>Readable, always</h2>
+    <p>Text colours (<code>text</code>, <code>text2</code>, <code>text3</code>) need a contrast of at least 5:1 on <code>surface</code> and on <code>sel</code>; <code>accent</code> needs 3:1. A colour that falls short is not used: the base colour shows instead, and Settings lists what was replaced and why. A file that doesn't parse is listed with its error.</p>
+    <div class="note"><b>Limits:</b> up to 50 theme files, 16 KB each. Files starting with a dot are ignored.</div>
+
+    <h2>The built-in themes</h2>
+    <ul>
+      <li><strong>Black metal</strong>, the default: pure black, bone-white text, one blood-red accent and an ember logo.</li>
+      <li><strong>Dark</strong> and <strong>Light</strong>: calm greys with a blue accent.</li>
+      <li><strong>System</strong> follows your device between light and dark.</li>
+    </ul>
+
+    <nav class="next" aria-label="Next and previous"><a href="webdav.html"><span>Previous</span>Network drive</a><a href="keys.html" style="text-align:right"><span>Next</span>Keyboard</a></nav>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

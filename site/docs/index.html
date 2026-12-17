@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started · rs-copyparty docs</title>
+  <meta name="description" content="Serve a folder in a minute, then add accounts and volumes when you need them.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
+    <nav aria-label="Site">
+      <a href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+      <a href="config.html" >Config</a>
+      <a href="docker.html" >Docker</a>
+      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap docs">
+  <nav class="side" aria-label="Docs">
+      <p>Docs</p>
+      <a href="index.html" aria-current="page">Getting started</a>
+      <a href="guide.html">Using it</a>
+      <a href="config.html">Configuration</a>
+      <a href="docker.html">Docker & Portainer</a>
+      <a href="webdav.html">Network drive</a>
+      <a href="themes.html">Themes</a>
+      <a href="keys.html">Keyboard</a>
+  </nav>
+  <article>
+    <h1>Getting started</h1>
+    <p class="lede">Serve a folder in a minute, then add accounts and volumes when you need them.</p>
+
+    <h2>What you need</h2>
+    <ul>
+      <li><strong>Rust</strong> 1.85 or newer, and <strong>Node.js</strong> 22 with <strong>pnpm</strong>, to build from source.</li>
+      <li>Or just <strong>Docker</strong>: see <a href="docker.html">Docker &amp; Portainer</a>.</li>
+      <li>Optional: <strong>ffmpeg</strong> on the path, for video and HEIC thumbnails.</li>
+    </ul>
+
+    <h2>Build</h2>
+    <pre class="code" aria-label="Build commands">git clone https://github.com/noorshikalgar/rs-copyparty
+cd rs-copyparty
+pnpm -C web install
+pnpm -C web build          <span class="c"># the web app, embedded into the binary</span>
+cargo build --release      <span class="c"># → target/release/rs-copyparty</span></pre>
+
+    <h2>Share one folder</h2>
+    <p>With no config, a folder is shared <strong>read-only with everyone</strong>. Good for a quick look on your own network.</p>
+    <pre class="code" aria-label="Run">rs-copyparty ./my-folder
+<span class="c"># open http://localhost:3923</span></pre>
+
+    <h2>Add accounts</h2>
+    <p>Make a password hash, then write a small config file.</p>
+    <pre class="code" aria-label="Hash a password">rs-copyparty --hash-password
+<span class="c"># type the password, press Enter: prints $argon2id$...</span></pre>
+    <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[users]</span>
+<span class="k">noor</span> = <span class="s">"$argon2id$v=19$..."</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span>    = <span class="s">"/"</span>
+<span class="k">path</span>   = <span class="s">"./my-folder"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"noor"</span>] }</pre>
+    <pre class="code" aria-label="Run with the config">rs-copyparty -c rs-copyparty.toml</pre>
+    <p>Everyone can look; <code>noor</code> signs in to upload, rename, move, delete and share. The full list of options is in <a href="config.html">Configuration</a>.</p>
+
+    <h2>Command line</h2>
+    <table>
+      <tr><th>Flag</th><th>Env</th><th>Default</th><th>Meaning</th></tr>
+      <tr><td><code>PATH</code></td><td><code>RCP_PATH</code></td><td><code>.</code></td><td>Folder to share when there is no config</td></tr>
+      <tr><td><code>-c, --config</code></td><td><code>RCP_CONFIG</code></td><td>none</td><td>Config file: users, groups, volumes</td></tr>
+      <tr><td><code>-p, --port</code></td><td><code>RCP_PORT</code></td><td><code>3923</code></td><td>Port</td></tr>
+      <tr><td><code>-b, --bind</code></td><td></td><td><code>0.0.0.0</code></td><td>Address to listen on</td></tr>
+      <tr><td><code>--hash-password</code></td><td></td><td></td><td>Read a password, print its hash, exit</td></tr>
+      <tr><td></td><td><code>RCP_STATE</code></td><td>config folder</td><td>Where sign-ins, links, uploads and the search index are kept</td></tr>
+      <tr><td></td><td><code>RCP_CACHE</code></td><td>system temp</td><td>Thumbnail cache</td></tr>
+      <tr><td></td><td><code>RCP_FFMPEG</code></td><td><code>ffmpeg</code></td><td>ffmpeg to use for video and HEIC thumbnails</td></tr>
+    </table>
+
+    <nav class="next" aria-label="Next and previous"><span></span><a href="guide.html" style="text-align:right"><span>Next</span>Using it</a></nav>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
