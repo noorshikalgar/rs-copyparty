@@ -68,7 +68,7 @@ test('J2 deep links open directly, and long paths collapse in the middle', async
   const crumbs = page.locator('.crumbs');
   await expect(crumbs).toContainText('four');
   await expect(crumbs).not.toContainText('two');
-  await page.getByRole('button', { name: 'Show hidden folders' }).click();
+  await page.getByRole('button', { name: /folders in between/ }).click();
   await page.getByRole('menuitem', { name: 'two' }).click();
   await expect(page).toHaveURL('/Deep/one/two/');
 });
@@ -250,8 +250,15 @@ test('J10 audio keeps playing while browsing other folders', async ({ page }) =>
   await expect(page).toHaveURL('/');
   await expect(player).toContainText('02 - Rain on Tin');
   await expect.poll(() => player.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime), { timeout: 5000 }).toBeGreaterThan(0);
+  await expect(player).toContainText('2 of 3');
   await player.getByRole('button', { name: 'Next track' }).click();
   await expect(player).toContainText('03 - Night Train');
+  // The position bar is a keyboard slider.
+  const bar = player.getByRole('slider', { name: 'Position' });
+  await expect(bar).toHaveAttribute('aria-valuetext', /of/);
+  // Previous right at the start goes back a track; later it would restart.
+  await player.getByRole('button', { name: 'Previous track' }).click();
+  await expect(player).toContainText('02 - Rain on Tin');
   await player.getByRole('button', { name: 'Stop and close' }).click();
   await expect(player).toHaveCount(0);
 });
