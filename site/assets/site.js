@@ -39,12 +39,21 @@ document.querySelectorAll('.car').forEach((car) => {
   };
   const go = (i) => {
     i = (i + slides.length) % slides.length;
+    if (i === cur) return;
+    auto = true;
     track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft });
     show(i);
   };
+  // Swipes and trackpads move the track by hand: follow them once the scroll settles. Scrolls started by the
+  // arrows or dots are skipped, or the caption would flick back to the old screen mid-way (a double blink).
+  let auto = false, t = 0;
   track.addEventListener('scroll', () => {
-    const i = Math.round(track.scrollLeft / (slides[0].offsetWidth + 24));
-    if (i !== cur && i >= 0 && i < slides.length) show(i);
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const i = Math.round(track.scrollLeft / (slides[0].offsetWidth + 24));
+      if (!auto && i !== cur && i >= 0 && i < slides.length) show(i);
+      auto = false;
+    }, 120);
   }, { passive: true });
   car.querySelectorAll('.arrow').forEach((b) => b.addEventListener('click', () => go(cur + Number(b.dataset.dir))));
   dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
