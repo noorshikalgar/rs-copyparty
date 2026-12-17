@@ -151,6 +151,12 @@
     width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;
     background: #0b0b0c; border: 1px solid #2c2a28;
   }
+  /* Black metal only: the tile border burns from deep red to red-orange, with a low warm glow. */
+  :global([data-theme='black']) .logo {
+    border-color: transparent;
+    background: linear-gradient(#0b0b0c, #0b0b0c) padding-box, linear-gradient(135deg, #7a0a0a, #c4161c 45%, #ff5a1f) border-box;
+    box-shadow: 0 0 5px rgba(196, 22, 28, 0.45), 0 0 12px rgba(255, 90, 31, 0.18);
+  }
   .logo :global(svg) { stroke: url(#rcp-sun); filter: drop-shadow(0 0 1.5px rgba(255, 159, 28, 0.35)); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sec { font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 16px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; }
