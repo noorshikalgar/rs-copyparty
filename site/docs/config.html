@@ -32,6 +32,7 @@
       <a href="index.html">Getting started</a>
       <a href="guide.html">Using it</a>
       <a href="config.html" aria-current="page">Configuration</a>
+      <div class="toc" aria-label="On this page"><a href="#a-full-example">A full example</a><a href="#access-what">Access: what</a><a href="#access-who">Access: who</a><a href="#what-people-see">What people see</a><a href="#mistakes">Mistakes</a><a href="#signing-in">Signing in</a><a href="#the-state-folder">The state folder</a></div>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
@@ -41,7 +42,7 @@
     <h1>Configuration</h1>
     <p class="lede">One TOML file: users, groups, and volumes that map folders to places in the browser, with who may do what.</p>
 
-    <h2>A full example</h2>
+    <h2 id="a-full-example">A full example<a class="anchor" href="#a-full-example" aria-label="Link to this section">#</a></h2>
     <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[server]</span>
 <span class="k">port</span> = 3923              <span class="c"># optional; --port wins</span>
 <span class="k">bind</span> = <span class="s">"0.0.0.0"</span>         <span class="c"># optional; --bind wins</span>
@@ -50,25 +51,25 @@
 <span class="k">session_days</span> = 30        <span class="c"># how long a sign-in lasts</span>
 
 <span class="h">[users]</span>
-<span class="k">noor</span> = <span class="s">"$argon2id$v=19$m=19456,t=2,p=1$..."</span>   <span class="c"># rs-copyparty --hash-password</span>
-<span class="k">sara</span> = <span class="s">"$argon2id$v=19$..."</span>
+<span class="k">alex</span> = <span class="s">"$argon2id$v=19$m=19456,t=2,p=1$..."</span>   <span class="c"># rs-copyparty --hash-password</span>
+<span class="k">sam</span> = <span class="s">"$argon2id$v=19$..."</span>
 
 <span class="h">[groups]</span>
-<span class="k">family</span> = [<span class="s">"noor"</span>, <span class="s">"sara"</span>]
+<span class="k">team</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
 
 <span class="h">[[volume]]</span>
 <span class="k">url</span>     = <span class="s">"/"</span>                <span class="c"># where it appears in the browser</span>
 <span class="k">path</span>    = <span class="s">"/srv/share"</span>       <span class="c"># folder on disk; relative = from the config's folder</span>
 <span class="k">name</span>    = <span class="s">"Home"</span>             <span class="c"># optional; defaults to the folder name</span>
 <span class="k">section</span> = <span class="s">"Family"</span>           <span class="c"># optional sidebar group</span>
-<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@family"</span>] }
+<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@team"</span>] }
 
 <span class="h">[[volume]]</span>
-<span class="k">url</span>    = <span class="s">"/private/noor"</span>     <span class="c"># "private" becomes a folder that only leads here</span>
-<span class="k">path</span>   = <span class="s">"/srv/noor"</span>
-<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"noor"</span>] }</pre>
+<span class="k">url</span>    = <span class="s">"/private/alex"</span>     <span class="c"># "private" becomes a folder that only leads here</span>
+<span class="k">path</span>   = <span class="s">"/srv/alex"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
 
-    <h2>Access: what</h2>
+    <h2 id="access-what">Access: what<a class="anchor" href="#access-what" aria-label="Link to this section">#</a></h2>
     <table>
       <tr><th>Key</th><th>Letter</th><th>Allows</th></tr>
       <tr><td><code>read</code></td><td><code>r</code></td><td>List folders, open and download files</td></tr>
@@ -81,17 +82,17 @@
     </table>
     <p>Letters combine like in copyparty: <code>rw</code>, <code>rwmd</code>. A user gets every permission from every rule that matches them.</p>
 
-    <h2>Access: who</h2>
+    <h2 id="access-who">Access: who<a class="anchor" href="#access-who" aria-label="Link to this section">#</a></h2>
     <table>
       <tr><th>Write</th><th>Means</th></tr>
       <tr><td><code>"*"</code></td><td>Everyone, signed in or not</td></tr>
       <tr><td><code>"@acct"</code></td><td>Everyone who is signed in</td></tr>
-      <tr><td><code>"@family"</code></td><td>Members of the group <code>family</code></td></tr>
-      <tr><td><code>"noor"</code></td><td>The user <code>noor</code></td></tr>
-      <tr><td><code>"-sara"</code>, <code>"-@kids"</code></td><td>Take them back out of this rule</td></tr>
+      <tr><td><code>"@team"</code></td><td>Members of the group <code>team</code></td></tr>
+      <tr><td><code>"alex"</code></td><td>The user <code>alex</code></td></tr>
+      <tr><td><code>"-sam"</code>, <code>"-@kids"</code></td><td>Take them back out of this rule</td></tr>
     </table>
 
-    <h2>What people see</h2>
+    <h2 id="what-people-see">What people see<a class="anchor" href="#what-people-see" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Volumes you can't use are not listed anywhere: not in the sidebar, not in folders, not in search.</li>
       <li>A folder on disk with the same name as a volume mounted there is hidden; the volume takes its place.</li>
@@ -99,18 +100,18 @@
       <li>Dotfiles (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, over the web or WebDAV.</li>
     </ul>
 
-    <h2>Mistakes</h2>
+    <h2 id="mistakes">Mistakes<a class="anchor" href="#mistakes" aria-label="Link to this section">#</a></h2>
     <p>The server refuses to start and names the exact place, so a typo can never quietly open a folder to the wrong people. Unknown keys are errors too.</p>
-    <pre class="code" aria-label="Error">config rs-copyparty.toml: [[volume]] url "/music" access read: "nora" is not a user (users: noor, sara). Use "*" for everyone.</pre>
+    <pre class="code" aria-label="Error">config rs-copyparty.toml: [[volume]] url "/music" access read: "nora" is not a user (users: alex, sam). Use "*" for everyone.</pre>
 
-    <h2>Signing in</h2>
+    <h2 id="signing-in">Signing in<a class="anchor" href="#signing-in" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Browsers: the sign-in dialog sets an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie. Sign-ins survive restarts.</li>
-      <li>Scripts and WebDAV: <code>Authorization: Basic</code>, for example <code>curl -u noor:pw http://host:3923/notes.md</code>.</li>
+      <li>Scripts and WebDAV: <code>Authorization: Basic</code>, for example <code>curl -u alex:pw http://host:3923/notes.md</code>.</li>
       <li>Wrong user and wrong password get the same answer in the same time. Too many failures from one address lock it out.</li>
     </ul>
 
-    <h2>The state folder</h2>
+    <h2 id="the-state-folder">The state folder<a class="anchor" href="#the-state-folder" aria-label="Link to this section">#</a></h2>
     <p>Next to the config (or <code>RCP_STATE</code>). Back it up with the config; everything in it is safe to read.</p>
     <table>
       <tr><th>File</th><th>Holds</th></tr>

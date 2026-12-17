@@ -1,4 +1,5 @@
-// Copy buttons: <button class="copy" data-copy="#id or text">. Nothing else runs on the site.
+// Copy buttons, a scroll reveal, the screen carousel and doc heading anchors. No tracking, no libraries.
+document.documentElement.classList.add('js');
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('.copy');
   if (!b) return;
@@ -14,3 +15,54 @@ document.addEventListener('click', async (e) => {
     b.textContent = 'Select and copy';
   }
 });
+
+// Reveal on scroll: [data-reveal] fades up once; [data-stagger] does its children one after another.
+const io = new IntersectionObserver((es) => {
+  for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}, { rootMargin: '0px 0px -10% 0px' });
+document.querySelectorAll('[data-reveal], [data-stagger]').forEach((el) => {
+  if (el.matches('[data-stagger]')) [...el.children].forEach((c, i) => c.style.setProperty('--i', i));
+  io.observe(el);
+});
+
+// Carousel: scroll-snap track; arrows, dots and keys move it; the caption follows the screen in view.
+document.querySelectorAll('.car').forEach((car) => {
+  const track = car.querySelector('.track');
+  const slides = [...track.children];
+  const dots = [...car.querySelectorAll('.dots button')];
+  const caps = [...car.querySelectorAll('.cap')];
+  let cur = 0;
+  const show = (i) => {
+    cur = i;
+    dots.forEach((d, k) => d.setAttribute('aria-selected', String(k === i)));
+    caps.forEach((c, k) => (c.hidden = k !== i));
+  };
+  const go = (i) => {
+    i = (i + slides.length) % slides.length;
+    track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft });
+    show(i);
+  };
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / (slides[0].offsetWidth + 24));
+    if (i !== cur && i >= 0 && i < slides.length) show(i);
+  }, { passive: true });
+  car.querySelectorAll('.arrow').forEach((b) => b.addEventListener('click', () => go(cur + Number(b.dataset.dir))));
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  track.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+  });
+});
+
+// Docs: "On this page" follows the scroll.
+const toc = [...document.querySelectorAll('.toc a')];
+if (toc.length) {
+  const heads = toc.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const mark = () => {
+    let on = 0;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < 120) on = i; });
+    toc.forEach((a, i) => a.classList.toggle('on', i === on));
+  };
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+}

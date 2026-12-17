@@ -35,13 +35,14 @@
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html" aria-current="page">Themes</a>
+      <div class="toc" aria-label="On this page"><a href="#make-one">Make one</a><a href="#colour-names">Colour names</a><a href="#readable-always">Readable, always</a><a href="#the-built-in-themes">The built-in themes</a></div>
       <a href="keys.html">Keyboard</a>
   </nav>
   <article>
     <h1>Themes</h1>
     <p class="lede">Black metal, dark and light are built in. Your own theme is a few colours in a TOML file.</p>
 
-    <h2>Make one</h2>
+    <h2 id="make-one">Make one<a class="anchor" href="#make-one" aria-label="Link to this section">#</a></h2>
     <ol>
       <li>Make a folder <code>themes</code> next to your config (in Docker: <code>/config/themes</code>).</li>
       <li>Save a file like the one below as <code>themes/forest.toml</code>.</li>
@@ -60,7 +61,7 @@
 <span class="k">accent</span>    = <span class="s">"#4ade80"</span>
 <span class="k">on-accent</span> = <span class="s">"#04140a"</span></pre>
 
-    <h2>Colour names</h2>
+    <h2 id="colour-names">Colour names<a class="anchor" href="#colour-names" aria-label="Link to this section">#</a></h2>
     <p>Colours are <code>#rgb</code> or <code>#rrggbb</code>. Set as few or as many as you like.</p>
     <table>
       <tr><th>Name</th><th>Used for</th></tr>
@@ -85,11 +86,11 @@
       <tr><td><code>logo-edge</code></td><td>Logo tile border</td></tr>
     </table>
 
-    <h2>Readable, always</h2>
+    <h2 id="readable-always">Readable, always<a class="anchor" href="#readable-always" aria-label="Link to this section">#</a></h2>
     <p>Text colours (<code>text</code>, <code>text2</code>, <code>text3</code>) need a contrast of at least 5:1 on <code>surface</code> and on <code>sel</code>; <code>accent</code> needs 3:1. A colour that falls short is not used: the base colour shows instead, and Settings lists what was replaced and why. A file that doesn't parse is listed with its error.</p>
     <div class="note"><b>Limits:</b> up to 50 theme files, 16 KB each. Files starting with a dot are ignored.</div>
 
-    <h2>The built-in themes</h2>
+    <h2 id="the-built-in-themes">The built-in themes<a class="anchor" href="#the-built-in-themes" aria-label="Link to this section">#</a></h2>
     <ul>
       <li><strong>Black metal</strong>, the default: pure black, bone-white text, one blood-red accent and an ember logo.</li>
       <li><strong>Dark</strong> and <strong>Light</strong>: calm greys with a blue accent.</li>

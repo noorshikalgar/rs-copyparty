@@ -31,6 +31,7 @@
       <p>Docs</p>
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, delete</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#download">Download</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -41,7 +42,7 @@
     <h1>Using it</h1>
     <p class="lede">The everyday things: uploads, trash, share links, search, pins and music.</p>
 
-    <h2>Upload</h2>
+    <h2 id="upload">Upload<a class="anchor" href="#upload" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Drag files or whole folders onto the window, or press <kbd>U</kbd>. Folders keep their shape.</li>
       <li>Big files go up in checked chunks. A dropped connection, a closed laptop lid or a server restart doesn't start them over.</li>
@@ -49,14 +50,14 @@
       <li>If the folder already has a file with the very same bytes, it is skipped and the upload list says <strong>Already here</strong>.</li>
     </ul>
 
-    <h2>Rename, move, delete</h2>
+    <h2 id="rename-move-delete">Rename, move, delete<a class="anchor" href="#rename-move-delete" aria-label="Link to this section">#</a></h2>
     <ul>
       <li><kbd>F2</kbd> renames, <kbd>M</kbd> moves, <kbd>N</kbd> makes a folder. Right-click shows them all.</li>
       <li><kbd>Delete</kbd> moves things to the volume's trash. <kbd>Ctrl Z</kbd> or <strong>Undo</strong> on the message puts them back.</li>
       <li>The trash empties itself after 30 days. It is a hidden <code>.trash</code> folder in each volume.</li>
     </ul>
 
-    <h2>Share links</h2>
+    <h2 id="share-links">Share links<a class="anchor" href="#share-links" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Select a file or folder and press <kbd>S</kbd>. Pick how long it lasts (an hour to a year, or never) and, if you like, a password.</li>
       <li>Visitors see only what you shared, read-only, with a <strong>Download all</strong> button. They can't climb out of it.</li>
@@ -64,10 +65,10 @@
       <li><strong>Settings → Your shared links</strong> lists yours. Volume admins also see <strong>All shared links</strong> on their volumes and can remove any.</li>
     </ul>
 
-    <h2>Search and actions</h2>
-    <p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens one box. Type a few letters of a name: it matches this folder, every volume you can read, and every action (<em>New folder</em>, <em>Theme: Light</em>, <em>Connect as a drive</em>…). Words can match the folder path too: <code>noor pdf</code>.</p>
+    <h2 id="search-and-actions">Search and actions<a class="anchor" href="#search-and-actions" aria-label="Link to this section">#</a></h2>
+    <p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens one box. Type a few letters of a name: it matches this folder, every volume you can read, and every action (<em>New folder</em>, <em>Theme: Light</em>, <em>Connect as a drive</em>…). Words can match the folder path too: <code>alex pdf</code>.</p>
 
-    <h2>Pins and sections</h2>
+    <h2 id="pins-and-sections">Pins and sections<a class="anchor" href="#pins-and-sections" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Drag a folder onto the sidebar to pin it, or press <kbd>P</kbd>. Drag pins to reorder them.</li>
       <li>Right-click a pin to move it up or down, into a section, or into a new section.</li>
@@ -75,14 +76,14 @@
       <li>Pins are personal and kept in your browser.</li>
     </ul>
 
-    <h2>Music, photos, video</h2>
+    <h2 id="music-photos-video">Music, photos, video<a class="anchor" href="#music-photos-video" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Double-click a song: the player stays while you browse. Media keys and the lock screen control it.</li>
       <li><kbd>G</kbd> switches to the grid. Photos get thumbnails; videos and iPhone photos too when ffmpeg is installed.</li>
       <li><kbd>Space</kbd> previews, <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Esc</kbd> closes.</li>
     </ul>
 
-    <h2>Download</h2>
+    <h2 id="download">Download<a class="anchor" href="#download" aria-label="Link to this section">#</a></h2>
     <p><kbd>D</kbd> downloads the selection: one file as itself, anything more as a single zip that streams as it is made (no waiting, no temp files).</p>
 
     <nav class="next" aria-label="Next and previous"><a href="index.html"><span>Previous</span>Getting started</a><a href="config.html" style="text-align:right"><span>Next</span>Configuration</a></nav>

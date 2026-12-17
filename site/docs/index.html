@@ -30,6 +30,7 @@
   <nav class="side" aria-label="Docs">
       <p>Docs</p>
       <a href="index.html" aria-current="page">Getting started</a>
+      <div class="toc" aria-label="On this page"><a href="#what-you-need">What you need</a><a href="#build">Build</a><a href="#share-one-folder">Share one folder</a><a href="#add-accounts">Add accounts</a><a href="#command-line">Command line</a></div>
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker & Portainer</a>
@@ -41,40 +42,40 @@
     <h1>Getting started</h1>
     <p class="lede">Serve a folder in a minute, then add accounts and volumes when you need them.</p>
 
-    <h2>What you need</h2>
+    <h2 id="what-you-need">What you need<a class="anchor" href="#what-you-need" aria-label="Link to this section">#</a></h2>
     <ul>
       <li><strong>Rust</strong> 1.85 or newer, and <strong>Node.js</strong> 22 with <strong>pnpm</strong>, to build from source.</li>
       <li>Or just <strong>Docker</strong>: see <a href="docker.html">Docker &amp; Portainer</a>.</li>
       <li>Optional: <strong>ffmpeg</strong> on the path, for video and HEIC thumbnails.</li>
     </ul>
 
-    <h2>Build</h2>
+    <h2 id="build">Build<a class="anchor" href="#build" aria-label="Link to this section">#</a></h2>
     <pre class="code" aria-label="Build commands">git clone https://github.com/noorshikalgar/rs-copyparty
 cd rs-copyparty
 pnpm -C web install
 pnpm -C web build          <span class="c"># the web app, embedded into the binary</span>
 cargo build --release      <span class="c"># → target/release/rs-copyparty</span></pre>
 
-    <h2>Share one folder</h2>
+    <h2 id="share-one-folder">Share one folder<a class="anchor" href="#share-one-folder" aria-label="Link to this section">#</a></h2>
     <p>With no config, a folder is shared <strong>read-only with everyone</strong>. Good for a quick look on your own network.</p>
     <pre class="code" aria-label="Run">rs-copyparty ./my-folder
 <span class="c"># open http://localhost:3923</span></pre>
 
-    <h2>Add accounts</h2>
+    <h2 id="add-accounts">Add accounts<a class="anchor" href="#add-accounts" aria-label="Link to this section">#</a></h2>
     <p>Make a password hash, then write a small config file.</p>
     <pre class="code" aria-label="Hash a password">rs-copyparty --hash-password
 <span class="c"># type the password, press Enter: prints $argon2id$...</span></pre>
     <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[users]</span>
-<span class="k">noor</span> = <span class="s">"$argon2id$v=19$..."</span>
+<span class="k">alex</span> = <span class="s">"$argon2id$v=19$..."</span>
 
 <span class="h">[[volume]]</span>
 <span class="k">url</span>    = <span class="s">"/"</span>
 <span class="k">path</span>   = <span class="s">"./my-folder"</span>
-<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"noor"</span>] }</pre>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
     <pre class="code" aria-label="Run with the config">rs-copyparty -c rs-copyparty.toml</pre>
-    <p>Everyone can look; <code>noor</code> signs in to upload, rename, move, delete and share. The full list of options is in <a href="config.html">Configuration</a>.</p>
+    <p>Everyone can look; <code>alex</code> signs in to upload, rename, move, delete and share. The full list of options is in <a href="config.html">Configuration</a>.</p>
 
-    <h2>Command line</h2>
+    <h2 id="command-line">Command line<a class="anchor" href="#command-line" aria-label="Link to this section">#</a></h2>
     <table>
       <tr><th>Flag</th><th>Env</th><th>Default</th><th>Meaning</th></tr>
       <tr><td><code>PATH</code></td><td><code>RCP_PATH</code></td><td><code>.</code></td><td>Folder to share when there is no config</td></tr>
