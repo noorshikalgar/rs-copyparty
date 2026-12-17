@@ -17,7 +17,7 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{Path, Request, State},
+    extract::{Path, Query, Request, State},
     http::{HeaderValue, StatusCode, Uri, header, request::Parts},
     response::{IntoResponse, Redirect, Response},
 };
@@ -240,6 +240,9 @@ pub struct ShareOut {
     pub expires: Option<u64>,
     pub password: bool,
     pub expired: bool,
+    /// Who made it: shown in the admin list.
+    #[serde(default)]
+    pub owner: String,
 }
 
 fn out(sh: &Share, root_name: &str) -> ShareOut {
@@ -259,6 +262,7 @@ fn out(sh: &Share, root_name: &str) -> ShareOut {
         expires: sh.expires,
         password: sh.pass.is_some(),
         expired: sh.expires.is_some_and(|e| e <= now_ms()),
+        owner: sh.owner.clone(),
     }
 }
 
@@ -330,8 +334,23 @@ pub async fn create(
     Ok((StatusCode::CREATED, Json(out(&sh, &root_name(&s, &path)))))
 }
 
+/// True when `user` is an admin of the volume holding a share: they may see and remove anyone's links there.
+fn admin_of(s: &AppState, user: &str, path: &str) -> bool {
+    s.vfs
+        .locate(path)
+        .is_some_and(|(v, _)| v.access.perms_for(Some(user), &s.auth.groups).admin)
+}
+
+#[derive(Deserialize)]
+pub struct MineQ {
+    #[serde(default)]
+    all: bool,
+}
+
+/// Your links; with `?all=true`, every link on the volumes you are an admin of.
 pub async fn mine(
     State(s): State<AppState>,
+    Query(q): Query<MineQ>,
     req: Request,
 ) -> Result<Json<Vec<ShareOut>>, ApiError> {
     let (parts, _) = req.into_parts();
@@ -342,7 +361,13 @@ pub async fn mine(
         .lock()
         .expect("lock")
         .iter()
-        .filter(|x| x.owner == user)
+        .filter(|x| {
+            if q.all {
+                admin_of(&s, &user, &x.path)
+            } else {
+                x.owner == user
+            }
+        })
         .cloned()
         .collect::<Vec<_>>();
     let mut v: Vec<ShareOut> = list
@@ -362,7 +387,8 @@ pub async fn revoke(
     let user = identify(&s, &parts)?.ok_or(ApiError::LoginRequired)?;
     let mut list = s.shares.list.lock().expect("lock");
     let before = list.len();
-    list.retain(|x| !(x.id == id && x.owner == user));
+    let may = |x: &Share| x.owner == user || admin_of(&s, &user, &x.path);
+    list.retain(|x| !(x.id == id && may(x)));
     if list.len() == before {
         return Err(ApiError::NotFound);
     }

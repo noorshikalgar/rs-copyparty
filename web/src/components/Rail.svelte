@@ -1,17 +1,13 @@
 <script lang="ts">
-  import { HardDrive, Lock, Sun, Moon, Skull, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
+  import { HardDrive, Lock, Settings, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import { pins, loadPins, groups, toggleSection, pinMenu } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
-  import { openMenu, driveHelp } from '../lib/layers.svelte';
+  import { openMenu, driveHelp, settings } from '../lib/layers.svelte';
   import { pop } from '../lib/motion';
 
-  let { onTheme, theme }: { onTheme: () => void; theme: 'dark' | 'light' | 'black' } = $props();
-  const THEMES = { dark: { name: 'Dark', icon: Moon }, black: { name: 'Black metal', icon: Skull }, light: { name: 'Light', icon: Sun } };
-  const next = $derived(theme === 'dark' ? 'black' : theme === 'black' ? 'light' : 'dark');
-  const ThemeIcon = $derived(THEMES[theme].icon);
   const mini = $derived(app.rail === 'mini');
   const vol = $derived(app.volume);
   const space = $derived(vol && vol.total && vol.free != null ? { free: vol.free, total: vol.total, used: (vol.total - vol.free) / vol.total } : null);
@@ -53,7 +49,7 @@
 
   function accountMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu([{ label: 'Your shared links', icon: Link2, run: openShares }, { label: 'Connect as a drive', icon: HardDrive, run: () => (driveHelp.open = true) }, { label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
+    openMenu([{ label: 'Your shared links', icon: Link2, run: () => openShares() }, { label: 'Connect as a drive', icon: HardDrive, run: () => (driveHelp.open = true) }, { label: `Sign out of ${app.user}`, icon: LogOut, run: signOut }], r.right + 8, r.top, { fromKey: e.detail === 0, flipY: r.bottom });
   }
 </script>
 
@@ -61,9 +57,9 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="rcp-sun" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7a0a0a" />
-      <stop offset="0.5" stop-color="#c4161c" />
-      <stop offset="1" stop-color="#ff5a1f" />
+      <stop offset="0" style="stop-color: var(--logo-a)" />
+      <stop offset="0.5" style="stop-color: var(--logo-b)" />
+      <stop offset="1" style="stop-color: var(--logo-c)" />
     </linearGradient>
   </defs>
 </svg>
@@ -130,7 +126,7 @@
           <div class="who">
             <span class="avatar" aria-hidden="true">{app.user.slice(0, 1).toUpperCase()}</span>
             <span class="grow" data-tip="Signed in as {app.user}">{app.user}</span>
-            <button class="btn sm" onclick={openShares} data-tip="Your shared links" aria-label="Your shared links"><Link2 size={16} strokeWidth={1.75} /></button>
+            <button class="btn sm" onclick={() => openShares()} data-tip="Your shared links" aria-label="Your shared links"><Link2 size={16} strokeWidth={1.75} /></button>
             <button class="btn sm" onclick={signOut} data-tip="Sign out" aria-label="Sign out"><LogOut size={16} strokeWidth={1.75} /></button>
           </div>
         {/if}
@@ -140,10 +136,10 @@
         </button>
       {/if}
     {/if}
-    <button class="nav-i" onclick={onTheme} data-tip="Switch to {THEMES[next].name.toLowerCase()} theme"
-      aria-label="{THEMES[theme].name} theme, switch to {THEMES[next].name.toLowerCase()}">
-      <span class="ic"><ThemeIcon size={16} strokeWidth={1.75} /></span>
-      {#if !mini}<span class="grow">{THEMES[theme].name} theme</span>{/if}
+    <button class="nav-i" onclick={() => (settings.open = true)} data-tip={mini ? 'Settings' : 'Theme, view and links'} data-kbd=","
+      aria-label={mini ? 'Settings' : undefined}>
+      <span class="ic"><Settings size={16} strokeWidth={1.75} /></span>
+      {#if !mini}<span class="grow">Settings</span>{/if}
     </button>
 
     {#if space && vol}
@@ -181,13 +177,12 @@
 <style>
   .rail { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line); min-height: 0; overflow: hidden auto; white-space: nowrap; }
   .brand { display: flex; align-items: center; gap: 8px; padding: 0 0 12px 8px; height: 40px; font-weight: 600; letter-spacing: -0.01em; }
-  /* Brand mark, the same in every theme: a plain dark tile with a quiet border; only the drive icon carries
-     the black-metal gradient (deep red → blood red → red-orange) and a faint glow. */
+  /* Brand mark: a tile with a quiet border; the drive icon carries the theme's logo gradient (--logo-a/b/c). */
   .logo {
     width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;
-    background: #0b0b0c; border: 1px solid #2c2a28;
+    background: var(--logo-tile); border: 1px solid var(--logo-edge);
   }
-  .logo :global(svg) { stroke: url(#rcp-sun); filter: drop-shadow(0 0 1.5px rgba(214, 40, 24, 0.45)); }
+  .logo :global(svg) { stroke: url(#rcp-sun); filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--logo-b) 45%, transparent)); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sec { display: flex; align-items: center; width: 100%; font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 14px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; border-radius: var(--r2); flex: none; }
   .sec:hover { color: var(--text2); }

@@ -18,6 +18,7 @@
   --folder-fill: #2b3442; --folder-line: #8eaad3;
   --scrim: rgba(5, 6, 8, 0.62);
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --logo-a: #1e3a8a; --logo-b: #3b82f6; --logo-c: #7dd3fc; --logo-tile: #0b1220; --logo-edge: #24324a;
   color-scheme: dark;
 }
 :root[data-theme='light'] {
@@ -29,6 +30,7 @@
   --folder-fill: #dfe8f7; --folder-line: #3d6fc4;
   --scrim: rgba(20, 22, 26, 0.38);
   --shadow: 0 16px 40px rgba(20, 24, 32, 0.16), 0 2px 8px rgba(20, 24, 32, 0.08);
+  --logo-a: #1d4ed8; --logo-b: #2563d9; --logo-c: #0ea5e9; --logo-tile: #ffffff; --logo-edge: #d3d3ce;
   color-scheme: light;
 }
 
@@ -43,6 +45,7 @@
   --folder-fill: #120d0b; --folder-line: #b9b2a2;
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow: 0 0 0 1px #1f1c1c, 0 20px 48px rgba(0, 0, 0, 0.9);
+  --logo-a: #7a0a0a; --logo-b: #c4161c; --logo-c: #ff5a1f; --logo-tile: #0b0b0c; --logo-edge: #2c2a28;
   color-scheme: dark;
 }
 

@@ -1083,3 +1083,75 @@ async fn webdav_follows_volumes_and_permissions() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+// ---------- P11: user themes, admin view of share links ----------
+
+#[tokio::test]
+async fn admins_see_and_remove_links_on_their_volumes_and_themes_load_from_the_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join("files")).unwrap();
+    std::fs::create_dir_all(r.join("state/themes")).unwrap();
+    std::fs::write(r.join("files/a.txt"), "a").unwrap();
+    std::fs::write(
+        r.join("state/themes/forest.toml"),
+        "name = \"Forest\"\n[colors]\naccent = \"#4ade80\"\n",
+    )
+    .unwrap();
+    std::fs::write(r.join("state/themes/broken.toml"), "name = ").unwrap();
+    let cfg = r#"
+        [users]
+        noor = "noor-pw"
+        sara = "sara-pw"
+        [[volume]]
+        url = "/"
+        path = "files"
+        access = { rw = ["noor", "sara"], admin = ["noor"] }
+    "#;
+    let mut settings = rs_copyparty::config::parse(cfg, r).unwrap();
+    settings.state = Some(r.join("state"));
+    let app = rs_copyparty::app_with(settings);
+    let (noor, sara) = (Some(("noor", "noor-pw")), Some(("sara", "sara-pw")));
+
+    let sh: rs_copyparty::share::ShareOut = post_json(
+        &app,
+        "/api/shares",
+        sara,
+        serde_json::json!({ "path": "a.txt" }),
+    )
+    .await
+    .json();
+    let all: Vec<rs_copyparty::share::ShareOut> =
+        get(&app, "/api/shares?all=true", noor).await.json();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].owner, "sara");
+    let none: Vec<rs_copyparty::share::ShareOut> =
+        get(&app, "/api/shares?all=true", sara).await.json();
+    assert!(none.is_empty(), "not an admin: sees nobody's links");
+    let req = Request::builder()
+        .method("DELETE")
+        .uri(format!("/api/shares/{}", sh.id))
+        .header(
+            header::AUTHORIZATION,
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode("noor:noor-pw")
+            ),
+        )
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(&app, req).await.status, StatusCode::NO_CONTENT);
+
+    let t: serde_json::Value = get(&app, "/api/themes", None).await.json();
+    let t = t.as_array().unwrap();
+    assert_eq!(t.len(), 2);
+    assert_eq!(t[0]["id"], "broken");
+    assert!(
+        t[0]["warnings"][0]
+            .as_str()
+            .unwrap()
+            .starts_with("not loaded")
+    );
+    assert_eq!(t[1]["name"], "Forest");
+    assert_eq!(t[1]["colors"]["accent"], "#4ade80");
+}
