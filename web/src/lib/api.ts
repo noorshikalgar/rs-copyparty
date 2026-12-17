@@ -99,6 +99,10 @@ export const ls = (path: string, signal?: AbortSignal) =>
 /** "Photos/Eid 2026" → "/Photos/Eid%202026" */
 export const fileUrl = (path: string) =>
   '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+const THUMBABLE = /\.(jpe?g|jfif|png|gif|webp|bmp)$/i;
+/** Small server-made preview of an image (sizes 320 or 640); other images load whole. `m` busts the cache on change. */
+export const thumbUrl = (path: string, s: 320 | 640, m?: number | null) =>
+  THUMBABLE.test(path) ? `/api/thumb?${new URLSearchParams({ path, s: String(s), m: String(m ?? 0) })}` : fileUrl(path);
 /** Folder URLs end in "/" so relative links and copy-paste behave. */
 export const dirUrl = (path: string) => (path ? fileUrl(path) + '/' : '/');
 export const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);

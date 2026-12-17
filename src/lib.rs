@@ -6,6 +6,7 @@ pub mod config;
 pub mod error;
 pub mod paths;
 mod ops;
+mod thumb;
 mod zip;
 mod zipout;
 pub use ops::{Moved, Renamed, Trashed};
@@ -41,13 +42,14 @@ use crate::{
 };
 
 /// Features this build has. The UI only offers what is listed here.
-pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete", "zip"];
+pub const FEATURES: &[&str] = &["upload", "mkdir", "move", "delete", "zip", "thumbs"];
 
 #[derive(Clone)]
 pub struct AppState {
     pub vfs: Arc<Vfs>,
     pub auth: Arc<Auth>,
     pub uploads: Arc<upload::Uploads>,
+    pub thumbs: Arc<thumb::Thumbs>,
 }
 
 /// Zero-config app: one folder, read-only for everyone.
@@ -56,7 +58,7 @@ pub fn app(root: PathBuf) -> Router {
 }
 
 pub fn app_with(s: Settings) -> Router {
-    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)), uploads: Arc::default() };
+    let state = AppState { vfs: Arc::new(s.vfs), auth: Arc::new(Auth::new(s.users, s.groups, s.auth)), uploads: Arc::default(), thumbs: Arc::default() };
     Router::new()
         .route("/api/info", get(info))
         .route("/api/ls", get(list))
@@ -71,6 +73,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
+        .route("/api/thumb", get(thumb::thumb))
         .route("/.rcp/{*asset}", get(ui::asset))
         .fallback(serve_path)
         .with_state(state)

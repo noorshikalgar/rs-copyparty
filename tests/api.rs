@@ -132,3 +132,27 @@ async fn zero_config_is_read_only_for_everyone() {
     assert!(p.read && !p.write && !p.delete && !p.mv, "safe default: read only");
     assert!(!info.accounts && info.user.is_none());
 }
+
+#[tokio::test]
+async fn thumbnails_shrink_images_and_refuse_other_files() {
+    let (dir, app) = setup();
+    let img = image::RgbImage::from_fn(1200, 600, |x, _| image::Rgb([(x % 256) as u8, 80, 120]));
+    img.save(dir.path().join("wide.jpg")).unwrap();
+    image::RgbaImage::from_pixel(50, 40, image::Rgba([0, 0, 0, 0])).save(dir.path().join("dot.png")).unwrap();
+
+    let (st, body) = get(&app, "/api/thumb?path=wide.jpg&s=320", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let t = image::load_from_memory(&body).unwrap();
+    assert_eq!((t.width(), t.height()), (320, 160));
+    assert!(body.starts_with(&[0xFF, 0xD8]), "jpeg");
+    // Again: served from the cache, same bytes.
+    assert_eq!(get(&app, "/api/thumb?path=wide.jpg&s=320", None).await.1, body);
+    // Small and transparent: kept at its size, as PNG.
+    let (_, body) = get(&app, "/api/thumb?path=dot.png&s=320", None).await;
+    assert!(body.starts_with(b"\x89PNG"));
+    assert_eq!(image::load_from_memory(&body).unwrap().width(), 50);
+
+    assert_eq!(get(&app, "/api/thumb?path=wide.jpg&s=999", None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(get(&app, "/api/thumb?path=notes.md&s=320", None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(get(&app, "/api/thumb?path=../x.jpg&s=320", None).await.0, StatusCode::BAD_REQUEST);
+}

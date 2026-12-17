@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-17 (P6 thumbnails)
+- /api/thumb?path&s=320|640&m=mtime: jpg/png/gif/webp/bmp; EXIF upright; JPEG q82, PNG if alpha; only shrinks.
+  Disk cache RCP_CACHE/thumbs (Docker: /config/cache), key = path+size+mtime+len; cache failure never breaks serving.
+  One decode per CPU; > 80 MB or > 24k px refused. Reply cached a year (URL changes with mtime).
+- Grid uses 320, details 640, Preview stays full size. Failed thumb → icon.
+- Tar skipped: zip covers it. Video / HEIC thumbs need ffmpeg: later.
+
 ## 2026-12-17 (zip)
 - GET /api/zip?dir=&n=: folder or picked items as one zip, streamed while written (no temp file).
   Own writer (src/zipout.rs): stored, data descriptors, zip64 when needed; zip 2.x can't stream (needs Seek).

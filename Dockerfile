@@ -22,7 +22,7 @@ RUN adduser -D -H -u 1000 rcp && mkdir -p /data /config && chown rcp:rcp /data /
 COPY --from=server /src/target/release/rs-copyparty /usr/local/bin/rs-copyparty
 USER rcp
 # Without a config: /data is shared read-only with everyone. With RCP_CONFIG: users, groups, volumes.
-ENV RCP_PATH=/data
+ENV RCP_PATH=/data RCP_CACHE=/config/cache
 EXPOSE 3923
 VOLUME ["/data", "/config"]
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO /dev/null http://127.0.0.1:3923/api/info || exit 1

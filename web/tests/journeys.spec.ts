@@ -629,3 +629,16 @@ test('download a folder or several items as one zip (D)', async ({ page }) => {
   d = await dl;
   expect(d.suggestedFilename()).toBe('Photos.zip');
 });
+
+test('grid shows small server thumbnails, not whole photos', async ({ page }) => {
+  await page.goto('/Photos/');
+  await page.keyboard.press('g');
+  const img = page.locator('.tile', { hasText: 'sunset-goa.jpg' }).locator('img');
+  await expect(img).toHaveAttribute('src', /\/api\/thumb\?path=Photos%2Fsunset-goa\.jpg&s=320/);
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(320);
+  // The details panel asks for the larger size.
+  await page.locator('.tile', { hasText: 'sunset-goa.jpg' }).click();
+  const hero = page.getByRole('complementary', { name: 'Details' }).locator('img');
+  await expect.poll(() => hero.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(640);
+  await page.keyboard.press('g');
+});
