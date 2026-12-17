@@ -7,9 +7,11 @@ export interface Prefs {
   theme: 'dark' | 'light' | 'black' | 'system';
   /** Sidebar: full, or icons only. */
   rail: 'full' | 'mini';
+  /** Flat panes, or floating rounded islands on the background. */
+  layout: 'flat' | 'islands';
 }
 const KEY = 'rcp.prefs';
-const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'system', rail: 'full' };
+const DEFAULTS: Prefs = { view: 'list', sort: { key: 'name', dir: 1 }, theme: 'system', rail: 'full', layout: 'flat' };
 
 export function loadPrefs(): Prefs {
   try {

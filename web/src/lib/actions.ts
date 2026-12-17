@@ -79,6 +79,11 @@ export function toggleRail() {
   app.savePrefs();
 }
 
+export function toggleLayout() {
+  app.layout = app.layout === 'flat' ? 'islands' : 'flat';
+  app.savePrefs();
+}
+
 export function toggleView() {
   app.view = app.view === 'list' ? 'grid' : 'list';
   app.savePrefs();

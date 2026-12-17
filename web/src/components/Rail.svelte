@@ -40,6 +40,17 @@
   }
 </script>
 
+<!-- Sun gradient for the brand icon's strokes (user-space units match the 24-unit icon grid). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="rcp-sun" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5f1f" />
+      <stop offset="0.5" stop-color="#ff9f1c" />
+      <stop offset="1" stop-color="#ffd84d" />
+    </linearGradient>
+  </defs>
+</svg>
+
 <aside class="rail" class:mini aria-label="Volumes" data-tip-side={mini ? 'right' : undefined}>
   <div class="brand">
     {#if mini}
@@ -134,15 +145,13 @@
 <style>
   .rail { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line); min-height: 0; overflow: hidden auto; white-space: nowrap; }
   .brand { display: flex; align-items: center; gap: 8px; padding: 0 0 12px 8px; height: 40px; font-weight: 600; letter-spacing: -0.01em; }
-  /* Brand mark: the same in every theme. Near-black tile, a hyperdrive border (cyan → violet → magenta) and a soft glow. */
+  /* Brand mark, the same in every theme: a plain dark tile with a quiet border; only the drive icon carries
+     the sun gradient (deep orange → amber → yellow) and a faint glow. */
   .logo {
     width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;
-    color: #a5f3ff;
-    border: 1px solid transparent;
-    background: linear-gradient(#07080d, #07080d) padding-box, linear-gradient(135deg, #22d3ee, #8b5cf6 55%, #f43fd0) border-box;
-    box-shadow: 0 0 6px rgba(34, 211, 238, 0.45), 0 0 14px rgba(139, 92, 246, 0.3);
+    background: #0b0b0c; border: 1px solid #2c2a28;
   }
-  .logo :global(svg) { filter: drop-shadow(0 0 3px rgba(165, 243, 255, 0.6)); }
+  .logo :global(svg) { stroke: url(#rcp-sun); filter: drop-shadow(0 0 1.5px rgba(255, 159, 28, 0.35)); }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sec { font-size: 12.5px; font-weight: 600; color: var(--text3); padding: 16px 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; }
   .rule { height: 1px; background: var(--line); margin: 4px 6px 8px; }
