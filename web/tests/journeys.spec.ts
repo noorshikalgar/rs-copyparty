@@ -790,3 +790,24 @@ test('P11 admin sees every link on volumes they manage', async ({ page }) => {
   await page.getByRole('button', { name: 'All shared links on your volumes' }).click();
   await expect(page.getByRole('dialog', { name: 'All shared links' })).toBeVisible();
 });
+
+test('drag a folder onto the sidebar to pin it, drag pins to reorder, or move them from the menu', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.removeItem('rcp.pins.~'));
+  await page.reload();
+  const rail = page.getByRole('complementary', { name: 'Volumes' });
+  await row(page, 'Music').dragTo(rail.locator('.sec').first());
+  await expect(rail.getByRole('button', { name: 'Music', exact: true })).toBeVisible();
+  await row(page, 'Photos').dragTo(rail.locator('[data-pin="Music"]'), { targetPosition: { x: 20, y: 4 } });
+  await expect(rail.locator('[data-pin]')).toHaveText(['Photos', 'Music']);
+  // Drag Photos below Music.
+  await rail.locator('[data-pin="Photos"]').dragTo(rail.locator('[data-pin="Music"]'), { targetPosition: { x: 20, y: 28 } });
+  await expect(rail.locator('[data-pin]')).toHaveText(['Music', 'Photos']);
+  // Keyboard/menu way.
+  await rail.locator('[data-pin="Photos"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect(rail.locator('[data-pin]')).toHaveText(['Photos', 'Music']);
+  await page.reload();
+  await expect(rail.locator('[data-pin]')).toHaveText(['Photos', 'Music']);
+  await page.evaluate(() => localStorage.removeItem('rcp.pins.~'));
+});

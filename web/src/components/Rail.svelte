@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { HardDrive, Lock, Settings, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
+  import { HardDrive, Lock, Settings, Pin, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
-  import { pins, loadPins, groups, toggleSection, pinMenu } from '../lib/pins.svelte';
+  import { pins, loadPins, groups, toggleSection, pinMenu, dragged, placePin } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
@@ -37,6 +37,38 @@
     if (app.info) loadPins();
   });
   const list = $derived(app.info ? groups(app.info.volumes) : []);
+
+  // ----- drag a folder (or a pin) onto the sidebar: pin it / reorder -----
+  // `at` is the pin under the pointer (line above or below it); with none, the pin goes at the end of `section`.
+  let hint = $state<{ section: string | null; at: string | null; after: boolean } | null>(null);
+  const secOf = (label: string) => (label === 'Pinned' || label === '' ? null : label);
+  function over(e: DragEvent) {
+    if (!dragged.item || mini) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = pins.list.some((p) => p.path === dragged.item!.path) ? 'move' : 'link';
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pin], [data-sec]');
+    if (el?.dataset.pin != null) {
+      const r = el.getBoundingClientRect();
+      hint = { section: el.dataset.sec || null, at: el.dataset.pin, after: e.clientY > r.top + r.height / 2 };
+    } else hint = { section: el?.dataset.sec || null, at: null, after: true };
+    if (hint.at === dragged.item.path) hint = { ...hint, at: null };
+  }
+  function leave(e: DragEvent) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) hint = null;
+  }
+  function drop(e: DragEvent) {
+    const d = dragged.item, h = hint;
+    hint = null;
+    if (!d || !h) return;
+    e.preventDefault();
+    let before = h.at;
+    if (h.at && h.after) {
+      const same = pins.list.filter((p) => p.section === h.section && p.path !== d.path);
+      before = same[same.findIndex((p) => p.path === h.at) + 1]?.path ?? null;
+    }
+    placePin(d.path, d.name, h.section, before);
+    dragged.item = null;
+  }
   // A pin is "current" when it is the deepest match for the folder on screen (a volume match loses to a deeper pin).
   const curPin = $derived(
     pins.list.filter((p) => app.path === p.path || app.path.startsWith(p.path + '/')).sort((a, b) => b.path.length - a.path.length)[0]?.path,
@@ -64,7 +96,8 @@
   </defs>
 </svg>
 
-<aside class="rail" class:mini aria-label="Volumes" data-tip-side={mini ? 'right' : undefined}>
+<aside class="rail" class:mini class:dropping={!!hint} aria-label="Volumes" data-tip-side={mini ? 'right' : undefined}
+  ondragover={over} ondragleave={leave} ondrop={drop}>
   <div class="brand">
     {#if mini}
       <button class="logo-btn" onclick={toggleRail} data-tip="Expand sidebar" data-kbd="[" aria-label="Expand sidebar">
@@ -84,14 +117,14 @@
     {@const shut = pins.closed.includes(label)}
     {#if mini}<div class="rule" aria-hidden="true"></div>
     {:else}
-      <button class="sec" aria-expanded={!shut} onclick={() => toggleSection(label)} data-tip={shut ? `Show ${label}` : `Hide ${label}`}>
+      <button class="sec" data-sec={secOf(g.label) ?? ''} aria-expanded={!shut} onclick={() => toggleSection(label)} data-tip={shut ? `Show ${label}` : `Hide ${label}`}>
         <span class="grow">{label}</span><span class="chev" class:shut><ChevronDown size={14} strokeWidth={2} /></span>
       </button>
     {/if}
     {#if mini || !shut}
     {#each g.volumes as v (v.url)}
       {@const ro = !v.perms.write && (v.perms.read || v.perms.get)}
-      <button class="nav-i" aria-current={v.url === vol?.url && !curPin} onclick={() => go(v.url)}
+      <button class="nav-i" data-sec={secOf(g.label) ?? ''} aria-current={v.url === vol?.url && !curPin} onclick={() => go(v.url)}
         data-tip={mini ? (ro ? `${v.name} · Read-only` : v.name) : '/' + v.url} aria-label={mini ? v.name : undefined}>
         <span class="ic"><HardDrive size={16} strokeWidth={1.75} />{#if mini && ro}<i class="badge" aria-hidden="true"><Lock size={9} strokeWidth={2.75} /></i>{/if}</span>
         {#if !mini}
@@ -101,12 +134,19 @@
       </button>
     {/each}
     {#each g.pins as p (p.path)}
-      <button class="nav-i" aria-current={p.path === curPin} onclick={() => go(p.path)} oncontextmenu={(e) => onPinMenu(e, p)}
+      <button class="nav-i" data-pin={p.path} data-sec={p.section ?? ''} draggable={!mini}
+        class:line-before={hint?.at === p.path && !hint.after} class:line-after={hint?.at === p.path && hint.after}
+        ondragstart={(e) => { dragged.item = { path: p.path, name: p.name }; e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', p.name); }}
+        ondragend={() => { dragged.item = null; hint = null; }}
+        aria-current={p.path === curPin} onclick={() => go(p.path)} oncontextmenu={(e) => onPinMenu(e, p)}
         data-tip={mini ? p.name : '/' + p.path} aria-label={mini ? p.name : undefined}>
         <span class="ic pin"><Folder size={16} strokeWidth={1.75} /></span>
         {#if !mini}<span class="grow trunc">{p.name}</span>{/if}
       </button>
     {/each}
+    {#if hint && !hint.at && dragged.item && hint.section === secOf(g.label) && (g.label !== '' || !list.some((x) => x.label === 'Pinned'))}
+      <div class="ph" aria-hidden="true"><Pin size={14} />{pins.list.some((p) => p.path === dragged.item?.path) ? 'Move' : 'Pin'} {dragged.item.name} here</div>
+    {/if}
     {/if}
     {:else}
       {#if !mini}<p class="none">{app.user ? 'Your account has no volumes yet.' : 'Nothing is shared with visitors.'}</p>{/if}
@@ -190,6 +230,10 @@
   .chev { display: grid; opacity: 0; transition: rotate 0.15s, opacity 0.15s; }
   .sec:hover .chev, .sec:focus-visible .chev, .chev.shut { opacity: 1; }
   .chev.shut { rotate: -90deg; }
+  .line-before { box-shadow: inset 0 2px 0 var(--accent); }
+  .line-after { box-shadow: inset 0 -2px 0 var(--accent); }
+  .ph { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; margin: 2px 0; border-radius: var(--r2); border: 1px dashed var(--accent); color: var(--text); font-size: 13px; background: var(--accent-soft); }
+  .ph :global(svg) { color: var(--accent); }
   .ic.pin { color: var(--folder, var(--text2)); }
   .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }

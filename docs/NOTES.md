@@ -2,6 +2,12 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (drag to pin)
+- Folder rows are draggable: drop on the sidebar = pin (into the section under the pointer; volumes area = Pinned).
+  Drop on a pin = insert line above/below by pointer half. Pins drag to reorder / change section.
+- Drag data lives in `dragged` (dataTransfer can't be read during dragover); rows also carry text/uri-list = folder link.
+- Keyboard way: pin menu Move up / Move down (P still pins the folder under the cursor).
+
 ## 2026-12-18 (P11 settings + themes, admin links)
 - Settings dialog (`,` key, rail "Settings", palette): theme cards with live mini previews, view (list/grid, flat/islands,
   sidebar, details), links + drive. No Save button: each choice applies and is remembered in the browser.
