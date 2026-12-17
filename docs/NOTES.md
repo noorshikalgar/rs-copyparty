@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-18 (website + docs, phone list)
+- `site/`: plain HTML/CSS, no build step. Landing + 7 doc pages (getting started, using it, config, docker, webdav,
+  themes, keyboard). Black metal look: black, bone white, one blood red, ember gradient, film grain, Inter.
+  Inspired by the genre only: no band names, logos or symbols (runes dropped: some are hate symbols).
+- copyparty credited in a "standing on the shoulders" section: ideas (perm letters, up2k), not a fork, no code shared.
+- Screenshots from `scripts/make-site-demo.py`: generated night landscapes + made-up files, varied dates (no real photos).
+- Pages deploy: `.github/workflows/pages.yml` (Settings → Pages → Source: GitHub Actions). GitHub URL in the site
+  is github.com/noorshikalgar/rs-copyparty: change it if the repo lands elsewhere.
+- Found while shooting: list view on phones squeezed names to one letter. ≤560 px: name + size + ⋯ only.
+
 ## 2026-12-18 (skip duplicates, saved search index)
 - Handshake: a visible file in the target folder with the same size AND same chunk hashes → reply `dup` with its
   name, nothing written. Same-size files only are read (asked name first, max 8), stopping at the first different

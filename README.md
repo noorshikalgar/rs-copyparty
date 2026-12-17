@@ -15,9 +15,10 @@ Inspired by [copyparty](https://github.com/9001/copyparty). Not a fork.
 - **Music** plays while you keep browsing; media keys and the lock screen work.
 - **Network drive** (WebDAV) at `/dav/` for Explorer, Finder and Linux file managers.
 - **Sidebar** with pinned folders and sections from the config.
-- Light and dark themes, keyboard first, works on phones.
+- Themes: black metal, dark, light, and your own from a small `.toml` file. Keyboard first, works on phones.
 
-Status: P0–P10 done (see [docs/PRD.md](docs/PRD.md)). Next: settings page and themes.
+Status: P0–P11 done (see [docs/PRD.md](docs/PRD.md)).
+Website and user docs: [`site/`](site/) (GitHub Pages, deployed by `.github/workflows/pages.yml`).
 
 ## Run
 

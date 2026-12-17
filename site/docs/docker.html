@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docker & Portainer · rs-copyparty docs</title>
+  <meta name="description" content="One image, two folders, one port. Runs as uid 1000.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
+    <nav aria-label="Site">
+      <a href="../#features">Features</a>
+      <a href="./" >Docs</a>
+      <a href="config.html" >Config</a>
+      <a href="docker.html" aria-current="page">Docker</a>
+      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap docs">
+  <nav class="side" aria-label="Docs">
+      <p>Docs</p>
+      <a href="index.html">Getting started</a>
+      <a href="guide.html">Using it</a>
+      <a href="config.html">Configuration</a>
+      <a href="docker.html" aria-current="page">Docker & Portainer</a>
+      <a href="webdav.html">Network drive</a>
+      <a href="themes.html">Themes</a>
+      <a href="keys.html">Keyboard</a>
+  </nav>
+  <article>
+    <h1>Docker & Portainer</h1>
+    <p class="lede">One image, two folders, one port. Runs as uid 1000.</p>
+
+    <h2>Build the image</h2>
+    <pre class="code" aria-label="Build">docker build -t rs-copyparty:0.1.0 .
+<span class="c"># without ffmpeg (no video/HEIC thumbnails): ~24 MB instead of ~220 MB</span>
+docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
+    <p>No registry needed: build on the Docker host, or build elsewhere and move it as a file:</p>
+    <pre class="code" aria-label="Move as a file">docker save rs-copyparty:0.1.0 -o rs-copyparty-0.1.0.tar
+<span class="c"># Portainer → Images → Import, or: docker load -i rs-copyparty-0.1.0.tar</span></pre>
+
+    <h2>Run</h2>
+    <pre class="code" aria-label="docker run">docker run -d --name rs-copyparty -p 3923:3923 \
+  -v /srv/share:/data \
+  -v /srv/rs-copyparty:/config \
+  -e RCP_CONFIG=/config/rs-copyparty.toml \
+  rs-copyparty:0.1.0</pre>
+    <p>Leave out <code>RCP_CONFIG</code> to share <code>/data</code> read-only with everyone.</p>
+
+    <h2>Portainer stack</h2>
+    <p>Stacks → Add stack → paste, change the left side of the volumes, Deploy.</p>
+    <pre class="code" aria-label="docker-compose.yml"><span class="k">services</span>:
+  <span class="k">rs-copyparty</span>:
+    <span class="k">image</span>: <span class="s">rs-copyparty:0.1.0</span>
+    <span class="k">container_name</span>: <span class="s">rs-copyparty</span>
+    <span class="k">restart</span>: <span class="s">unless-stopped</span>
+    <span class="k">ports</span>:
+      - <span class="s">"3923:3923"</span>
+    <span class="k">environment</span>:
+      <span class="k">RCP_CONFIG</span>: <span class="s">/config/rs-copyparty.toml</span>
+    <span class="k">volumes</span>:
+      - <span class="s">/srv/share:/data</span>            <span class="c"># the folder to share</span>
+      - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># config, sign-ins, links, cache</span></pre>
+
+    <h2>Config inside the container</h2>
+    <ul>
+      <li>Put <code>rs-copyparty.toml</code> in the folder mounted at <code>/config</code>.</li>
+      <li>Volume <code>path</code>s are paths <strong>inside</strong> the container: <code>/data</code>, or more mounts you add.</li>
+      <li>Hash a password: <code>docker run --rm -i rs-copyparty:0.1.0 --hash-password</code></li>
+    </ul>
+
+    <h2>Good to know</h2>
+    <ul>
+      <li><strong>Permissions on disk:</strong> the container runs as uid 1000. For uploads, the shared folder must be writable by it (<code>chown -R 1000:1000 /srv/share</code>), or set <code>user:</code> in the stack.</li>
+      <li><strong>Keep <code>/config</code> on a volume:</strong> sign-ins, share links, unfinished uploads and the search index live there.</li>
+      <li><strong>Thumbnails</strong> are cached in <code>/config/cache</code>; safe to delete.</li>
+      <li><strong>Search</strong> walks the disk at start, then a watcher keeps it fresh. Changes a watcher can't see (network drives, Docker Desktop on Windows) show up within 15 minutes.</li>
+      <li><strong>Health check:</strong> <code>GET /api/info</code>.</li>
+      <li><strong>HTTPS:</strong> put it behind your reverse proxy (Caddy, Traefik, nginx). Windows needs it to map the <a href="webdav.html">network drive</a> with a password.</li>
+    </ul>
+
+    <nav class="next" aria-label="Next and previous"><a href="config.html"><span>Previous</span>Configuration</a><a href="webdav.html" style="text-align:right"><span>Next</span>Network drive</a></nav>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

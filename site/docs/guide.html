@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Using it · rs-copyparty docs</title>
+  <meta name="description" content="The everyday things: uploads, trash, share links, search, pins and music.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
+    <nav aria-label="Site">
+      <a href="../#features">Features</a>
+      <a href="./" >Docs</a>
+      <a href="config.html" >Config</a>
+      <a href="docker.html" >Docker</a>
+      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap docs">
+  <nav class="side" aria-label="Docs">
+      <p>Docs</p>
+      <a href="index.html">Getting started</a>
+      <a href="guide.html" aria-current="page">Using it</a>
+      <a href="config.html">Configuration</a>
+      <a href="docker.html">Docker & Portainer</a>
+      <a href="webdav.html">Network drive</a>
+      <a href="themes.html">Themes</a>
+      <a href="keys.html">Keyboard</a>
+  </nav>
+  <article>
+    <h1>Using it</h1>
+    <p class="lede">The everyday things: uploads, trash, share links, search, pins and music.</p>
+
+    <h2>Upload</h2>
+    <ul>
+      <li>Drag files or whole folders onto the window, or press <kbd>U</kbd>. Folders keep their shape.</li>
+      <li>Big files go up in checked chunks. A dropped connection, a closed laptop lid or a server restart doesn't start them over.</li>
+      <li>A name that is taken gets <code>(1)</code>, <code>(2)</code>: nothing is ever overwritten.</li>
+      <li>If the folder already has a file with the very same bytes, it is skipped and the upload list says <strong>Already here</strong>.</li>
+    </ul>
+
+    <h2>Rename, move, delete</h2>
+    <ul>
+      <li><kbd>F2</kbd> renames, <kbd>M</kbd> moves, <kbd>N</kbd> makes a folder. Right-click shows them all.</li>
+      <li><kbd>Delete</kbd> moves things to the volume's trash. <kbd>Ctrl Z</kbd> or <strong>Undo</strong> on the message puts them back.</li>
+      <li>The trash empties itself after 30 days. It is a hidden <code>.trash</code> folder in each volume.</li>
+    </ul>
+
+    <h2>Share links</h2>
+    <ul>
+      <li>Select a file or folder and press <kbd>S</kbd>. Pick how long it lasts (an hour to a year, or never) and, if you like, a password.</li>
+      <li>Visitors see only what you shared, read-only, with a <strong>Download all</strong> button. They can't climb out of it.</li>
+      <li>A link stops working when it expires, when you remove it, or when you lose access to what it points at.</li>
+      <li><strong>Settings → Your shared links</strong> lists yours. Volume admins also see <strong>All shared links</strong> on their volumes and can remove any.</li>
+    </ul>
+
+    <h2>Search and actions</h2>
+    <p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens one box. Type a few letters of a name: it matches this folder, every volume you can read, and every action (<em>New folder</em>, <em>Theme: Light</em>, <em>Connect as a drive</em>…). Words can match the folder path too: <code>noor pdf</code>.</p>
+
+    <h2>Pins and sections</h2>
+    <ul>
+      <li>Drag a folder onto the sidebar to pin it, or press <kbd>P</kbd>. Drag pins to reorder them.</li>
+      <li>Right-click a pin to move it up or down, into a section, or into a new section.</li>
+      <li>Sections like <em>Family</em> or <em>Work</em> can also come from the config (<code>section = "Family"</code> on a volume): the same for everyone.</li>
+      <li>Pins are personal and kept in your browser.</li>
+    </ul>
+
+    <h2>Music, photos, video</h2>
+    <ul>
+      <li>Double-click a song: the player stays while you browse. Media keys and the lock screen control it.</li>
+      <li><kbd>G</kbd> switches to the grid. Photos get thumbnails; videos and iPhone photos too when ffmpeg is installed.</li>
+      <li><kbd>Space</kbd> previews, <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Esc</kbd> closes.</li>
+    </ul>
+
+    <h2>Download</h2>
+    <p><kbd>D</kbd> downloads the selection: one file as itself, anything more as a single zip that streams as it is made (no waiting, no temp files).</p>
+
+    <nav class="next" aria-label="Next and previous"><a href="index.html"><span>Previous</span>Getting started</a><a href="config.html" style="text-align:right"><span>Next</span>Configuration</a></nav>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

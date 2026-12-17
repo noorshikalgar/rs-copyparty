@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration · rs-copyparty docs</title>
+  <meta name="description" content="One TOML file: users, groups, and volumes that map folders to places in the browser, with who may do what.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
+    <nav aria-label="Site">
+      <a href="../#features">Features</a>
+      <a href="./" >Docs</a>
+      <a href="config.html" aria-current="page">Config</a>
+      <a href="docker.html" >Docker</a>
+      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap docs">
+  <nav class="side" aria-label="Docs">
+      <p>Docs</p>
+      <a href="index.html">Getting started</a>
+      <a href="guide.html">Using it</a>
+      <a href="config.html" aria-current="page">Configuration</a>
+      <a href="docker.html">Docker & Portainer</a>
+      <a href="webdav.html">Network drive</a>
+      <a href="themes.html">Themes</a>
+      <a href="keys.html">Keyboard</a>
+  </nav>
+  <article>
+    <h1>Configuration</h1>
+    <p class="lede">One TOML file: users, groups, and volumes that map folders to places in the browser, with who may do what.</p>
+
+    <h2>A full example</h2>
+    <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[server]</span>
+<span class="k">port</span> = 3923              <span class="c"># optional; --port wins</span>
+<span class="k">bind</span> = <span class="s">"0.0.0.0"</span>         <span class="c"># optional; --bind wins</span>
+<span class="k">login_attempts</span> = 9       <span class="c"># failed sign-ins from one address in an hour before a lockout</span>
+<span class="k">lockout_minutes</span> = 1440   <span class="c"># how long the lockout lasts</span>
+<span class="k">session_days</span> = 30        <span class="c"># how long a sign-in lasts</span>
+
+<span class="h">[users]</span>
+<span class="k">noor</span> = <span class="s">"$argon2id$v=19$m=19456,t=2,p=1$..."</span>   <span class="c"># rs-copyparty --hash-password</span>
+<span class="k">sara</span> = <span class="s">"$argon2id$v=19$..."</span>
+
+<span class="h">[groups]</span>
+<span class="k">family</span> = [<span class="s">"noor"</span>, <span class="s">"sara"</span>]
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span>     = <span class="s">"/"</span>                <span class="c"># where it appears in the browser</span>
+<span class="k">path</span>    = <span class="s">"/srv/share"</span>       <span class="c"># folder on disk; relative = from the config's folder</span>
+<span class="k">name</span>    = <span class="s">"Home"</span>             <span class="c"># optional; defaults to the folder name</span>
+<span class="k">section</span> = <span class="s">"Family"</span>           <span class="c"># optional sidebar group</span>
+<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@family"</span>] }
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span>    = <span class="s">"/private/noor"</span>     <span class="c"># "private" becomes a folder that only leads here</span>
+<span class="k">path</span>   = <span class="s">"/srv/noor"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"noor"</span>] }</pre>
+
+    <h2>Access: what</h2>
+    <table>
+      <tr><th>Key</th><th>Letter</th><th>Allows</th></tr>
+      <tr><td><code>read</code></td><td><code>r</code></td><td>List folders, open and download files</td></tr>
+      <tr><td><code>write</code>, <code>upload</code></td><td><code>w</code></td><td>Upload, make folders</td></tr>
+      <tr><td><code>move</code></td><td><code>m</code></td><td>Move and rename</td></tr>
+      <tr><td><code>delete</code></td><td><code>d</code></td><td>Delete (to the trash)</td></tr>
+      <tr><td><code>get</code></td><td><code>g</code></td><td>Download with an exact link, but no listing</td></tr>
+      <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on the volume</td></tr>
+      <tr><td><code>all</code></td><td><code>A</code></td><td>Everything</td></tr>
+    </table>
+    <p>Letters combine like in copyparty: <code>rw</code>, <code>rwmd</code>. A user gets every permission from every rule that matches them.</p>
+
+    <h2>Access: who</h2>
+    <table>
+      <tr><th>Write</th><th>Means</th></tr>
+      <tr><td><code>"*"</code></td><td>Everyone, signed in or not</td></tr>
+      <tr><td><code>"@acct"</code></td><td>Everyone who is signed in</td></tr>
+      <tr><td><code>"@family"</code></td><td>Members of the group <code>family</code></td></tr>
+      <tr><td><code>"noor"</code></td><td>The user <code>noor</code></td></tr>
+      <tr><td><code>"-sara"</code>, <code>"-@kids"</code></td><td>Take them back out of this rule</td></tr>
+    </table>
+
+    <h2>What people see</h2>
+    <ul>
+      <li>Volumes you can't use are not listed anywhere: not in the sidebar, not in folders, not in search.</li>
+      <li>A folder on disk with the same name as a volume mounted there is hidden; the volume takes its place.</li>
+      <li>Opening something you can't open says why: <strong>Sign in</strong> when signed out, <strong>Your account can't open this folder</strong> when signed in, <strong>This folder is link-only</strong> for <code>get</code>.</li>
+      <li>Dotfiles (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, over the web or WebDAV.</li>
+    </ul>
+
+    <h2>Mistakes</h2>
+    <p>The server refuses to start and names the exact place, so a typo can never quietly open a folder to the wrong people. Unknown keys are errors too.</p>
+    <pre class="code" aria-label="Error">config rs-copyparty.toml: [[volume]] url "/music" access read: "nora" is not a user (users: noor, sara). Use "*" for everyone.</pre>
+
+    <h2>Signing in</h2>
+    <ul>
+      <li>Browsers: the sign-in dialog sets an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie. Sign-ins survive restarts.</li>
+      <li>Scripts and WebDAV: <code>Authorization: Basic</code>, for example <code>curl -u noor:pw http://host:3923/notes.md</code>.</li>
+      <li>Wrong user and wrong password get the same answer in the same time. Too many failures from one address lock it out.</li>
+    </ul>
+
+    <h2>The state folder</h2>
+    <p>Next to the config (or <code>RCP_STATE</code>). Back it up with the config; everything in it is safe to read.</p>
+    <table>
+      <tr><th>File</th><th>Holds</th></tr>
+      <tr><td><code>sessions.json</code></td><td>Sign-ins, by a hash of the token (never the token itself)</td></tr>
+      <tr><td><code>shares.json</code></td><td>Share links; passwords as argon2 hashes</td></tr>
+      <tr><td><code>uploads.json</code></td><td>Unfinished uploads, so they carry on after a restart</td></tr>
+      <tr><td><code>search.json</code></td><td>The last search index, so search works at once after a restart</td></tr>
+      <tr><td><code>themes/</code></td><td>Your own themes: see <a href="themes.html">Themes</a></td></tr>
+    </table>
+
+    <nav class="next" aria-label="Next and previous"><a href="guide.html"><span>Previous</span>Using it</a><a href="docker.html" style="text-align:right"><span>Next</span>Docker & Portainer</a></nav>
+  </article>
+</main>
+<footer>
+  <div class="wrap">
+    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
