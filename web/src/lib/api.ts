@@ -112,6 +112,10 @@ export const login = (username: string, password: string) =>
 export const zipUrl = (dir: string, names: string[]) =>
   `${API}/zip?` + new URLSearchParams([['dir', dir], ...names.map((n) => ['n', n])]).toString();
 
+export interface Hit { path: string; name: string; kind: Kind; size: number; modified: number | null }
+export interface SearchResults { hits: Hit[]; more: boolean; indexing: boolean }
+export const search = (q: string, signal?: AbortSignal) => json<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, signal);
+
 export const post = <T>(url: string, body: unknown) =>
   json<T>(url, undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const logout = () => json<void>('/api/logout', undefined, { method: 'POST' });

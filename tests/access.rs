@@ -11,6 +11,7 @@ use tower::ServiceExt;
 
 struct Env {
     _dir: tempfile::TempDir,
+    root: std::path::PathBuf,
     app: axum::Router,
 }
 
@@ -64,6 +65,7 @@ fn setup(extra_server: &str) -> Env {
     );
     let settings = rs_copyparty::config::parse(&cfg, r).unwrap();
     Env {
+        root: dir.path().to_path_buf(),
         _dir: dir,
         app: rs_copyparty::app_with(settings),
     }
@@ -844,4 +846,69 @@ async fn password_shares_unlock_with_a_cookie() {
             .names(),
         ["diary.txt"]
     );
+}
+
+// ---------- P8: search ----------
+
+async fn search(
+    app: &axum::Router,
+    q: &str,
+    who: Option<(&str, &str)>,
+) -> rs_copyparty::search::Results {
+    for _ in 0..200 {
+        let r: rs_copyparty::search::Results =
+            get(app, &format!("/api/search?q={}", q.replace(' ', "+")), who)
+                .await
+                .json();
+        if !r.indexing {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("index never got ready");
+}
+
+#[tokio::test]
+async fn search_finds_names_across_volumes_only_where_you_can_read() {
+    let e = setup("");
+    let paths =
+        |r: rs_copyparty::search::Results| r.hits.into_iter().map(|h| h.path).collect::<Vec<_>>();
+    // Visitors: public root only. The disk folder hidden under the /music mount stays hidden.
+    assert_eq!(paths(search(&e.app, "readme", None).await), ["readme.txt"]);
+    assert!(paths(search(&e.app, "diary", None).await).is_empty());
+    assert!(paths(search(&e.app, "shadowed", None).await).is_empty());
+    // noor reads /private/noor.
+    let noor = Some(("noor", "noor-pw"));
+    assert_eq!(
+        paths(search(&e.app, "DIARY", noor).await),
+        ["private/noor/diary.txt"]
+    );
+    // Words match anywhere in the path; all must match.
+    assert_eq!(
+        paths(search(&e.app, "noor txt", noor).await),
+        ["private/noor/diary.txt"]
+    );
+    assert!(paths(search(&e.app, "noor mp3", noor).await).is_empty());
+
+    // The watcher picks up a new file and a removed one.
+    std::fs::write(e.root.join("share/Photos/eid-moon.jpg"), "x").unwrap();
+    let mut found = false;
+    for _ in 0..100 {
+        if paths(search(&e.app, "eid-moon", None).await) == ["Photos/eid-moon.jpg"] {
+            found = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    }
+    assert!(found, "watcher added the new file");
+    std::fs::remove_file(e.root.join("share/Photos/eid-moon.jpg")).unwrap();
+    let mut gone = false;
+    for _ in 0..100 {
+        if paths(search(&e.app, "eid-moon", None).await).is_empty() {
+            gone = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    }
+    assert!(gone, "watcher removed it");
 }

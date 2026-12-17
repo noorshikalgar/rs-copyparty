@@ -1,13 +1,13 @@
 <script lang="ts">
-  // Ctrl K / "/": filter this folder, jump to any folder seen so far, or run an action.
-  // Full-volume search arrives with the index (P8); the empty-result text says so.
+  // Ctrl K / "/": filter this folder, search every volume (server index), or run an action.
+  // On a share page (no server search) it falls back to folders seen so far.
   import { Search, Folder, LayoutGrid, Sun, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2 } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette } from '../lib/layers.svelte';
   import { kind } from '../lib/format';
-  import { join, baseName, parent } from '../lib/api';
+  import { join, baseName, parent, search, shareId, type SearchResults } from '../lib/api';
   import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout } from '../lib/actions';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
@@ -17,6 +17,31 @@
   let on = $state(0);
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLDivElement>();
+  let found = $state<SearchResults | null>(null);
+  let searching = $state(false);
+  const everywhere = $derived(!shareId && !!app.info?.features.includes('search'));
+
+  // Ask the server ~150 ms after typing stops; drop answers to older queries.
+  $effect(() => {
+    const query = q.trim();
+    if (!palette.open || !everywhere || query.length < 2) {
+      found = null;
+      searching = false;
+      return;
+    }
+    searching = true;
+    const c = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        found = await search(query, c.signal);
+      } catch {
+        found = null;
+      } finally {
+        if (!c.signal.aborted) searching = false;
+      }
+    }, 150);
+    return () => { clearTimeout(t); c.abort(); };
+  });
 
   interface Row { group: string; html: string; sub?: string; icon?: Component<any>; fileKind?: ReturnType<typeof kind>; kbd?: string; score: number; run: () => void }
 
@@ -57,7 +82,15 @@
       const m = match(query, it.name);
       if (m) out.push({ group: 'In this folder', html: m.html, fileKind: kind(it), score: m.score, run: () => (it.kind === 'dir' ? go(join(app.path, it.name)) : (app.selectOnly(i), openPreview(i))) });
     });
-    for (const d of seenDirs) {
+    for (const h of found?.hits ?? []) {
+      if (parent(h.path) === app.path) continue; // already under "In this folder"
+      const m = match(query, h.name) ?? { score: 0, html: esc(h.name) };
+      out.push({
+        group: 'Everywhere', html: m.html, sub: '/' + parent(h.path), fileKind: kind(h), score: m.score,
+        run: () => (h.kind === 'dir' ? go(h.path) : go(parent(h.path), { focus: h.name })),
+      });
+    }
+    for (const d of everywhere ? [] : seenDirs) {
       if (!d || parent(d) === app.path || d === app.path) continue;
       const m = match(query, baseName(d));
       if (m) out.push({ group: 'Folders', html: m.html, sub: '/' + parent(d), icon: Folder, score: m.score, run: () => go(d) });
@@ -65,7 +98,9 @@
     if (!query) out.splice(0, out.length, ...out.filter((r) => r.group === 'In this folder').slice(0, 6));
     const acts: Row[] = ACTIONS.filter((a) => !a.when || a.when()).flatMap((a): Row[] => { const m = match(query, a.label); return m ? [{ group: 'Actions', html: m.html, icon: a.icon, kbd: a.kbd, score: m.score, run: a.run }] : []; });
     const by = (g: string, n: number) => out.filter((r) => r.group === g).sort((a, b) => b.score - a.score).slice(0, n);
-    return query ? [...by('In this folder', 8), ...by('Folders', 6), ...acts.slice(0, 4)] : [...acts, ...by('In this folder', 6)];
+    // Server hits keep the server's order (it ranks across all volumes).
+    const ev = out.filter((r) => r.group === 'Everywhere').slice(0, 12);
+    return query ? [...by('In this folder', 8), ...ev, ...by('Folders', 6), ...acts.slice(0, 4)] : [...acts, ...by('In this folder', 6)];
   });
   const groups = $derived([...new Set(rows.map((r) => r.group))]);
 
@@ -76,8 +111,9 @@
       queueMicrotask(() => input?.focus());
     }
   });
+  // New query → back to the top; late server results don't move the highlight.
   $effect(() => {
-    void rows;
+    void q;
     on = 0;
   });
   $effect(() => {
@@ -103,7 +139,7 @@
   <div class="palette card" role="dialog" aria-modal="true" aria-label="Search and actions" in:pop={{ y: -6 }} out:pop={{ out: true, y: -6 }}>
     <div class="q">
       <Search size={20} strokeWidth={1.75} />
-      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Search this folder, jump to a folder, or run an action"
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder={everywhere ? 'Search all files, or run an action' : 'Search this folder, jump to a folder, or run an action'}
         autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant="pal-{on}" />
       <kbd>Esc</kbd>
     </div>
@@ -122,8 +158,14 @@
         {/each}
       {/each}
       {#if !rows.length}
-        <div class="none">Nothing here matches “{q}”.<br />Search covers this folder and folders you have opened. Searching the whole volume comes with the file index.</div>
+        {#if searching}
+          <div class="none">Searching…</div>
+        {:else}
+          <div class="none">Nothing matches “{q}”.{#if !everywhere}<br />On a shared link, search covers this folder and folders you have opened.{/if}</div>
+        {/if}
       {/if}
+      {#if found?.indexing}<div class="foot">Still indexing files: some may be missing for a minute.</div>
+      {:else if found?.more}<div class="foot">Showing the best matches. Type more to narrow it down.</div>{/if}
     </div>
   </div>
 {/if}
@@ -142,4 +184,5 @@
   .sub { color: var(--text3); font-size: 12.5px; }
   .res :global(mark) { background: none; color: var(--accent); font-weight: 600; }
   .none { padding: 24px; text-align: center; color: var(--text3); line-height: 1.6; }
+  .foot { padding: 8px 12px; font-size: 12.5px; color: var(--text3); border-top: 1px solid var(--line2); }
 </style>
