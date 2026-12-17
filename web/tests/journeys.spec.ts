@@ -426,16 +426,16 @@ test('family member makes a folder: N, a name, Enter; bad names are explained wh
   await page.locator('.rows').focus();
   await page.keyboard.press('n');
   const dlg = page.getByRole('dialog', { name: 'New folder' });
-  await dlg.getByLabel('Folder name').fill('.secret');
+  await dlg.getByLabel('Name').fill('.secret');
   await expect(dlg.getByRole('alert')).toContainText('starting with a dot');
-  await dlg.getByLabel('Folder name').fill('Eid 2027');
+  await dlg.getByLabel('Name').fill('Eid 2027');
   await page.keyboard.press('Enter');
   await expect(dlg).toBeHidden();
   await expect(row(page, 'Eid 2027')).toBeVisible();
   expect(await cursorName(page)).toBe('Eid 2027');
   // Same name again: told plainly, dialog stays open.
   await page.keyboard.press('n');
-  await dlg.getByLabel('Folder name').fill('Eid 2027');
+  await dlg.getByLabel('Name').fill('Eid 2027');
   await page.keyboard.press('Enter');
   await expect(dlg.getByRole('alert')).toContainText('already here');
 });
@@ -470,7 +470,7 @@ test('family member uploads with U and by dropping; a taken name is never overwr
   await expect(tray).toBeHidden();
 });
 
-test('actions not built yet say so instead of failing silently', async ({ page }) => {
+test('owner renames (F2), moves (M), trashes (Del) and undoes (Ctrl Z); others are told why not', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'noor', 'noor-demo');
   await page.locator('.rows').focus();
@@ -478,12 +478,60 @@ test('actions not built yet say so instead of failing silently', async ({ page }
   await page.keyboard.press('Delete');
   // Root: noor may upload but not delete, and is told exactly that.
   await expect(page.locator('.toasts')).toContainText('Your account can’t delete in demo');
-  // Own volume: allowed, just not built yet.
+
   await page.goto('/private/noor/');
   await expect(row(page, 'diary.md')).toBeVisible();
   await page.locator('.rows').focus();
+  // Rename: the name is selected without its extension, so typing replaces just that.
+  await page.keyboard.press('F2');
+  const dlg = page.getByRole('dialog', { name: 'Rename file' });
+  await page.keyboard.type('journal');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  await expect(row(page, 'journal.md')).toBeVisible();
+  expect(await cursorName(page)).toBe('journal.md');
+
+  // Make a folder, then move the file into it.
+  await page.keyboard.press('n');
+  await page.keyboard.type('Old');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'Old')).toBeVisible();
+  await row(page, 'Old').dblclick(); // seen, so the move picker offers it
+  await expect(page).toHaveURL('/private/noor/Old/');
+  await page.keyboard.press('Backspace');
+  await row(page, 'journal.md').click();
+  await page.keyboard.press('m');
+  const mv = page.getByRole('dialog', { name: 'Move to' });
+  await mv.getByRole('combobox').fill('Old');
+  await page.keyboard.press('Enter');
+  await expect(mv).toBeHidden();
+  await expect(page.locator('.toasts')).toContainText('Moved journal.md to Old');
+  await expect(row(page, 'journal.md')).toHaveCount(0);
+
+  // Trash and undo.
+  await row(page, 'Old').click();
   await page.keyboard.press('Delete');
-  await expect(page.locator('.toasts')).toContainText('Deleting arrives in a later version');
+  await expect(page.locator('.toasts')).toContainText('Moved Old to trash');
+  await expect(row(page, 'Old')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(row(page, 'Old')).toBeVisible();
+  await row(page, 'Old').dblclick();
+  await expect(row(page, 'journal.md')).toBeVisible();
+});
+
+test('details panel follows the selection and previews images', async ({ page }) => {
+  await page.goto('/Photos/');
+  const panel = page.getByRole('complementary', { name: 'Details' });
+  await row(page, 'sunset-goa.jpg').click();
+  await expect(panel).toContainText('sunset-goa.jpg');
+  await expect(panel).toContainText('Image · JPG');
+  await expect(panel.locator('img')).toBeVisible();
+  await page.keyboard.press('Control+a');
+  await expect(panel).toContainText('items selected');
+  await page.keyboard.press('i');
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(panel).toBeHidden();
 });
 
 test('sidebar collapses to icons, shows storage on hover, and remembers it', async ({ page }) => {

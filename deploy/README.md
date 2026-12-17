@@ -1,0 +1,30 @@
+# Deploy with Docker / Portainer
+
+## 1. Get the image onto the Docker host
+
+**Build on the host** (needs this repo there):
+
+```
+docker build -t rs-copyparty:0.1.0 .
+```
+
+**Or build here and import**: `docker save rs-copyparty:0.1.0 -o dist/rs-copyparty-0.1.0.tar`,
+then Portainer → Images → Import → pick the `.tar`.
+
+## 2. Config
+
+Put `deploy/rs-copyparty.toml` in the host folder you mount at `/config` (e.g. `/srv/rs-copyparty/rs-copyparty.toml`).
+Set a real password (hash: `docker run --rm -i rs-copyparty:0.1.0 --hash-password`).
+Volume `path`s are paths **inside** the container (`/data`, or more mounts you add).
+
+## 3. Stack
+
+Portainer → Stacks → Add stack → paste `deploy/docker-compose.yml` → change the left side of the volumes → Deploy.
+Open `http://<host>:3923`.
+
+## Notes
+
+- The container runs as uid 1000. For uploads the shared folder must be writable by it (`chown -R 1000:1000 /srv/share`) or set `user:` in the stack.
+- Deleted items go to `.trash` inside each volume (hidden in the UI). Empty it by hand for now.
+- Sign-ins live in memory: restarting the container signs everyone out.
+- Health check: `GET /api/info`.

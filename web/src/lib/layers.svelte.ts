@@ -77,7 +77,16 @@ export const preview = $state({ index: -1, originX: 0, originY: 0 });
 export const palette = $state({ open: false });
 /** Sign-in dialog. `reason` says what the user was trying to reach, if anything. */
 export const signin = $state({ open: false, reason: '' });
-export const newFolder = $state({ open: false });
+/** Name dialog (New folder, Rename): `run` does the work and throws an Error whose message is shown. */
+export const nameDlg = $state({
+  open: false,
+  title: '',
+  icon: null as unknown as Component<any>,
+  value: '',
+  ok: 'Save',
+  run: (async () => {}) as (name: string) => Promise<void>,
+});
+export const moveDlg = $state({ open: false, paths: [] as string[] });
 export const player = $state({
   track: null as { path: string; name: string } | null,
   queue: [] as { path: string; name: string }[],

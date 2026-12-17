@@ -1,0 +1,29 @@
+# rs-copyparty: one static binary with the web UI inside, on Alpine.
+# Build: docker build -t rs-copyparty:0.1.0 .
+
+FROM node:22-alpine AS web
+WORKDIR /web
+RUN npm install -g pnpm@12 --silent
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
+COPY web/ ./
+RUN pnpm exec vite build
+
+FROM rust:1-alpine AS server
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY src ./src
+COPY --from=web /web/dist ./web/dist
+RUN cargo build --release --locked
+
+FROM alpine:3
+RUN adduser -D -H -u 1000 rcp && mkdir -p /data /config && chown rcp:rcp /data /config
+COPY --from=server /src/target/release/rs-copyparty /usr/local/bin/rs-copyparty
+USER rcp
+# Without a config: /data is shared read-only with everyone. With RCP_CONFIG: users, groups, volumes.
+ENV RCP_PATH=/data
+EXPOSE 3923
+VOLUME ["/data", "/config"]
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO /dev/null http://127.0.0.1:3923/api/info || exit 1
+ENTRYPOINT ["rs-copyparty"]

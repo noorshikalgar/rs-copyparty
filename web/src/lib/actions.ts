@@ -1,8 +1,8 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info } from '@lucide/svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
-import { openMenu, toast, preview, player, signin, newFolder, type MenuItem } from './layers.svelte';
+import { openMenu, toast, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import { kind } from './format';
@@ -36,16 +36,76 @@ export function pickFiles() {
 }
 export function startNewFolder() {
   if (app.readOnly) return readOnlyToast('you can’t make folders here');
-  newFolder.open = true;
+  Object.assign(nameDlg, {
+    open: true, title: 'New folder', icon: FolderPlus, value: '', ok: 'Create',
+    run: async (name: string) => {
+      await api.post('/api/mkdir', { dir: app.path, name });
+      await refresh(name, true);
+    },
+  });
 }
-export function tryDelete() {
-  readOnlyToast('nothing was deleted', whyDelete() ?? 'Deleting arrives in a later version');
-}
+
+const paths = () => app.targets().map((x) => api.join(app.path, x.name));
+
 export function tryRename() {
-  readOnlyToast('names can’t be changed', whyMove() ?? 'Renaming arrives in a later version');
+  const why = whyMove();
+  if (why) return readOnlyToast('names can’t be changed', why);
+  const t = app.targets();
+  if (t.length !== 1) return toast('Pick one item to rename.', { icon: Pencil });
+  const it = t[0];
+  Object.assign(nameDlg, {
+    open: true, title: `Rename ${it.kind === 'dir' ? 'folder' : 'file'}`, icon: Pencil, value: it.name, ok: 'Rename',
+    run: async (name: string) => {
+      const r = await api.post<{ name: string }>('/api/rename', { path: api.join(app.path, it.name), name });
+      await refresh(r.name, true);
+    },
+  });
 }
+
 export function tryMove() {
-  readOnlyToast('nothing can be moved', whyMove() ?? 'Moving arrives in a later version');
+  const why = whyMove();
+  if (why) return readOnlyToast('nothing can be moved', why);
+  const p = paths();
+  if (!p.length) return;
+  moveDlg.paths = p;
+  moveDlg.open = true;
+}
+
+export async function moveTo(from: string[], to: string) {
+  await api.post('/api/move', { paths: from, to });
+  const n = from.length;
+  await refresh(undefined, false);
+  toast(`Moved ${n === 1 ? from[0].split('/').pop() : `${n} items`} to ${to.split('/').pop() || app.rootName}`, {
+    icon: FolderInput, kind: 'ok',
+    action: { label: 'Open', run: () => go(to) },
+  });
+}
+
+export async function tryDelete() {
+  const why = whyDelete();
+  if (why) return readOnlyToast('nothing was deleted', why);
+  const p = paths();
+  if (!p.length) return;
+  const dir = app.path;
+  const keep = app.cur;
+  try {
+    const r = await api.post<{ ids: string[] }>('/api/delete', { paths: p });
+    await refresh(undefined, false);
+    app.selectOnly(Math.min(keep, app.items.length - 1));
+    toast(`Moved ${p.length === 1 ? p[0].split('/').pop() : `${p.length} items`} to trash`, {
+      icon: Trash2, ms: 8000,
+      action: {
+        label: 'Undo', kbd: 'Ctrl Z',
+        run: async () => {
+          await api.post('/api/restore', { dir, ids: r.ids });
+          if (app.path === dir) await refresh(p[0].split('/').pop(), true);
+          toast('Restored', { icon: Trash2, kind: 'ok' });
+        },
+      },
+    });
+  } catch (e) {
+    toast((e as Error).message, { icon: Trash2, kind: 'warn' });
+  }
 }
 
 export function openSignIn(reason = '') {
@@ -108,6 +168,11 @@ export function toggleRail() {
   app.savePrefs();
 }
 
+export function toggleDetails() {
+  app.details = !app.details;
+  app.savePrefs();
+}
+
 export function toggleLayout() {
   app.layout = app.layout === 'flat' ? 'islands' : 'flat';
   app.savePrefs();
@@ -132,10 +197,11 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
     items.push({ label: 'Download', icon: Download, kbd: 'D', run: downloadTargets });
   }
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
+  items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });
   items.push({ sep: true });
-  if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv });
-  items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv });
-  items.push({ label: 'Move to trash', icon: Trash2, kbd: 'Del', danger: !del, disabled: !!del, why: del });
+  if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv, run: tryRename });
+  items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv, run: tryMove });
+  items.push({ label: 'Move to trash', icon: Trash2, kbd: 'Del', danger: !del, disabled: !!del, why: del, run: () => void tryDelete() });
   openMenu(items, x, y, opts);
 }
 

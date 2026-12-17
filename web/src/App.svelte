@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { Lock } from '@lucide/svelte';
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
-  import { menu, palette, preview, signin, newFolder } from './lib/layers.svelte';
+  import { menu, palette, preview, signin, nameDlg, moveDlg } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
   import { enqueue, onUploaded, uploads } from './lib/upload.svelte';
-  import { toast } from './lib/layers.svelte';
+  import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
   import { fade } from './lib/motion';
   import Rail from './components/Rail.svelte';
@@ -20,7 +20,9 @@
   import Palette from './components/Palette.svelte';
   import Player from './components/Player.svelte';
   import SignIn from './components/SignIn.svelte';
-  import NewFolder from './components/NewFolder.svelte';
+  import NameDialog from './components/NameDialog.svelte';
+  import MoveDialog from './components/MoveDialog.svelte';
+  import Details from './components/Details.svelte';
   import UploadTray from './components/UploadTray.svelte';
 
   let list = $state<ReturnType<typeof FileList>>();
@@ -82,7 +84,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0 || signin.open || newFolder.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -93,6 +95,12 @@
     if (mod && lower === 'c') {
       if (window.getSelection()?.toString()) return; // the user is copying text: leave it alone
       e.preventDefault(); copyLinks(); return;
+    }
+    if (mod && lower === 'z') {
+      // Undo the latest undoable action (its toast says so).
+      const t = [...toasts].reverse().find((x) => x.action?.label === 'Undo');
+      if (t) { e.preventDefault(); dismiss(t.id); t.action!.run(); }
+      return;
     }
     if (mod || e.altKey) return;
     // While a folder is loading, the rows on screen belong to the previous folder: don't act on them.
@@ -125,13 +133,14 @@
       case 'Backspace': e.preventDefault(); return up();
       case 'Escape': app.sel.clear(); return;
       case '/': e.preventDefault(); palette.open = true; return;
-      case 'Delete': return tryDelete();
+      case 'Delete': return void tryDelete();
       case 'F2': e.preventDefault(); return tryRename();
       case 'ContextMenu': break;
       default:
         switch (lower) {
           case 'g': return toggleView();
           case '[': return toggleRail();
+          case 'i': return toggleDetails();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
           case 'u': return pickFiles();
@@ -215,7 +224,10 @@
   <Rail onTheme={toggleTheme} theme={resolved} />
   <main class="sheet">
     <Header />
-    <FileList bind:this={list} />
+    <div class="body">
+      <div class="files"><FileList bind:this={list} /></div>
+      {#if app.details}<Details />{/if}
+    </div>
     <StatusBar />
   </main>
 </div>
@@ -224,7 +236,8 @@
 <Preview onClose={closePreview} />
 <Palette onTheme={toggleTheme} onSystemTheme={systemTheme} onClose={() => list?.focus()} />
 <SignIn onClose={() => list?.focus()} />
-<NewFolder onClose={() => list?.focus()} />
+<NameDialog onClose={() => list?.focus()} />
+<MoveDialog onClose={() => list?.focus()} />
 <UploadTray />
 <Player />
 <Toasts />
@@ -250,13 +263,15 @@
   .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100%; transition: grid-template-columns 160ms cubic-bezier(0.2, 0, 0, 1); }
   .app.mini { grid-template-columns: 56px minmax(0, 1fr); }
   /* Islands: sidebar and files float as rounded cards on the background, with a gap between them. */
-  .app.islands { padding: 8px; gap: 8px; background: var(--bg); }
-  .app.islands.mini { grid-template-columns: 56px minmax(0, 1fr); }
-  .app.islands > :global(.rail), .app.islands > .sheet { border: 1px solid var(--line); border-radius: var(--r4); background: var(--surface); overflow: hidden; }
-  .app.islands > :global(.rail) { overflow-y: auto; }
+  /* Islands: the sidebar sits flat in the background; only the files view floats, up front, as a rounded card. */
+  .app.islands { background: var(--bg); }
+  .app.islands > :global(.rail) { border-right: 0; background: var(--bg); }
+  .app.islands > .sheet { margin: 8px 8px 8px 0; border: 1px solid var(--line); border-radius: var(--r4); overflow: hidden; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); }
   @media (prefers-reduced-motion: reduce) { .app { transition: none; } }
   .sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); }
-  .sheet > :global(.rows) { flex: 1; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .files { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .files > :global(.rows) { flex: 1; }
   .drop { position: fixed; inset: 8px; border: 2px dashed var(--accent); border-radius: var(--r4); background: var(--accent-soft); display: grid; place-items: center; z-index: 85; pointer-events: none; }
   .drop.ro { border-color: var(--warn); background: rgba(233, 180, 76, 0.08); }
   .drop.ro :global(svg) { color: var(--warn); }

@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { FolderPlus, CircleAlert } from '@lucide/svelte';
-  import { newFolder } from '../lib/layers.svelte';
-  import { app, refresh } from '../lib/state.svelte';
-  import { ApiError } from '../lib/api';
+  // One dialog for naming things: New folder and Rename. The caller passes what to do with the name.
+  import { CircleAlert } from '@lucide/svelte';
+  import { nameDlg } from '../lib/layers.svelte';
   import { pop, fade } from '../lib/motion';
 
   let { onClose }: { onClose: () => void } = $props();
@@ -13,11 +12,16 @@
   const BAD = /[\\/<>:"|?*\x00-\x1f]/;
 
   $effect(() => {
-    if (newFolder.open) {
-      name = '';
+    if (nameDlg.open) {
+      name = nameDlg.value;
       error = '';
       busy = false;
-      queueMicrotask(() => input?.focus());
+      // Rename selects the name without its extension, like a file manager.
+      queueMicrotask(() => {
+        input?.focus();
+        const dot = name.lastIndexOf('.');
+        input?.setSelectionRange(0, nameDlg.value && dot > 0 ? dot : name.length);
+      });
     }
   });
   // Explain a bad name while typing, before the server has to.
@@ -27,28 +31,24 @@
 
   function close() {
     if (busy) return;
-    newFolder.open = false;
+    nameDlg.open = false;
     onClose();
   }
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     const n = name.trim();
-    if (!n) return void (error = 'Type a name for the folder.');
+    if (!n) return void (error = 'Type a name.');
+    if (n === nameDlg.value) return close();
     if (hint) return void (error = hint);
     busy = true;
     try {
-      const res = await fetch('/api/mkdir', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dir: app.path, name: n }) });
-      if (!res.ok) {
-        const b = await res.json().catch(() => ({}));
-        throw new ApiError(res.status, b.code ?? 'http', b.error ?? 'Couldn’t make the folder.');
-      }
+      await nameDlg.run(n);
       busy = false;
-      newFolder.open = false;
-      await refresh(n, true);
+      nameDlg.open = false;
       onClose();
     } catch (err) {
       busy = false;
-      error = (err as ApiError).status === 0 || (err as Error).name === 'TypeError' ? 'Can’t reach the server.' : (err as Error).message;
+      error = (err as Error).message;
       input?.select();
     }
   }
@@ -58,17 +58,17 @@
   }
 </script>
 
-{#if newFolder.open}
+{#if nameDlg.open}
   <div class="scrim" onclick={close} role="presentation" in:fade out:fade={{ out: true }}></div>
   <div class="dlg card" role="dialog" aria-modal="true" aria-labelledby="nf-h" tabindex="-1" onkeydown={key} in:pop={{ y: 8 }} out:pop={{ out: true, y: 8 }}>
     <form onsubmit={submit} novalidate>
-      <h2 id="nf-h"><FolderPlus size={18} strokeWidth={1.75} />New folder</h2>
-      <input bind:this={input} bind:value={name} aria-label="Folder name" placeholder="Folder name" spellcheck="false" autocomplete="off"
+      <h2 id="nf-h"><nameDlg.icon size={18} strokeWidth={1.75} />{nameDlg.title}</h2>
+      <input bind:this={input} bind:value={name} aria-label="Name" placeholder="Name" spellcheck="false" autocomplete="off"
         aria-invalid={!!(error || hint)} aria-describedby="nf-err" disabled={busy} oninput={() => (error = '')} />
       <div class="err" id="nf-err" role="alert">{#if error || hint}<span><CircleAlert size={14} strokeWidth={2} />{error || hint}</span>{/if}</div>
       <div class="row">
         <button type="button" class="btn" onclick={close}>Cancel</button>
-        <button type="submit" class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create'}</button>
+        <button type="submit" class="btn primary" disabled={busy}>{busy ? 'Saving…' : nameDlg.ok}</button>
       </div>
     </form>
   </div>

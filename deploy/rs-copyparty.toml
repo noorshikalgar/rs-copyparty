@@ -1,0 +1,13 @@
+# Copy to the /config volume as rs-copyparty.toml. Full reference: docs/config.md.
+# Passwords: run `docker run --rm -i rs-copyparty:0.1.0 --hash-password` and paste the $argon2id$… line.
+
+[users]
+admin = "CHANGE-ME"   # plain text works but logs a warning; prefer a hash
+
+[groups]
+family = ["admin"]
+
+[[volume]]
+url = "/"
+path = "/data"
+access = { read = ["@acct"], rw = ["@family"], all = ["admin"] }

@@ -95,7 +95,7 @@ fn token() -> String {
 }
 
 /// "photo.jpg" → "photo (1).jpg", skipping names on disk and names other uploads have reserved.
-fn free_name(dir: &Path, want: &str, reserved: &[&str]) -> String {
+pub fn free_name(dir: &Path, want: &str, reserved: &[&str]) -> String {
     let taken = |n: &str| dir.join(n).exists() || reserved.contains(&n);
     if !taken(want) {
         return want.to_string();

@@ -8,13 +8,13 @@ use tracing_subscriber::EnvFilter;
 #[command(version, about = "Serve folders over HTTP with a calm web UI")]
 struct Cli {
     /// Folder to serve read-only to everyone (ignored when --config is given).
-    #[arg(default_value = ".")]
+    #[arg(default_value = ".", env = "RCP_PATH")]
     path: PathBuf,
     /// Config file with users, groups and volumes (see docs/config.md).
-    #[arg(short, long)]
+    #[arg(short, long, env = "RCP_CONFIG")]
     config: Option<PathBuf>,
     /// Port to listen on [default: 3923, or the config's server.port].
-    #[arg(short, long)]
+    #[arg(short, long, env = "RCP_PORT")]
     port: Option<u16>,
     /// Address to bind [default: 0.0.0.0, or the config's server.bind].
     #[arg(short, long)]
