@@ -2,6 +2,17 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-22 (full-window file viewer)
+- `web/src/viewer/`: `Viewer` = frame, `FileView` picks the view, one lazy component per kind. A view hangs its buttons/keys into the frame via `bar.svelte.ts`.
+- Libraries: Video.js 10 (neutral skin), PDF.js (legacy build for older phones), highlight.js, markdown-it, docx-preview. Image zoom, CSV and zip are ours.
+  All lazy; the first page load did not grow. PDF.js fonts/cmaps/wasm go to `assets/pdfjs-<version>/` (Vite plugin). Dist is 6.3 MB.
+- Zip: the browser reads the list at the end of the zip with range requests (zip64 too). No server code, so the normal access rules apply. Read-only. Unpacking stops at the size the list promised.
+- Never run uploaded content: HTML is shown as code, SVG only as `<img>`, Markdown has HTML off and remote pictures become links, Word is cleaned and sits in a shadow root, PDF scripts off.
+- Opening adds a history entry (`{viewer: true}`), so Back closes the viewer. `preview.name`, not an index: the list may be re-sorted under it.
+- `/api/thumb` got `s=2048` and TIFF: that is how HEIC/TIFF are shown. `thumbUrl` used to send video/HEIC thumbnails the whole file: fixed.
+- Status bar no longer pushes a phone page wider than the screen when something is selected.
+- Not tested: a real iPhone photo at 2048, real iOS Safari, very complex Word files.
+
 ## 2026-12-22 (small fixes: tab, disks, sign-in prompt, phone docs, CI)
 - Tab: logo as favicon (`web/public/icon.svg`, same file as the site's), title is "Folder | rs-copyparty".
 - Move across disks/mounts (`src/across.rs`): copy to hidden `.move.<id>.part`, real name, hide the original, compare, remove it.

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Folder, File, FileText, Image, Music, Video, Archive, FileCode } from '@lucide/svelte';
+  import { Folder, File, FileText, Image, Music, Video, Archive, FileCode, FileType } from '@lucide/svelte';
   import type { FileKind } from '../lib/format';
 
   let { kind, size = 16 }: { kind: FileKind; size?: number } = $props();
-  const MAP = { dir: Folder, image: Image, audio: Music, video: Video, archive: Archive, code: FileCode, text: FileText, pdf: FileText, file: File };
+  const MAP = { dir: Folder, image: Image, audio: Music, video: Video, archive: Archive, code: FileCode, text: FileText, pdf: FileText, doc: FileText, font: FileType, file: File };
   const Icon = $derived(MAP[kind]);
 </script>
 

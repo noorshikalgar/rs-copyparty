@@ -46,7 +46,8 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 
 | | |
 |---|---|
-| 🗂️ **Browse** | List or photo grid, thumbnails (images, video, HEIC), details panel, full-screen preview |
+| 🗂️ **Browse** | List or photo grid, thumbnails (images, video, HEIC), details panel |
+| 👁️ **Open files** | Full-window viewer: photos with zoom, video with subtitles, PDF with search, code, Markdown, CSV, Word, and what's inside a zip |
 | 🔐 **Accounts & volumes** | Users, groups and per-folder rights (read, write, move, delete, get-only, admin) in one TOML file |
 | ⬆️ **Uploads that resume** | Files and whole folders by drag and drop; they carry on after a dropped connection or a restart; same bytes are skipped |
 | ✂️ **Organise** | New folder, rename, move, delete to a trash with Undo |
@@ -96,6 +97,9 @@ resumable uploads), none of its code. Not a fork and not affiliated. If you need
 Built with [Rust](https://www.rust-lang.org), [axum](https://github.com/tokio-rs/axum), [tokio](https://tokio.rs),
 [dav-server](https://github.com/messense/dav-server-rs), [image](https://github.com/image-rs/image),
 [Svelte](https://svelte.dev), [Vite](https://vite.dev) and [Lucide](https://lucide.dev) icons.
+The file viewer uses [Video.js](https://videojs.org), [PDF.js](https://mozilla.github.io/pdf.js/),
+[highlight.js](https://highlightjs.org), [markdown-it](https://github.com/markdown-it/markdown-it) and
+[docx-preview](https://github.com/VolodymyrBaydalka/docxjs).
 
 Developed with [Claude Code](https://claude.com/claude-code).
 

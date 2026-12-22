@@ -13,7 +13,7 @@
   const path = $derived(it ? join(app.path, it.name) : '');
   const ext = $derived(it?.kind === 'file' && it.name.includes('.') ? it.name.split('.').pop()!.toUpperCase() : '');
   let broken = $state('');
-  const KIND = { dir: 'Folder', image: 'Image', audio: 'Audio', video: 'Video', archive: 'Archive', code: 'Code', text: 'Text', pdf: 'PDF', file: 'File' };
+  const KIND = { dir: 'Folder', image: 'Image', audio: 'Audio', video: 'Video', archive: 'Archive', code: 'Code', text: 'Text', pdf: 'PDF', doc: 'Word document', font: 'Font', file: 'File' };
 </script>
 
 <aside class="details" aria-label="Details">

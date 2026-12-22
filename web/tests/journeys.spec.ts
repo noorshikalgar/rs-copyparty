@@ -97,14 +97,220 @@ test('J2 preview: open an image, step with arrows, close with Esc, focus comes b
   expect(await cursorName(page)).toBe('sunset-goa.jpg');
 });
 
-test('J2 preview: big text shows the first part and says so', async ({ page }) => {
+const SAMPLES = '/Deep/samples/';
+const openSample = async (p: Page, name: string) => {
+  await row(p, name).dblclick();
+  await expect(p.locator('.viewer .title')).toContainText(name);
+  return p.locator('.viewer');
+};
+const closed = (p: Page) => expect(p.locator('.viewer')).toHaveCount(0);
+
+test('viewer: fills the whole window; Back closes it and stays in the folder', async ({ page }) => {
   await page.goto('/');
-  await row(page, 'big-log.txt').dblclick();
-  const dlg = page.getByRole('dialog');
-  await expect(dlg.locator('pre')).toContainText('line 0: the quick brown fox');
-  await expect(dlg).toContainText('Showing the first 256 KB of 661 KB');
-  await dlg.getByRole('button', { name: 'Close' }).click();
-  await expect(dlg).toHaveCount(0);
+  await row(page, 'Deep').dblclick();
+  await row(page, 'samples').dblclick();
+  const v = await openSample(page, 'main.rs');
+  await expect.poll(() => v.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })).toEqual([0, 0, 1280, 800]);
+  await page.goBack();
+  await closed(page);
+  await expect(page).toHaveURL(SAMPLES);
+  // Closing by key leaves no extra step in the history either.
+  await openSample(page, 'main.rs');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await expect.poll(() => page.evaluate(() => history.state)).toBeNull();
+  await page.goBack();
+  await expect(page).toHaveURL('/Deep/');
+});
+
+test('viewer: long text comes in parts, code has line numbers and colours', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const v = await openSample(page, 'server.log');
+  await expect(v).toContainText('Showing the first 1.0 MB of 3.2 MB');
+  const before = await v.locator('.ln').count();
+  await v.getByRole('button', { name: 'Show more' }).click();
+  await expect.poll(() => v.locator('.ln').count()).toBeGreaterThan(before * 2);
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'main.rs');
+  await expect(v.locator('.ln')).toHaveCount(8);
+  await expect(v.locator('.hljs-keyword').first()).toHaveText('fn');
+  // A comment over two lines keeps its colour on both.
+  await expect(v.locator('.ln').nth(1).locator('.hljs-comment')).toContainText('over two lines');
+});
+
+test('viewer: pictures zoom at the mouse and never leave the window', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const v = await openSample(page, 'huge.jpg');
+  const pct = v.locator('.pct');
+  await expect(pct).toHaveText('19 %');
+  await page.keyboard.press('1');
+  await expect(pct).toHaveText('100 %');
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(1200, 700, { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.move(100, 200);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 200);
+  await expect(pct).toHaveText('19 %');
+  await page.mouse.dblclick(640, 400);
+  await expect(pct).toHaveText('100 %');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  // A TIFF, which browsers can't show: the server sends a picture they can.
+  await openSample(page, 'scan.tif');
+  await expect.poll(() => v.locator('.pic img').last().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1600);
+});
+
+test('viewer: video plays in its player, with keys and the subtitles next to it', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const v = await openSample(page, 'walk.mp4');
+  const video = v.locator('video');
+  const paused = () => video.evaluate((x: HTMLVideoElement) => x.paused);
+  await expect.poll(() => video.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(0.1);
+  await page.keyboard.press('Space');
+  await expect.poll(paused).toBe(true);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => video.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(5);
+  expect(await video.evaluate((x: HTMLVideoElement) => [...x.textTracks].map((t) => t.label))).toEqual(['English']);
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(v.locator('.title')).toContainText('walk.en.srt');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'old-camera.avi');
+  await expect(v).toContainText('This video can’t play in the browser');
+  await expect(v.getByRole('button', { name: 'Download' }).last()).toBeVisible();
+});
+
+test('viewer: PDF shows pages, finds words and jumps to a page', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const v = await openSample(page, 'manual.pdf');
+  await expect(v.locator('.textLayer').first()).toContainText('Boiler manual, part 1');
+  await page.keyboard.press('Control+f');
+  await page.keyboard.type('part 7');
+  await expect(v.locator('.find')).toContainText('1 of 1');
+  await expect(v.getByLabel('Page number')).toHaveValue('7');
+  await page.keyboard.type('zzz');
+  await expect(v.locator('.find')).toContainText('Not found');
+  // Escape closes the search first, then the file.
+  await page.keyboard.press('Escape');
+  await expect(v.locator('.find')).toHaveCount(0);
+  await v.getByLabel('Page number').fill('12');
+  await page.keyboard.press('Enter');
+  await expect(v.locator('.page[data-page-number="12"] .textLayer')).toContainText('part 12');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  // A locked one asks, and says when the password is wrong.
+  await openSample(page, 'payslip.pdf');
+  await expect(v.getByLabel('Password of this PDF')).toBeFocused();
+  await page.keyboard.type('nope');
+  await page.keyboard.press('Enter');
+  await expect(v.getByRole('alert')).toHaveText('That password isn’t right.');
+  await v.getByLabel('Password of this PDF').fill('open-demo');
+  await page.keyboard.press('Enter');
+  await expect(v.locator('.textLayer')).toContainText('Payslip December');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'broken.pdf');
+  await expect(v).toContainText('The file is damaged, or it isn’t really a PDF.');
+});
+
+test('viewer: Markdown, tables, Word and plain files show as they are meant, and nothing inside them runs', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const out: string[] = [];
+  page.on('request', (r) => new URL(r.url()).hostname !== '127.0.0.1' && !/^(blob|data):/.test(r.url()) && out.push(r.url()));
+  const v = page.locator('.viewer');
+  const see = async (name: string, look: () => Promise<void>) => {
+    await openSample(page, name);
+    await look();
+    await page.keyboard.press('Escape');
+    await closed(page);
+  };
+  await see('trip.md', async () => {
+    await expect(v.locator('h1')).toHaveText('Trip to Goa');
+    await expect(v.getByRole('link', { name: 'packing list' })).toHaveAttribute('href', '/Deep/samples/packing.txt');
+    await expect(v.locator('article img')).toHaveCount(1);
+    await page.keyboard.press('s');
+    await expect(v.locator('pre')).toContainText('# Trip to Goa');
+  });
+  await see('spending.csv', async () => {
+    await expect(v.locator('tbody tr').first()).toContainText('Fresh, Fruit & Co');
+    await expect(v.locator('tbody tr').nth(1)).toContainText('said "warm" bread');
+  });
+  await see('agreement.docx', async () => expect(v.locator('section.docx')).toContainText('Rent agreement'));
+  await see('page.html', async () => expect(v.locator('pre')).toContainText('<script>'));
+  await see('badge.svg', async () => expect(v.locator('.pic img')).toBeVisible());
+  await see('old-windows.txt', async () => expect(v.locator('pre')).toContainText('Café menu'));
+  await see('wide.txt', async () => expect(v.locator('pre')).toContainText('Grüße'));
+  await see('LICENSE', async () => expect(v.locator('pre')).toContainText('MIT License'));
+  await see('empty.txt', async () => expect(v).toContainText('This file is empty.'));
+  await see('firmware.bin', async () => expect(v).toContainText('No preview for this kind of file'));
+  await see('broken.jpg', async () => expect(v).toContainText('This image can’t be shown'));
+  expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  expect(out).toEqual([]);
+});
+
+test('viewer: looks inside a zip without unpacking it', async ({ page }) => {
+  await page.goto(SAMPLES);
+  const v = await openSample(page, 'holiday.zip');
+  const inside = (n: string) => v.locator('.zr', { hasText: n });
+  await expect(v).toContainText('9 files');
+  // A name that tries to climb out of the zip is only a name.
+  await expect(inside('escape.txt')).toBeVisible();
+  await inside('Photos').click();
+  await inside('2026').click();
+  await inside('notes.md').click();
+  await expect(v.locator('h1')).toHaveText('Inside');
+  const dl = page.waitForEvent('download');
+  await v.getByRole('button', { name: 'Save this file' }).click();
+  expect((await dl).suggestedFilename()).toBe('notes.md');
+  // Escape: back to the list, one folder up, another, then out.
+  await page.keyboard.press('Escape');
+  await expect(inside('notes.md')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(inside('2026')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await inside('docs').click();
+  await inside('manual.pdf').click();
+  await expect(v.locator('.textLayer')).toContainText('Small manual');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'locked.zip');
+  await inside('secret.txt').click();
+  await expect(v).toContainText('This file is locked with a password.');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'many.zip');
+  await expect(v).toContainText('70,000 files');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'broken.zip');
+  await expect(v).toContainText('This zip is damaged or not complete.');
+  await page.keyboard.press('Escape');
+  await closed(page);
+  await openSample(page, 'nothing.zip');
+  await expect(v).toContainText('This zip is empty');
+});
+
+test('viewer on a phone: nothing is cut off, the buttons are big enough', async ({ browser }) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const page = await c.newPage();
+  await page.goto(SAMPLES);
+  for (const f of ['manual.pdf', 'huge.jpg', 'holiday.zip', 'main.rs']) {
+    const v = await openSample(page, f);
+    if (f === 'manual.pdf') await expect(v.getByLabel('Page number')).toBeVisible();
+    // Polled: it grows into place for a moment.
+    const bad = () => v.evaluate((e) =>
+      [...e.querySelectorAll('button.btn')].filter((b) => (b as HTMLElement).offsetParent).map((b) => [b.getAttribute('aria-label') ?? b.textContent, b.getBoundingClientRect()] as const)
+        .filter(([, r]) => r.left < 0 || r.right > innerWidth || innerWidth > 390 || r.bottom > innerHeight || r.width < 40 || r.height < 44).map(([n]) => n));
+    await expect.poll(bad, f).toEqual([]);
+    await v.getByRole('button', { name: 'Close' }).tap();
+    await closed(page);
+  }
+  await c.close();
 });
 
 test('J2 download a file by key, by row button and from the menu', async ({ page }) => {

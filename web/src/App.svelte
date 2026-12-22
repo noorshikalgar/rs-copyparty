@@ -16,7 +16,7 @@
   import ContextMenu from './components/ContextMenu.svelte';
   import Tooltip from './components/Tooltip.svelte';
   import Toasts from './components/Toasts.svelte';
-  import Preview from './components/Preview.svelte';
+  import Viewer from './viewer/Viewer.svelte';
   import Palette from './components/Palette.svelte';
   import Player from './components/Player.svelte';
   import SignIn from './components/SignIn.svelte';
@@ -84,7 +84,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.index >= 0 || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open || settings.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open || settings.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -123,13 +123,13 @@
         const it = app.items[app.cur];
         if (!it) return;
         if (it.kind === 'dir') return void go(join(app.path, it.name));
-        return openPreview(app.cur, list?.rowRect(app.cur));
+        return openPreview(app.cur);
       }
       case ' ': {
         e.preventDefault();
         const it = app.items[app.cur];
         if (it?.kind === 'dir') return void go(join(app.path, it.name));
-        return openPreview(app.cur, list?.rowRect(app.cur));
+        return openPreview(app.cur);
       }
       case 'Backspace': e.preventDefault(); return up();
       case 'Escape': app.sel.clear(); return;
@@ -160,8 +160,15 @@
     }
   }
 
+  let skipPop = false;
   function closePreview() {
-    preview.index = -1;
+    if (preview.name === null) return;
+    preview.name = null;
+    // Opening it added a history entry (so a phone's Back button closes it): take that away again.
+    if (history.state?.viewer) {
+      skipPop = true;
+      history.back();
+    }
     list?.focus();
   }
 
@@ -214,7 +221,15 @@
 
   onMount(() => {
     sysLight.addEventListener('change', (e) => (sys = e.matches ? 'light' : 'dark'));
-    const pop = () => go(pathFromLocation(), { push: false });
+    const pop = () => {
+      if (skipPop) return void (skipPop = false);
+      if (preview.name !== null) {
+        preview.name = null;
+        list?.focus();
+        return;
+      }
+      void go(pathFromLocation(), { push: false });
+    };
     addEventListener('popstate', pop);
     loadInfo();
     go(pathFromLocation(), { push: false }).then(() => list?.focus());
@@ -248,7 +263,7 @@
 {/if}
 
 <ContextMenu />
-<Preview onClose={closePreview} />
+<Viewer onClose={closePreview} />
 <Palette onClose={() => list?.focus()} />
 <SignIn onClose={() => list?.focus()} />
 <NameDialog onClose={() => list?.focus()} />

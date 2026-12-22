@@ -76,7 +76,8 @@ export function dismiss(id: number) {
 }
 
 // ----- preview / palette / player -----
-export const preview = $state({ index: -1, originX: 0, originY: 0 });
+/** The open file, by name: the list may be re-sorted or refreshed while it is open. */
+export const preview = $state({ name: null as string | null });
 export const palette = $state({ open: false });
 /** Sign-in dialog. `reason` says what the user was trying to reach, if anything. */
 export const signin = $state({ open: false, reason: '' });

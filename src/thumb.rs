@@ -1,4 +1,4 @@
-//! GET /api/thumb?path=<file>&s=<320|640>&m=<modified>: a small preview of an image.
+//! GET /api/thumb?path=<file>&s=<320|640|2048>&m=<modified>: a small preview of an image.
 //!
 //! - JPEG for opaque images, PNG when the image has transparency. Phone photos are turned upright (EXIF).
 //! - Cached on disk under RCP_CACHE (default: the OS temp folder), keyed by path, size, date and length,
@@ -23,9 +23,12 @@ use tokio::sync::Semaphore;
 use super::{AppState, blocking, denied, identify, perms_at};
 use crate::{error::ApiError, paths, vfs::normalize};
 
-pub const SIZES: [u32; 2] = [320, 640];
+/// 2048 is for the viewer: photo formats browsers can't show themselves (HEIC, TIFF).
+pub const SIZES: [u32; 3] = [320, 640, 2048];
 const MAX_BYTES: u64 = 80 * 1024 * 1024;
-const EXTS: [&str; 7] = ["jpg", "jpeg", "png", "gif", "webp", "bmp", "jfif"];
+const EXTS: [&str; 9] = [
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "jfif", "tif", "tiff",
+];
 
 pub struct Thumbs {
     dir: Option<PathBuf>,
@@ -279,7 +282,7 @@ mod tests {
     #[test]
     fn kinds() {
         assert!(super::supported("a/IMG_1.JPG"));
-        assert!(super::supported("x.webp"));
+        assert!(super::supported("x.webp") && super::supported("scan.TIFF"));
         assert!(!super::supported("movie.mp4"));
         assert!(!super::supported("noext"));
     }

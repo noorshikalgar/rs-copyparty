@@ -165,14 +165,12 @@ export async function signedIn() {
   toast(`Signed in as ${app.user}`, { icon: LogIn, kind: 'ok' });
 }
 
-export function openPreview(i: number, from?: DOMRect) {
+export function openPreview(i: number) {
   const it = app.items[i];
   if (!it || it.kind === 'dir') return;
   if (kind(it) === 'audio') return playFrom(i);
   app.selectOnly(i);
-  preview.originX = from ? from.left + 48 : innerWidth / 2;
-  preview.originY = from ? from.top + from.height / 2 : innerHeight / 2;
-  preview.index = i;
+  preview.name = it.name;
 }
 
 export function playFrom(i: number) {
