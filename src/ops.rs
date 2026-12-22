@@ -244,6 +244,30 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
     .await
 }
 
+/// Before a file is written over: put a copy of it in the trash. A copy, not a move, so the file keeps its owner
+/// and rights on disk. Returns the trash folder made for it.
+pub(crate) fn keep_copy(root: &Path, rel: &str, abs: &Path) -> std::io::Result<PathBuf> {
+    let slot = root.join(".trash").join(trash_id());
+    std::fs::create_dir_all(&slot)?;
+    let copy = || -> std::io::Result<()> {
+        std::fs::write(slot.join(".origin"), rel)?;
+        let to = slot.join(name_of(abs));
+        std::fs::copy(abs, &to)?;
+        // Keep its date too; not worth failing over.
+        if let (Ok(m), Ok(f)) = (
+            std::fs::metadata(abs).and_then(|m| m.modified()),
+            std::fs::OpenOptions::new().write(true).open(&to),
+        ) {
+            let _ = f.set_modified(m);
+        }
+        Ok(())
+    };
+    copy().inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&slot);
+    })?;
+    Ok(slot)
+}
+
 /// Move `abs` (at `rel` in the volume at `root`) into the volume's trash. Returns the trash id (for restore).
 pub(crate) fn trash(root: &Path, rel: &str, abs: &Path) -> std::io::Result<String> {
     let id = trash_id();

@@ -80,7 +80,7 @@ curl -u alex:pw -T report.pdf https://files.example.com/dav/Docs/report.pdf</pre
     <h2 id="how-it-behaves">How it behaves<a class="anchor" href="#how-it-behaves" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Deleting moves things to the volume's trash, like in the app.</li>
-      <li><strong>Saving over a file replaces it for good.</strong> The old version does not go to the trash. Only when you move or rename something onto an existing file, the old one does.</li>
+      <li><strong>Saving over a file keeps the old version</strong> in the trash, and so does copying, moving or renaming onto one. If it can't be kept, for example because the disk is full, the save is refused. Every save of a big file takes its size again until the trash is emptied after 30 days.</li>
       <li>Moves and copies work inside one volume, not from one volume to another.</li>
       <li>Dotfiles stay hidden, except the small files macOS writes next to others (<code>._name</code>, <code>.DS_Store</code>), so Finder copies don't fail.</li>
       <li>Too many wrong passwords lock the address out, as with the web sign-in.</li>

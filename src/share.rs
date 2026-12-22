@@ -459,7 +459,7 @@ pub async fn unlock(
         return Err(ApiError::BadRequest("Send JSON.".into()));
     }
     let b: Unlock = json_body(body, 4096).await?;
-    let ip = client_ip(&parts);
+    let ip = client_ip(&s, &parts);
     if let Some(m) = s.auth.banned_minutes(ip) {
         return Err(ApiError::Banned(m));
     }

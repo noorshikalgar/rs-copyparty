@@ -52,7 +52,7 @@ class Store {
   /** Name for the top of the tree: the root volume, or "Volumes" when "/" only holds other volumes. */
   rootName = $derived(this.info?.volumes.find((v) => v.url === '')?.name ?? 'Volumes');
   /** A folder that only leads to volumes (e.g. "private" above "private/noor"). */
-  virtual = $derived(!this.perms.read && this.entries.length > 0 && this.entries.every((e) => e.mount));
+  virtual = $derived(!this.perms.read && !this.perms.write && this.entries.length > 0 && this.entries.every((e) => e.mount));
   /** Why an action needing `perm` (and server feature `feature`) can't run here, or null when it can. One sentence, no full stop. */
   why(perm: keyof api.Perms, feature: string, what: string, noun: string): string | null {
     if (this.virtual) return 'This folder only holds volumes. Open one first';
@@ -67,6 +67,17 @@ class Store {
   }
   writeWhy = $derived(this.why('write', 'upload', 'upload', 'Uploading'));
   readOnly = $derived(this.writeWhy !== null);
+  /** Files can be dropped in, but what is inside stays hidden. */
+  uploadOnly = $derived(this.perms.write && !this.perms.read);
+  /** The access badge: a short label, and a tip that promises only what is really allowed. */
+  accessLabel = $derived.by(() => {
+    const { move, delete: del } = this.perms;
+    if (this.uploadOnly) return { label: 'Upload only', tip: 'You can add files here, but not see what is inside' };
+    if (move && del) return { label: 'Read & write', tip: 'You can upload, rename, move and delete here' };
+    if (move) return { label: 'Upload & rename', tip: 'You can upload, rename and move here, but not delete' };
+    if (del) return { label: 'Upload & delete', tip: 'You can upload and delete here, but not rename or move' };
+    return { label: 'View & upload', tip: 'You can look and upload here, but not rename, move or delete' };
+  });
 
   items = $derived.by(() => {
     const { key, dir } = this.sort;

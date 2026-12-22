@@ -1,5 +1,6 @@
 // User journeys (PRD §4). Each test is one thing a person does, done the way they do it:
 // real clicks and keys, checked by what they would see.
+import { existsSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 
 const rows = (p: Page) => p.locator('.rows .row');
@@ -419,7 +420,7 @@ test('owner reaches a private volume through a virtual folder', async ({ page })
 test('family member makes a folder: N, a name, Enter; bad names are explained while typing', async ({ page }) => {
   await page.goto('/Family/');
   await signIn(page, 'noor', 'noor-demo');
-  await expect(status(page)).toContainText('Read & write');
+  await expect(status(page)).toContainText('View & upload');
   await page.locator('.rows').focus();
   await page.keyboard.press('n');
   const dlg = page.getByRole('dialog', { name: 'New folder' });
@@ -818,4 +819,33 @@ test('phone list keeps names readable', async ({ page }) => {
   const w = await page.locator('[role=row] .name').first().evaluate((e) => e.getBoundingClientRect().width);
   expect(w).toBeGreaterThan(180);
 
+});
+
+test('upload-only folder: kim can add files and folders, sees nothing inside', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'kim', 'kim-demo');
+  await row(page, 'Inbox').dblclick();
+  await expect(page.getByRole('heading', { name: 'You can add files here' })).toBeVisible();
+  await expect(status(page)).toContainText('Upload only');
+  await expect(page.locator('body')).not.toContainText('secret-plan');
+  const pick = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload files' }).click();
+  await (await pick).setFiles({ name: 'from-kim.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect.poll(() => existsSync('../data/e2e/demo-inbox/from-kim.txt')).toBe(true);
+  await expect(page.getByRole('heading', { name: 'You can add files here' })).toBeVisible();
+  await page.keyboard.press('n');
+  await page.getByRole('dialog').getByRole('textbox').fill('Kim');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/Inbox\/Kim\/$/);
+  await expect(page.getByRole('heading', { name: 'You can add files here' })).toBeVisible();
+});
+
+test('the access label promises only what is allowed', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, 'noor', 'noor-demo');
+  const badge = status(page).locator('.st-ok');
+  await expect(badge).toHaveText('View & upload');
+  await expect(badge).toHaveAttribute('data-tip', /but not rename, move or delete/);
+  await page.goto('/private/noor/');
+  await expect(badge).toHaveText('Read & write');
 });

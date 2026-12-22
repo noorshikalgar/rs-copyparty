@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
   import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
@@ -14,7 +14,7 @@
     e.dataTransfer!.setData('text/plain', location.origin + dirUrl(path));
   }
   import { SvelteSet } from 'svelte/reactivity';
-  import { itemMenu, bgMenu, openPreview, downloadTargets, openSignIn, signOut } from '../lib/actions';
+  import { itemMenu, bgMenu, openPreview, downloadTargets, pickFiles, openSignIn, signOut } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
 
   let el: HTMLDivElement;
@@ -160,10 +160,17 @@
     </div>
   {:else if !firstLoad && app.items.length === 0}
     <div class="empty">
+      {#if app.uploadOnly}
+        <FolderUp size={40} strokeWidth={1.25} />
+        <h3>You can add files here</h3>
+        <p>Drop them anywhere on this page. What is already inside stays hidden from you, and so do your files once they are uploaded.</p>
+        {#if !app.readOnly}<button class="btn primary" onclick={pickFiles}><Upload size={16} />Upload files</button>{/if}
+      {:else}
       <FolderOpen size={40} strokeWidth={1.25} />
       <h3>This folder is empty</h3>
       {#if app.readOnly}<p>{app.writeWhy}, so nothing can be added here.</p>
       {:else}<p>Drop files anywhere on this page, or upload them.</p>{/if}
+      {/if}
       {#if app.path}<button class="btn" onclick={up}><CornerLeftUp size={16} />Back to {baseName(parent(app.path)) || app.rootName}</button>{/if}
     </div>
   {:else if app.view === 'list'}

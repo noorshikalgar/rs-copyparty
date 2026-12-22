@@ -1065,8 +1065,8 @@ async fn webdav_follows_volumes_and_permissions() {
         std::fs::read_dir(e.root.join("noor/.trash"))
             .unwrap()
             .count(),
-        1,
-        "the folder went to the trash whole"
+        2,
+        "the version that was saved over, and the folder as a whole"
     );
     // Volumes themselves can't be deleted.
     assert_eq!(
@@ -1266,4 +1266,208 @@ async fn search_answers_at_once_from_the_saved_index_after_a_restart() {
         first.contains("goa-beach.jpg") && first.contains("\"indexing\":false"),
         "{first}"
     );
+}
+
+/// Every kept copy in a volume's trash: (where it came from, what is in it).
+fn trashed(root: &std::path::Path) -> Vec<(String, String)> {
+    let Ok(rd) = std::fs::read_dir(root.join(".trash")) else {
+        return vec![];
+    };
+    let mut v: Vec<_> = rd
+        .map(|e| {
+            let slot = e.unwrap().path();
+            let from = std::fs::read_to_string(slot.join(".origin")).unwrap();
+            let file = std::fs::read_dir(&slot)
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .find(|p| !p.ends_with(".origin"))
+                .unwrap();
+            (from, std::fs::read_to_string(file).unwrap())
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+#[tokio::test]
+async fn saving_over_a_file_on_the_drive_keeps_the_old_version_in_the_trash() {
+    let e = setup("");
+    let noor = Some("noor:noor-pw");
+    let sara = Some("sara:sara-pw");
+    let (vol, doc) = (e.root.join("noor"), "/dav/private/noor/Work/plan.txt");
+    std::fs::create_dir(vol.join("Work")).unwrap();
+    let put = |body: &'static str| dav(&e.app, "PUT", doc, noor, body, &[]);
+
+    // New, then an empty placeholder: nothing to keep.
+    assert_eq!(put("").await.status, StatusCode::CREATED);
+    assert_eq!(put("one").await.status, StatusCode::NO_CONTENT);
+    assert_eq!(trashed(&vol), vec![]);
+    // Every version that is written over is kept.
+    assert_eq!(put("two").await.status, StatusCode::NO_CONTENT);
+    assert_eq!(put("three").await.status, StatusCode::NO_CONTENT);
+    let old = |s: &str| ("Work/plan.txt".to_string(), s.to_string());
+    assert_eq!(trashed(&vol), vec![old("one"), old("two")]);
+    assert_eq!(
+        std::fs::read_to_string(vol.join("Work/plan.txt")).unwrap(),
+        "three"
+    );
+    // Refused saves leave the file and the trash alone.
+    let r = dav(&e.app, "PUT", doc, noor, "four", &[("if-none-match", "*")]).await;
+    assert_eq!(r.status, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(trashed(&vol).len(), 2);
+    // The small files macOS writes are not kept.
+    for _ in 0..2 {
+        dav(
+            &e.app,
+            "PUT",
+            "/dav/private/noor/._plan.txt",
+            noor,
+            "mac",
+            &[],
+        )
+        .await;
+    }
+    assert_eq!(trashed(&vol).len(), 2);
+    // Copying or moving onto a file keeps it too.
+    std::fs::write(vol.join("new.txt"), "copy").unwrap();
+    let r = dav(
+        &e.app,
+        "COPY",
+        "/dav/private/noor/new.txt",
+        noor,
+        "",
+        &[(
+            "destination",
+            "http://localhost/dav/private/noor/Work/plan.txt",
+        )],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    assert_eq!(trashed(&vol), vec![old("one"), old("three"), old("two")]);
+
+    // Without delete: no saving over, and nothing in the trash.
+    std::fs::write(e.root.join("share/s.txt"), "keep").unwrap();
+    let r = dav(&e.app, "PUT", "/dav/s.txt", sara, "x", &[]).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        std::fs::read_to_string(e.root.join("share/s.txt")).unwrap(),
+        "keep"
+    );
+    assert_eq!(trashed(&e.root.join("share")), vec![]);
+
+    // The trash can't be used: the save is refused rather than losing the old version.
+    std::fs::remove_dir_all(vol.join(".trash")).unwrap();
+    std::fs::write(vol.join(".trash"), "in the way").unwrap();
+    assert!(!put("lost?").await.status.is_success());
+    assert_eq!(
+        std::fs::read_to_string(vol.join("Work/plan.txt")).unwrap(),
+        "copy"
+    );
+}
+
+#[tokio::test]
+async fn behind_a_trusted_proxy_each_visitor_has_their_own_lockout() {
+    async fn try_as(app: &axum::Router, from: &str, pw: &str) -> StatusCode {
+        let mut req = Request::builder()
+            .uri("/api/ls?path=")
+            .header(
+                "authorization",
+                format!(
+                    "Basic {}",
+                    base64::engine::general_purpose::STANDARD.encode(format!("noor:{pw}"))
+                ),
+            )
+            .header("x-forwarded-for", from)
+            .body(Body::empty())
+            .unwrap();
+        let peer: std::net::SocketAddr = "172.18.0.2:5000".parse().unwrap();
+        req.extensions_mut()
+            .insert(axum::extract::ConnectInfo(peer));
+        send(app, req).await.status
+    }
+    let e = setup("login_attempts = 3\ntrusted_proxies = [\"172.18.0.0/16\"]");
+    for want in [401, 401, 429, 429] {
+        assert_eq!(try_as(&e.app, "9.9.9.9", "no").await, want);
+    }
+    assert_eq!(try_as(&e.app, "9.9.9.9", "noor-pw").await, 429);
+    // Writing another address in front doesn't get the locked-out visitor back in.
+    assert_eq!(try_as(&e.app, "7.7.7.7, 9.9.9.9", "noor-pw").await, 429);
+    assert_eq!(
+        try_as(&e.app, "8.8.8.8", "noor-pw").await,
+        200,
+        "others can still sign in"
+    );
+
+    // Not configured: the header is ignored, so changing it doesn't dodge the lockout.
+    let e = setup("login_attempts = 3");
+    for (from, want) in [
+        ("1.1.1.1", 401),
+        ("2.2.2.2", 401),
+        ("3.3.3.3", 429),
+        ("4.4.4.4", 429),
+    ] {
+        assert_eq!(try_as(&e.app, from, "no").await, want);
+    }
+}
+
+#[tokio::test]
+async fn an_upload_only_folder_opens_but_shows_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join("inbox/Sub")).unwrap();
+    std::fs::create_dir_all(r.join("inner")).unwrap();
+    std::fs::write(r.join("inbox/secret.txt"), "secret").unwrap();
+    let cfg = r#"
+        [users]
+        kim = "kim-pw"
+        lee = "lee-pw"
+        [[volume]]
+        url = "/inbox"
+        path = "inbox"
+        access = { w = ["kim"], wg = ["lee"] }
+        [[volume]]
+        url = "/inbox/deep/inner"
+        path = "inner"
+        access = { read = ["kim"] }
+    "#;
+    let app = rs_copyparty::app_with(rs_copyparty::config::parse(cfg, r).unwrap());
+    let kim = Some(("kim", "kim-pw"));
+    let l = get(&app, "/api/ls?path=inbox", kim).await;
+    assert_eq!(l.status, StatusCode::OK);
+    assert!(!l.text().contains("secret") && !l.text().contains("Sub"));
+    assert_eq!(l.names(), ["deep"], "only the volume kim can read");
+    let p = l.json::<Listing>().perms;
+    assert!(p.write && !p.read);
+    let l = get(&app, "/api/ls?path=inbox/Sub", kim).await;
+    assert_eq!((l.status, l.names()), (StatusCode::OK, vec![]));
+    // A folder that only leads to a volume isn't on disk, so nothing can be uploaded there.
+    let l = get(&app, "/api/ls?path=inbox/deep", kim).await;
+    assert!(!l.json::<Listing>().perms.write);
+    assert_eq!(
+        get(&app, "/api/ls?path=inbox/none", kim).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&app, "/api/ls?path=inbox", Some(("lee", "lee-pw")))
+            .await
+            .status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        get(&app, "/api/ls?path=inbox", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&app, "/inbox/secret.txt", kim).await.status,
+        StatusCode::FORBIDDEN
+    );
+    let z = get(&app, "/api/zip?dir=inbox", kim).await;
+    assert!(!z.status.is_success() && !z.text().contains("secret"));
+
+    // "Already here" would give away what is inside: the same bytes are simply asked for.
+    let body = serde_json::json!({ "dir": "inbox", "name": "secret.txt", "size": 6, "lmod": 0, "hashes": hashes(b"secret") });
+    let up = post_json(&app, "/api/up", kim, body).await;
+    assert_eq!(up.status, StatusCode::OK, "{}", up.text());
+    let up: rs_copyparty::upload::HandshakeReply = up.json();
+    assert!(!up.dup && up.need == [0]);
 }

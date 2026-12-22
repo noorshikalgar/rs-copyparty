@@ -2,6 +2,15 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-22 (the four issues the docs work found, fixed)
+- WebDAV save over a file: the old version is COPIED to the trash first (copy, not move: the file keeps owner and mode).
+  Empty files (client placeholders) and `._*` are not kept. Copy fails = save refused. Costs disk per save; janitor clears at 30 days.
+- `[server] trusted_proxies` (addresses/ranges, default none): X-Forwarded-For read from the right, only when the peer is trusted.
+  Untrusted peer sending the header = one log hint with the address to add. Checked behind a real Caddy.
+- `w` without `r`: `/api/ls` answers 200 with write perms and no entries (only volumes you can see). The "already here" upload
+  check is off there, because it would reveal contents. UI: "You can add files here".
+- Access label names what is allowed (View & upload, Upload & rename, Upload & delete, Read & write, Upload only).
+
 ## 2026-12-22 (docs rewrite: config + Docker)
 - Why: owner set up the image from our docs and got lost. Sample config gave the group `rw`, which can't rename or delete.
 - `site/docs/config.html` is the one full reference; `docs/config.md` is a short version that links to it.

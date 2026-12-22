@@ -214,6 +214,7 @@ impl Uploads {
         dir: PathBuf,
         h: Handshake,
         free: Option<u64>,
+        can_read: bool,
     ) -> Result<HandshakeReply, ApiError> {
         if !valid_name(&h.name) {
             return Err(ApiError::BadName);
@@ -228,7 +229,8 @@ impl Uploads {
                 "Chunk hashes don’t match the file size.".into(),
             ));
         }
-        if h.size > 0
+        if can_read
+            && h.size > 0
             && let Some(name) = same_file(&dir, &h.name, h.size, chunk, &h.hashes)
         {
             return Ok(HandshakeReply {
