@@ -39,10 +39,11 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | List/grid, sort, filter, keyboard | v1 | Svelte UI |
 | Image thumbnails | v1 | image crate |
 | Video thumbnails | v1 | ffmpeg if present |
-| Image lightbox, video player | v1 | browser |
+| Full-window viewer: images, video, PDF, Word, CSV, fonts | v1 | Video.js, PDF.js, docx-preview |
+| Look inside a zip, read-only | v1 | own, range requests |
 | Audio player with queue | v1 | browser |
 | Audio transcoding (e.g. FLAC → Opus for phones) | v2 | ffmpeg |
-| Text/markdown viewer | v1 | browser |
+| Text/code/markdown viewer | v1 | highlight.js, markdown-it |
 | Markdown + text editor | v2 | browser |
 | Zip/tar download of folders, streamed | v1 | async-zip |
 | File ops: rename, move, delete to trash | v1 | std::fs |

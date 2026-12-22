@@ -13,7 +13,7 @@
 <footer class="status">
   {#if (!app.error && !app.uploadOnly) || app.items.length}
   <span data-tip={`${app.items.length - files.length} ${app.items.length - files.length === 1 ? 'folder' : 'folders'}, ${files.length} ${files.length === 1 ? 'file' : 'files'}`}><Files size={14} /><b>{app.items.length}</b> {app.items.length === 1 ? 'item' : 'items'}</span>
-  <span data-tip="Total size of the files in this folder (not counting subfolders)"><HardDrive size={14} /><b>{sizeText(bytes)}</b></span>
+  <span class:less={sel.length > 0} data-tip="Total size of the files in this folder (not counting subfolders)"><HardDrive size={14} /><b>{sizeText(bytes)}</b></span>
   {#if sel.length}<span><b>{sel.length}</b> selected{#if selBytes}&nbsp;·&nbsp;<b>{sizeText(selBytes)}</b>{/if}</span>{/if}
   {/if}
   <span class="grow"></span>
@@ -35,4 +35,6 @@
   .status span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   b { color: var(--text2); font-weight: 500; }
   .grow { flex: 1; }
+  /* A phone has no room for both sizes: the selection counts more. */
+  @media (max-width: 760px) { .status { gap: 12px; overflow: hidden; } .status .less { display: none; } }
 </style>

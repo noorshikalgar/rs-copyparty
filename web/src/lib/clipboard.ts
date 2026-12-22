@@ -25,10 +25,11 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-export function download(url: string) {
+/** Save a file; `name` is for blob: URLs, the server names its own. */
+export function download(url: string, name = '') {
   const a = document.createElement('a');
-  a.href = url + (url.includes('?') ? '&' : '?') + 'dl';
-  a.download = '';
+  a.href = url.startsWith('blob:') ? url : url + (url.includes('?') ? '&' : '?') + 'dl';
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -69,7 +69,7 @@
     if (i < 0 || (e.target as Element).closest('[data-act]')) return;
     const it = app.items[i];
     if (it.kind === 'dir') go(join(app.path, it.name));
-    else openPreview(i, rowRect(i));
+    else openPreview(i);
   }
   function ctx(e: MouseEvent) {
     e.preventDefault();

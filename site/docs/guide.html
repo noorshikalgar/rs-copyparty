@@ -31,7 +31,7 @@
       <p>Docs</p>
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
-      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, delete</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#download">Download</a></div>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, delete</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#download">Download</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -81,8 +81,21 @@
     <ul>
       <li>Double-click a song: the player stays while you browse. Media keys and the lock screen control it.</li>
       <li><kbd>G</kbd> switches to the grid. Photos get thumbnails; videos and iPhone photos too when ffmpeg is installed.</li>
-      <li><kbd>Space</kbd> previews, <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Esc</kbd> closes.</li>
     </ul>
+
+    <h2 id="open-files">Open files<a class="anchor" href="#open-files" aria-label="Link to this section">#</a></h2>
+    <p>Double-click a file, or press <kbd>Space</kbd>. It fills the window; <kbd>←</kbd> <kbd>→</kbd> go to the next one, <kbd>Esc</kbd> or your phone's Back closes it. Nothing is changed by looking.</p>
+    <table>
+      <tr><th>File</th><th>What you get</th></tr>
+      <tr><td>Photos</td><td>Zoom with the wheel, two fingers or a double-click; drag to move. iPhone photos (HEIC) need ffmpeg on the server, the Docker image has it.</td></tr>
+      <tr><td>Video</td><td>A player with speed, picture-in-picture and subtitles. A subtitle file next to the video with the same name (<code>film.srt</code>, <code>film.en.vtt</code>) is found by itself. Browsers play MP4 and WebM best; old formats such as AVI can only be downloaded.</td></tr>
+      <tr><td>PDF</td><td>Pages, zoom, search with <kbd>Ctrl F</kbd>, and PDFs with a password.</td></tr>
+      <tr><td>Text and code</td><td>Colours and line numbers. Long files come in parts, so a big log opens at once.</td></tr>
+      <tr><td>Markdown, CSV, Word</td><td>As a page, a table, a document. <kbd>S</kbd> shows the source of Markdown and CSV. Word files (<code>.docx</code>) can look a little different than in Word.</td></tr>
+      <tr><td>Zip</td><td>The list of what is inside, without downloading the zip. Files in it open too, up to 200 MB each. Nothing is unpacked on the server and nothing in the zip can be changed.</td></tr>
+      <tr><td>Fonts</td><td>A sample in several sizes.</td></tr>
+      <tr><td>Anything else</td><td>Name, size and a Download button. That includes tar, 7z and rar.</td></tr>
+    </table>
 
     <h2 id="download">Download<a class="anchor" href="#download" aria-label="Link to this section">#</a></h2>
     <p><kbd>D</kbd> downloads the selection: one file as itself, anything more as a single zip that streams as it is made (no waiting, no temp files).</p>

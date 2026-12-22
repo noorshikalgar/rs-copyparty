@@ -139,7 +139,7 @@ table { width: 100%; border-collapse: collapse; margin: 16px 0 28px; font-size: 
 th { text-align: left; font-weight: 600; color: var(--text); border-bottom: 1px solid var(--line2); padding: 10px 12px 10px 0; }
 td { color: var(--text2); border-bottom: 1px solid var(--line); padding: 10px 12px 10px 0; vertical-align: top; }
 td code { white-space: nowrap; }
-kbd { font-size: 13px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line2); border-bottom-width: 2px; background: var(--s1); color: var(--text); }
+kbd { white-space: nowrap; font-size: 13px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line2); border-bottom-width: 2px; background: var(--s1); color: var(--text); }
 .note { border-left: 2px solid var(--red); background: var(--red-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 20px 0; color: var(--text2); }
 .note b { color: var(--text); }
 .next { display: flex; justify-content: space-between; gap: 16px; margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line); }
