@@ -1,5 +1,4 @@
 # rs-copyparty on Portainer: Stacks → Add stack → paste this.
-# The image must exist on the Docker host first (see deploy/README.md: build there, or import the .tar).
 services:
   rs-copyparty:
     image: ghcr.io/noorshikalgar/rs-copyparty:latest
@@ -7,7 +6,7 @@ services:
     restart: unless-stopped
     ports:
       - "3923:3923"
-    # Runs as uid 1000. The shared folder must be writable by it for uploads (or set `user:` to the owner of /srv/share).
+    # The container runs as uid 1000 and must be able to write to /srv/share for uploads. If not, use the folder's owner:
     # user: "1000:1000"
     environment:
       # Remove this line to share /data read-only with everyone (no accounts).

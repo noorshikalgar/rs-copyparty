@@ -66,14 +66,14 @@ cargo build --release      <span class="c"># → target/release/rs-copyparty</sp
     <pre class="code" aria-label="Hash a password">rs-copyparty --hash-password
 <span class="c"># type the password, press Enter: prints $argon2id$...</span></pre>
     <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[users]</span>
-<span class="k">alex</span> = <span class="s">"$argon2id$v=19$..."</span>
+<span class="k">alex</span> = <span class="s">"$argon2id$v=19$..."</span>   <span class="c"># paste your whole hash here</span>
 
 <span class="h">[[volume]]</span>
 <span class="k">url</span>    = <span class="s">"/"</span>
 <span class="k">path</span>   = <span class="s">"./my-folder"</span>
 <span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
     <pre class="code" aria-label="Run with the config">rs-copyparty -c rs-copyparty.toml</pre>
-    <p>Everyone can look; <code>alex</code> signs in to upload, rename, move, delete and share. The full list of options is in <a href="config.html">Configuration</a>.</p>
+    <p>Everyone can look; <code>alex</code> signs in to upload, rename, move, delete and share. Restart after every change to the config. Next: <a href="config.html#recipes">ready-made recipes</a>, or <a href="config.html#access-what">what each permission allows</a>.</p>
 
     <h2 id="command-line">Command line<a class="anchor" href="#command-line" aria-label="Link to this section">#</a></h2>
     <table>

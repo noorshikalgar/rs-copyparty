@@ -1,13 +1,17 @@
-# Copy to the /config volume as rs-copyparty.toml. Full reference: docs/config.md.
-# Passwords: run `docker run --rm -i rs-copyparty:0.1.0 --hash-password` and paste the $argon2id$… line.
+# Copy to the host folder mounted at /config, as rs-copyparty.toml. Restart the container after every change.
+# Full guide and ready-made recipes: https://noorshikalgar.github.io/rs-copyparty/docs/config.html
+# Password hash: docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password
 
 [users]
 admin = "CHANGE-ME"   # plain text works but logs a warning; prefer a hash
 
 [groups]
-family = ["admin"]
+family = ["admin"]    # add more users above, then their names here
 
+# Permissions are separate, none includes another:
+#   r = look and download, w = upload, m = rename and move, d = delete
+# so rw can upload but NOT rename or delete; rwmd can do all four.
 [[volume]]
 url = "/"
-path = "/data"
-access = { read = ["@acct"], rw = ["@family"], all = ["admin"] }
+path = "/data"        # path inside the container, not on the host
+access = { read = ["@acct"], rwmd = ["@family"], all = ["admin"] }
