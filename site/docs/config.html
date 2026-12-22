@@ -50,7 +50,7 @@
       <li><strong>What may you do there?</strong> Each volume's <code>access</code> says which people get which permissions.</li>
     </ul>
     <p>Nothing is allowed until a rule allows it. A volume without <code>access</code> can't be opened by anyone.</p>
-    <div class="note"><b>Two locks, not one.</b> The config decides what rs-copyparty *lets* you do. The disk decides what rs-copyparty *can* do. Uploading needs both. If the config looks right and it still fails, see <a href="docker.html#files-on-disk">Files on disk</a>.</div>
+    <div class="note"><b>Two locks, not one.</b> The config decides what rs-copyparty <strong>lets</strong> you do. The disk decides what rs-copyparty <strong>can</strong> do. Uploading needs both. If the config looks right and it still fails, see <a href="docker.html#files-on-disk">Files on disk</a>.</div>
     <p>The config is read once, at start. <strong>Restart rs-copyparty after every change</strong> (<code>docker restart rs-copyparty</code>).</p>
 
     <h2 id="a-full-example">A full example<a class="anchor" href="#a-full-example" aria-label="Link to this section">#</a></h2>
@@ -61,6 +61,7 @@
 <span class="k">login_attempts</span> = 9       <span class="c"># wrong passwords from one address in an hour before a lockout</span>
 <span class="k">lockout_minutes</span> = 1440   <span class="c"># how long the lockout lasts</span>
 <span class="k">session_days</span> = 30        <span class="c"># how long a sign-in lasts</span>
+<span class="c"># trusted_proxies = ["172.18.0.0/16"]   # only behind a reverse proxy, see Signing in</span>
 
 <span class="h">[users]</span>
 <span class="k">alex</span> = <span class="s">"change-me-1"</span>     <span class="c"># works as is; better: a hash, see Users and groups</span>
@@ -129,14 +130,14 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     <table>
       <tr><th>Key</th><th>Letter</th><th>Allows</th><th>Doesn't allow</th><th>Use it for</th></tr>
       <tr><td><code>read</code></td><td><code>r</code></td><td>See folders, open, download, zip, search. Signed-in users can also make <a href="guide.html#share-links">share links</a></td><td>Changing anything</td><td>Viewers</td></tr>
-      <tr><td><code>write</code> or <code>upload</code></td><td><code>w</code></td><td>Upload files, make folders, receive moved items</td><td>Seeing the folder, renaming, moving away, deleting</td><td>Together with <code>r</code></td></tr>
+      <tr><td><code>write</code> or <code>upload</code></td><td><code>w</code></td><td>Upload files, make folders, receive moved items</td><td>Seeing the folder, renaming, moving away, deleting</td><td>Together with <code>r</code>, or alone as a drop box</td></tr>
       <tr><td><code>move</code></td><td><code>m</code></td><td>Rename. Move items away, if you also have <code>w</code> where they go</td><td>Seeing, uploading, deleting</td><td>Together with <code>rw</code></td></tr>
       <tr><td><code>delete</code></td><td><code>d</code></td><td>Move items to the trash, and undo it</td><td>Seeing, renaming. Emptying the trash</td><td>Together with <code>rw</code> or <code>rwm</code></td></tr>
       <tr><td><code>get</code></td><td><code>g</code></td><td>Open a file by its exact link</td><td>Seeing the folder, zip, search</td><td>Files you hand out by link</td></tr>
       <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on this volume</td><td>Everything else, even reading</td><td>Together with <code>rwmd</code></td></tr>
       <tr><td><code>all</code></td><td><code>A</code></td><td>All of the above</td><td></td><td>Owners</td></tr>
     </table>
-    <div class="note"><b>Each permission is separate. None includes another.</b> <code>write</code> doesn't include <code>read</code>, and <code>admin</code> doesn't include anything. Someone with only <code>write</code> can't even open the folder in the browser, so give at least <code>rw</code>.</div>
+    <div class="note"><b>Each permission is separate. None includes another.</b> <code>write</code> doesn't include <code>read</code>, and <code>admin</code> doesn't include anything. Someone with only <code>write</code> can add files but never sees what is inside, not even their own uploads. For normal use give at least <code>rw</code>.</div>
     <p>Uploading never overwrites: a taken name gets <code>(1)</code>. So people with <code>rw</code> can add files but can't damage what is already there. Renaming and deleting can, which is why they are separate permissions.</p>
 
     <h2 id="combinations">Combinations<a class="anchor" href="#combinations" aria-label="Link to this section">#</a></h2>
@@ -172,13 +173,14 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
 <span class="k">url</span> = <span class="s">"/"</span>
 <span class="k">path</span> = <span class="s">"/srv/share"</span>
 <span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@acct"</span>, <span class="s">"-sam"</span>] }   <span class="c"># sam can still look: read says everyone</span></pre>
-    <div class="note">**Careful with <code>"*"</code>.** It includes strangers. <code>rw = ["*"]</code> lets anyone who can reach the server upload to it.</div>
+    <div class="note"><b>Careful with <code>"*"</code>.</b> It includes strangers. <code>rw = ["*"]</code> lets anyone who can reach the server upload to it.</div>
 
     <h2 id="what-people-see">What people see<a class="anchor" href="#what-people-see" aria-label="Link to this section">#</a></h2>
     <table>
       <tr><th>Missing</th><th>What it looks like</th></tr>
       <tr><td>Every permission</td><td>The volume isn't there: not in the sidebar, folders or search</td></tr>
       <tr><td><code>read</code></td><td><strong>Sign in to open this folder</strong> when signed out, <strong>Your account can't open this folder</strong> when signed in</td></tr>
+      <tr><td><code>read</code>, but has <code>write</code></td><td><strong>You can add files here</strong> and an <strong>Upload only</strong> label. What is inside stays hidden</td></tr>
       <tr><td><code>read</code>, but has <code>get</code></td><td><strong>This folder is link-only</strong></td></tr>
       <tr><td><code>write</code></td><td>A <strong>Read-only</strong> label. <strong>Upload</strong> and <strong>New folder</strong> are dimmed</td></tr>
       <tr><td><code>move</code></td><td><strong>Rename</strong> and <strong>Move to…</strong> are dimmed in the right-click menu</td></tr>
@@ -186,7 +188,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     </table>
     <ul>
       <li>Dimmed items tell you why when you point at them.</li>
-      <li>The <strong>Read & write</strong> label at the bottom only means you can upload. It doesn't promise rename or delete.</li>
+      <li>The label at the bottom right sums it up: <strong>Read-only</strong>, <strong>View &amp; upload</strong> (<code>rw</code>), <strong>Upload &amp; rename</strong> (<code>rwm</code>), <strong>Upload &amp; delete</strong> (<code>rwd</code>), <strong>Read &amp; write</strong> (<code>rwmd</code>) or <strong>Upload only</strong> (<code>w</code>).</li>
       <li>If nothing is at <code>/</code>, or visitors have no rights there, they first have to press <strong>Sign in</strong>. If no volume at all is open to visitors, the start page says the folder doesn't exist until they do.</li>
       <li>Files and folders starting with a dot (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, to anyone.</li>
     </ul>
@@ -345,7 +347,7 @@ Caused by:
       <tr><td>Upload works, <strong>Move to trash</strong> is dimmed</td><td>config</td><td>Delete needs <code>d</code>: write <code>rwmd</code></td></tr>
       <tr><td>Upload works, delete gives a disk error</td><td>disk</td><td>Deleted items go to a <code>.trash</code> folder at the top of the volume, so rs-copyparty must be able to write there too, not only in the subfolder</td></tr>
       <tr><td>A volume is missing</td><td>config</td><td>No rule matches this person. Check the name, the group and any minus. Are you signed in as who you think?</td></tr>
-      <tr><td>Sign-in works, the folder says <strong>Your account can't open this folder</strong></td><td>config</td><td>There is a rule for you, but without <code>read</code>. Or the volume you are in has its own rules: they aren't inherited</td></tr>
+      <tr><td>Sign-in works, the folder says <strong>Your account can't open this folder</strong></td><td>config</td><td>There is a rule for you, but without <code>read</code> or <code>write</code>. Or the volume you are in has its own rules: they aren't inherited</td></tr>
       <tr><td>Sign-in works, the folder shows a disk error</td><td>disk</td><td>rs-copyparty may not read that folder</td></tr>
       <tr><td>The host can write, the container can't</td><td>disk</td><td>You tested as yourself or root. The container is uid 1000. <a href="docker.html#test-write-access">Test as the container</a></td></tr>
       <tr><td>One volume works, another doesn't</td><td>either</td><td>Compare the two <code>access</code> lines first. If they match, compare the two folders with <code>ls -ld</code></td></tr>
@@ -359,9 +361,17 @@ Caused by:
       <li><strong>In the browser</strong>, a sign-in lasts 30 days (<code>session_days</code>) and survives restarts.</li>
       <li><strong>Scripts and the network drive</strong> send the name and password each time: <code>curl -u alex:pw http://host:3923/notes.md</code>.</li>
       <li><strong>After 9 wrong passwords in an hour</strong>, that address is locked out for a day. Change it with <code>login_attempts</code> and <code>lockout_minutes</code>. A restart clears lockouts.</li>
-      <li><strong>Behind a reverse proxy</strong>, every visitor arrives from the proxy's address, so one person's wrong passwords can lock out everybody. Raise <code>login_attempts</code> or shorten <code>lockout_minutes</code> there.</li>
+      <li><strong>Behind a reverse proxy</strong>, every visitor arrives from the proxy's address, so one person's wrong passwords lock out everybody. Name your proxy and each visitor counts on their own: see below.</li>
       <li><strong>Changing a password doesn't sign anyone out.</strong> To do that, stop the server, delete <code>sessions.json</code> and start it again: everyone signs in anew. Removing a user from <code>[users]</code> ends their access at the next start.</li>
       <li><strong>Use https outside your home network.</strong> rs-copyparty speaks plain http; a reverse proxy adds https.</li>
+    </ul>
+    <h3 id="behind-a-reverse-proxy">Behind a reverse proxy<a class="anchor" href="#behind-a-reverse-proxy" aria-label="Link to this section">#</a></h3>
+    <pre class="code" aria-label="Name your proxy"><span class="h">[server]</span>
+<span class="k">trusted_proxies</span> = [<span class="s">"172.18.0.0/16"</span>]   <span class="c"># the proxy's address, or a range</span></pre>
+    <ul>
+      <li>rs-copyparty then reads the visitor's address from the <code>X-Forwarded-For</code> header the proxy sends. Caddy and Traefik send it by themselves. In nginx add <code>proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</code>.</li>
+      <li><strong>Which address?</strong> Sign in once through the proxy, then look at <code>docker logs rs-copyparty</code>: it names the address to add. A container's address can change, so in Docker use the range of its network.</li>
+      <li><strong>Only name proxies you run.</strong> A visitor who reaches rs-copyparty directly from a trusted address can pretend to be anyone. So with a Docker range, don't publish port 3923 as well: let the proxy be the only way in.</li>
     </ul>
 
     <h2 id="the-state-folder">State folder and backups<a class="anchor" href="#the-state-folder" aria-label="Link to this section">#</a></h2>

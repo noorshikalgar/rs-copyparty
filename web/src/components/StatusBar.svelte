@@ -11,7 +11,7 @@
 </script>
 
 <footer class="status">
-  {#if !app.error || app.items.length}
+  {#if (!app.error && !app.uploadOnly) || app.items.length}
   <span data-tip={`${app.items.length - files.length} ${app.items.length - files.length === 1 ? 'folder' : 'folders'}, ${files.length} ${files.length === 1 ? 'file' : 'files'}`}><Files size={14} /><b>{app.items.length}</b> {app.items.length === 1 ? 'item' : 'items'}</span>
   <span data-tip="Total size of the files in this folder (not counting subfolders)"><HardDrive size={14} /><b>{sizeText(bytes)}</b></span>
   {#if sel.length}<span><b>{sel.length}</b> selected{#if selBytes}&nbsp;·&nbsp;<b>{sizeText(selBytes)}</b>{/if}</span>{/if}
@@ -21,11 +21,11 @@
     <span class="st-warn" data-tip="Last updated {ago(app.fetchedAt)}"><WifiOff size={14} />Offline</span>
   {/if}
   <!-- Access badge only for a folder that is actually open: not on errors, not on folders that only hold volumes. -->
-  {#if !app.error && app.perms.read}
+  {#if !app.error && (app.perms.read || app.perms.write)}
     {#if app.readOnly}
       <span class="st-warn" data-tip="{app.writeWhy}. You can browse and download."><Lock size={14} />Read-only</span>
     {:else}
-      <span class="st-ok" data-tip="You can upload, rename and delete here"><CircleCheck size={14} />Read &amp; write</span>
+      <span class="st-ok" data-tip={app.accessLabel.tip}><CircleCheck size={14} />{app.accessLabel.label}</span>
     {/if}
   {/if}
 </footer>

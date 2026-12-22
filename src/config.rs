@@ -32,6 +32,7 @@ use serde::Deserialize;
 use crate::{
     access::{Access, Grant, Groups, Perms, Principal},
     auth::{AuthConfig, Secret},
+    proxy::Net,
     vfs::{Vfs, Volume, normalize},
 };
 
@@ -59,6 +60,9 @@ struct ServerFile {
     lockout_minutes: Option<u64>,
     /// How long a sign-in lasts, in days.
     session_days: Option<u64>,
+    /// Addresses or ranges of reverse proxies whose X-Forwarded-For is believed.
+    #[serde(default)]
+    trusted_proxies: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +257,17 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         });
     }
 
+    let proxies = f
+        .server
+        .trusted_proxies
+        .iter()
+        .map(|p| {
+            Net::parse(p).with_context(|| {
+                format!("[server] trusted_proxies: \"{p}\" is not an address or a range like \"172.18.0.0/16\"")
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
     let d = AuthConfig::default();
     Ok(Settings {
         bind: f.server.bind,
@@ -273,6 +288,7 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
                 .session_days
                 .map(|x| Duration::from_secs(x * 86400))
                 .unwrap_or(d.session_ttl),
+            proxies,
         },
         state: None,
     })
@@ -325,6 +341,12 @@ mod tests {
         assert!(err("[[volume]]\nurl = \"/a/../b\"\npath = \"share\"").contains("not allowed"));
         assert!(err("[[volume]]\nurl = \"/\"\npath = \"share\"\n[[volume]]\nurl = \"\"\npath = \"share\"").contains("same url"));
         assert!(err("").contains("no [[volume]]"));
+        assert!(
+            err(
+                "[server]\ntrusted_proxies = [\"caddy\"]\n[[volume]]\nurl = \"/\"\npath = \"share\""
+            )
+            .contains("trusted_proxies: \"caddy\" is not an address")
+        );
         assert!(err("[srever]\nport = 1").contains("unknown field"));
     }
 }

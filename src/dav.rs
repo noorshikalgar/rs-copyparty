@@ -152,6 +152,7 @@ impl DavFileSystem for VfsDav {
     ) -> FsFuture<'a, Box<dyn DavFile>> {
         async move {
             let a = self.at(path)?.ok_or(FsError::NotFound)?;
+            let mut kept = None;
             let writing = options.write
                 || options.append
                 || options.create
@@ -160,13 +161,22 @@ impl DavFileSystem for VfsDav {
             if writing {
                 need(a.perms.write)?;
                 // Replacing an existing file is a delete plus a write.
-                if a.fs.metadata(&a.inner).await.is_ok() {
+                if let Ok(m) = a.fs.metadata(&a.inner).await {
                     need(a.perms.delete)?;
+                    // The old version goes to the trash first. Empty files are placeholders some clients make.
+                    if options.truncate && !options.create_new && m.is_file() && !m.is_empty() {
+                        kept = self.keep(&a.url).await?;
+                    }
                 }
             } else {
                 need(a.perms.can_download())?;
             }
-            a.fs.open(&a.inner, options).await
+            let res = a.fs.open(&a.inner, options).await;
+            // Couldn't be written after all: the file is untouched, so its copy isn't needed.
+            if let (Err(_), Some(slot)) = (&res, kept) {
+                let _ = tokio::fs::remove_dir_all(slot).await;
+            }
+            res
         }
         .boxed()
     }
@@ -307,6 +317,29 @@ impl VfsDav {
             self.trash(&a.url).map_err(|_| FsError::GeneralFailure)
         }
         .boxed()
+    }
+
+    /// A copy of the file at `url` in the trash, or None for the small dot files macOS writes (never kept).
+    async fn keep(&self, url: &str) -> FsResult<Option<std::path::PathBuf>> {
+        let (vol, rel) = self.s.vfs.locate(url).ok_or(FsError::NotFound)?;
+        let root = vol.root.clone();
+        let abs = match crate::paths::resolve(&root, &rel) {
+            Ok(p) => p,
+            Err(ApiError::NotFound) => return Ok(None),
+            Err(_) => return Err(FsError::Forbidden),
+        };
+        tokio::task::spawn_blocking(move || crate::ops::keep_copy(&root, &rel, &abs))
+            .await
+            .map_err(|_| FsError::GeneralFailure)?
+            .map(Some)
+            .map_err(|e| {
+                tracing::error!(path = %url, error = %e, "dav: not saved, because the old version can't be kept in the trash");
+                match e.kind() {
+                    std::io::ErrorKind::StorageFull => FsError::InsufficientStorage,
+                    std::io::ErrorKind::PermissionDenied => FsError::Forbidden,
+                    _ => FsError::GeneralFailure,
+                }
+            })
     }
 
     fn trash(&self, url: &str) -> Result<(), ApiError> {

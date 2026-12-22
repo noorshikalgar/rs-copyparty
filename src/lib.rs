@@ -8,6 +8,7 @@ pub mod error;
 mod janitor;
 pub(crate) mod ops;
 pub mod paths;
+pub mod proxy;
 pub mod search;
 pub mod share;
 pub mod themes;
@@ -141,12 +142,13 @@ fn perms_at(
 
 // ---------- who is asking ----------
 
-fn client_ip(parts: &Parts) -> IpAddr {
-    parts
+fn client_ip(s: &AppState, parts: &Parts) -> IpAddr {
+    let peer = parts
         .extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0.ip())
-        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    s.auth.client_ip(peer, &parts.headers)
 }
 
 fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -174,7 +176,7 @@ fn identify(s: &AppState, parts: &Parts) -> Result<Option<String>, ApiError> {
             .map_err(|_| ApiError::BadLogin)?;
         let raw = String::from_utf8(raw).map_err(|_| ApiError::BadLogin)?;
         let (u, p) = raw.split_once(':').ok_or(ApiError::BadLogin)?;
-        return match s.auth.verify(client_ip(parts), u, p) {
+        return match s.auth.verify(client_ip(s, parts), u, p) {
             Ok(()) => Ok(Some(u.to_string())),
             Err(LoginError::Bad) => Err(ApiError::BadLogin),
             Err(LoginError::Banned(m)) => Err(ApiError::Banned(m)),
@@ -353,6 +355,12 @@ async fn list(
                     .await
                     .map_err(|e| ApiError::Io(std::io::Error::other(e)))??;
                 (perms, entries)
+            } else if perms.write && !virtual_only {
+                // Upload only: the folder opens so files can be dropped in, but what is inside stays hidden.
+                if !on_disk?.is_dir() {
+                    return Err(ApiError::NotADir);
+                }
+                (perms, Vec::new())
             } else if !mounts.is_empty() {
                 // Can't read this folder, but volumes mounted below it are visible: show just those.
                 (Perms::default(), Vec::new())
@@ -458,7 +466,7 @@ async fn login(State(s): State<AppState>, req: Request) -> Result<Response, ApiE
         .map_err(|_| ApiError::BadRequest("Send JSON: {\"username\", \"password\"}.".into()))?;
     let token = s
         .auth
-        .login(client_ip(&parts), b.username.trim(), &b.password)
+        .login(client_ip(&s, &parts), b.username.trim(), &b.password)
         .map_err(|e| match e {
             LoginError::Bad => ApiError::BadLogin,
             LoginError::Banned(m) => ApiError::Banned(m),
@@ -534,9 +542,17 @@ async fn up_handshake(
     let user = identify(&s, &parts)?;
     let h: upload::Handshake = json_body(body, 8 * 1024 * 1024).await?;
     let dir = writable_dir(&s, &user, &h.dir)?;
+    // "Already here" would tell someone who may only upload what is inside.
+    let can_read = normalize(&h.dir)
+        .and_then(|d| {
+            s.vfs
+                .locate(&d)
+                .map(|(v, _)| v.access.perms_for(user.as_deref(), &s.auth.groups).read)
+        })
+        .unwrap_or(false);
     blocking(move || {
         let free = disk_space(&sysinfo::Disks::new_with_refreshed_list(), &dir).map(|x| x.0);
-        s.uploads.handshake(user, dir, h, free)
+        s.uploads.handshake(user, dir, h, free, can_read)
     })
     .await
     .map(Json)

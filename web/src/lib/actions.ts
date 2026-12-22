@@ -42,7 +42,9 @@ export function startNewFolder() {
     open: true, title: 'New folder', icon: FolderPlus, value: '', ok: 'Create',
     run: async (name: string) => {
       await api.post('/api/mkdir', { dir: app.path, name });
-      await refresh(name, true);
+      // Where you can't see folders, open the new one: otherwise it would seem that nothing happened.
+      if (app.uploadOnly) await go(api.join(app.path, name));
+      else await refresh(name, true);
     },
   });
 }
@@ -190,7 +192,7 @@ export function shareKey() {
   else shareHere();
 }
 export function shareHere() {
-  if (canShare() && !app.virtual) openShare(app.path, app.path.split('/').pop() || app.rootName, true);
+  if (canShare() && !app.virtual && app.perms.read) openShare(app.path, app.path.split('/').pop() || app.rootName, true);
 }
 
 /** P: pin the folder under the cursor, or the open folder when the cursor is on a file. */
@@ -253,7 +255,7 @@ export function bgMenu(x: number, y: number) {
       { label: 'Refresh', icon: RefreshCw, kbd: 'R', run: () => refresh() },
       { label: 'Copy link to this folder', icon: Link, run: () => { app.sel.clear(); copyLinks(); } },
       { label: 'Download folder as zip', icon: FileArchive, disabled: !app.perms.read || app.virtual, run: downloadFolder },
-      ...(canShare() && !app.virtual ? [{ label: 'Share this folder…', icon: Share2, run: shareHere }] : []),
+      ...(canShare() && !app.virtual && app.perms.read ? [{ label: 'Share this folder…', icon: Share2, run: shareHere }] : []),
       ...(app.path && !app.virtual && !api.shareId
         ? [{ label: isPinned(app.path) ? 'Unpin this folder' : 'Pin this folder', icon: isPinned(app.path) ? PinOff : Pin, run: () => togglePin(app.path, app.path.split('/').pop()!) }]
         : []),

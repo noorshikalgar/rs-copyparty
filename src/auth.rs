@@ -45,6 +45,8 @@ pub struct AuthConfig {
     pub window: Duration,
     pub ban: Duration,
     pub session_ttl: Duration,
+    /// Reverse proxies whose X-Forwarded-For names the real visitor.
+    pub proxies: Vec<crate::proxy::Net>,
 }
 
 impl Default for AuthConfig {
@@ -54,6 +56,7 @@ impl Default for AuthConfig {
             window: Duration::from_secs(3600),
             ban: Duration::from_secs(24 * 3600),
             session_ttl: Duration::from_secs(30 * 24 * 3600),
+            proxies: Vec::new(),
         }
     }
 }
@@ -175,6 +178,11 @@ impl Auth {
         if let Err(e) = res {
             tracing::warn!(file = %f.display(), error = %e, "can't save sign-ins; they last until restart");
         }
+    }
+
+    /// The visitor's address, seen through trusted proxies.
+    pub fn client_ip(&self, peer: IpAddr, headers: &axum::http::HeaderMap) -> IpAddr {
+        crate::proxy::client(peer, headers, &self.cfg.proxies)
     }
 
     pub fn has_users(&self) -> bool {

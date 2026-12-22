@@ -187,7 +187,7 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty .</pre>
       <li><strong>Thumbnails</strong> are kept in <code>/config/cache</code>. Safe to delete.</li>
       <li><strong>Search</strong> reads the disk at start, then notices changes by itself. On network drives and Docker Desktop for Windows, changes can take up to 15 minutes to show up.</li>
       <li><strong>Health check:</strong> <code>GET /api/info</code>.</li>
-      <li><strong>HTTPS:</strong> put it behind your reverse proxy (Caddy, Traefik, nginx). Windows needs it for the <a href="webdav.html">network drive</a>.</li>
+      <li><strong>HTTPS:</strong> put it behind your reverse proxy (Caddy, Traefik, nginx). Windows needs it for the <a href="webdav.html">network drive</a>. Then set <a href="config.html#behind-a-reverse-proxy"><code>trusted_proxies</code></a>.</li>
       <li><strong>Something refused?</strong> <a href="config.html#troubleshooting">It runs, but something is refused</a> sorts config problems from disk problems.</li>
     </ul>
 

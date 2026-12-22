@@ -28,6 +28,7 @@ printf '%%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pag
 printf '# Eid lunch\n\n- Biryani (Ammi)\n- Sheer khurma (Sara)\n' > "$D-family/eid-menu.md"
 printf 'month,rent,food\n2027-01,1200,400\n' > "$D-family/budget-2027.csv"
 printf 'Private notes. Only noor can open this.\n' > "$D-private/noor/diary.md"
+rm -rf "$D-inbox"; mkdir -p "$D-inbox"; printf 'x\n' > "$D-inbox/secret-plan.txt"
 N=$(basename "$D")
 cat > "$D.toml" <<TOML
 # Demo config written by scripts/make-demo.sh. Passwords are demo-only test values.
@@ -35,6 +36,7 @@ cat > "$D.toml" <<TOML
 noor = "noor-demo"
 sara = "sara-demo"
 guest = "guest-demo"
+kim = "kim-demo"
 
 [groups]
 family = ["noor", "sara"]
@@ -49,6 +51,12 @@ url = "/Family"
 path = "$N-family"
 section = "Family"
 access = { rw = ["@family"] }
+
+# Upload only: kim can add files but not look inside.
+[[volume]]
+url = "/Inbox"
+path = "$N-inbox"
+access = { w = ["kim"] }
 
 [[volume]]
 url = "/private/noor"
