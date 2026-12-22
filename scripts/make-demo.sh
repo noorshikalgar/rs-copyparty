@@ -19,7 +19,7 @@ done
 ff -f lavfi -i "testsrc2=s=640x360:d=6" -f lavfi -i "sine=frequency=330:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$D/Videos/eid-2026.mp4"
 printf '# Notes\n\n- Back up the photo drive on Sunday\n- Share the Eid album with family\n- Try the WebDAV mount on the laptop\n' > "$D/notes.md"
 printf '#!/bin/sh\nset -eu\nrs-copyparty /srv/share --port 3923\n' > "$D/setup.sh"
-python -c "import sys; sys.stdout.write(''.join(f'line {i}: the quick brown fox jumps over the lazy dog\n' for i in range(12000)))" > "$D/big-log.txt"
+python -c "import sys; sys.stdout.reconfigure(newline='\n'); sys.stdout.write(''.join(f'line {i}: the quick brown fox jumps over the lazy dog\n' for i in range(12000)))" > "$D/big-log.txt"
 cp docs/PRD.md "$D/Projects/rs-copyparty/PRD.md"; cp docs/NOTES.md "$D/Projects/rs-copyparty/NOTES.md"
 printf 'deep file\n' > "$D/Deep/one/two/three/four/five/here.txt"
 printf 'SECRET=should-never-show\n' > "$D/.env"

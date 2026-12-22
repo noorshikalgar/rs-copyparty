@@ -46,6 +46,8 @@ jobs:
         working-directory: web
       - run: pnpm check && pnpm build
         working-directory: web
+      # Makes the demo pictures and videos, and the server's video thumbnails.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
       # Built first, so the tests don't wait on the compiler.
       - run: cargo build --locked
         env:
@@ -54,3 +56,9 @@ jobs:
       - run: microsoft-edge --version || pnpm -C web exec playwright install --with-deps msedge
       - run: pnpm test
         working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: web/test-results
+          if-no-files-found: ignore

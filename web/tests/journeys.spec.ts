@@ -102,7 +102,7 @@ test('J2 preview: big text shows the first part and says so', async ({ page }) =
   await row(page, 'big-log.txt').dblclick();
   const dlg = page.getByRole('dialog');
   await expect(dlg.locator('pre')).toContainText('line 0: the quick brown fox');
-  await expect(dlg).toContainText('Showing the first 256 KB of 673 KB');
+  await expect(dlg).toContainText('Showing the first 256 KB of 661 KB');
   await dlg.getByRole('button', { name: 'Close' }).click();
   await expect(dlg).toHaveCount(0);
 });
@@ -230,6 +230,7 @@ test('read-only volume: upload key, delete key and a file drop all explain inste
 
 test('palette: Ctrl K finds a folder seen before and jumps to it; actions run', async ({ page }) => {
   await page.goto('/');
+  await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox');
   await expect(input).toBeFocused();
@@ -570,6 +571,7 @@ test('icon-only rail: tooltips open to the right of the icon, not under it', asy
 
 test('islands layout: switch from the palette, floating panes, remembered', async ({ page }) => {
   await page.goto('/');
+  await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.keyboard.type('islands');
   await page.keyboard.press('Enter');
@@ -633,6 +635,7 @@ test('download a folder or several items as one zip (D)', async ({ page }) => {
 
 test('grid shows small server thumbnails, not whole photos', async ({ page }) => {
   await page.goto('/Photos/');
+  await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('g');
   const img = page.locator('.tile', { hasText: 'sunset-goa.jpg' }).locator('img');
   await expect(img).toHaveAttribute('src', /\/api\/thumb\?path=Photos%2Fsunset-goa\.jpg&s=320/);
@@ -697,6 +700,7 @@ test('J8: owner shares a folder for 24 h with a password; a visitor opens it rea
 
 test('search finds files in every volume you can read, and jumps to them', async ({ page }) => {
   await page.goto('/');
+  await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('Control+k');
   const pal = page.getByRole('dialog', { name: 'Search and actions' });
   await page.keyboard.type('eid-din');
@@ -745,6 +749,7 @@ test('dropping a folder uploads it with its subfolders; dotfiles stay behind', a
 
 test('J9: "Connect as a drive" shows the WebDAV address and steps per system', async ({ page }) => {
   await page.goto('/');
+  await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.keyboard.type('drive');
   await page.keyboard.press('Enter');

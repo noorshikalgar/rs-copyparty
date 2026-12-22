@@ -374,7 +374,7 @@ pub async fn mine(
         .iter()
         .map(|x| out(x, &root_name(&s, &x.path)))
         .collect();
-    v.sort_by(|a, b| b.created.cmp(&a.created));
+    v.sort_by_key(|a| std::cmp::Reverse(a.created));
     Ok(Json(v))
 }
 
