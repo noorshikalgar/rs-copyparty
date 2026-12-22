@@ -63,19 +63,30 @@ mod tests {
     #[test]
     fn escapes_are_rejected() {
         let (_d, r) = root();
-        for bad in [
-            "..",
-            "a/../..",
-            "a/..",
-            "../etc/passwd",
-            "a\\..\\..",
-            "C:",
-            "C:\\Windows",
-        ] {
+        for bad in ["..", "a/../..", "a/..", "../etc/passwd", "a\\..\\.."] {
             assert!(
                 matches!(resolve(&r, bad), Err(ApiError::BadPath)),
                 "{bad} should be rejected"
             );
+        }
+    }
+
+    /// A drive name is refused on Windows. Elsewhere it is an ordinary name inside the root.
+    #[test]
+    fn drive_names_stay_inside() {
+        let (_d, r) = root();
+        for bad in ["C:", "C:\\Windows"] {
+            let e = resolve(&r, bad).unwrap_err();
+            if cfg!(windows) {
+                assert!(matches!(e, ApiError::BadPath), "{bad}");
+            } else {
+                assert!(matches!(e, ApiError::NotFound), "{bad}");
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            std::fs::write(r.join("C:"), "x").unwrap();
+            assert_eq!(resolve(&r, "C:").unwrap(), r.join("C:"));
         }
     }
 
