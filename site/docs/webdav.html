@@ -34,7 +34,7 @@
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html" aria-current="page">Network drive</a>
-      <div class="toc" aria-label="On this page"><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#how-it-behaves">How it behaves</a></div>
+      <div class="toc" aria-label="On this page"><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#permissions">Permissions</a><a href="#how-it-behaves">How it behaves</a></div>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
   </nav>
@@ -63,11 +63,25 @@
     <pre class="code" aria-label="curl">curl -u alex:pw -X PROPFIND -H "Depth: 1" https://files.example.com/dav/
 curl -u alex:pw -T report.pdf https://files.example.com/dav/Docs/report.pdf</pre>
 
+    <h2 id="permissions">Permissions<a class="anchor" href="#permissions" aria-label="Link to this section">#</a></h2>
+    <p>The same rules as in the browser, from <a href="config.html#access-what"><code>access</code> in the config</a>:</p>
+    <table>
+      <tr><th>To do this</th><th>You need</th></tr>
+      <tr><td>Open the drive</td><td>An account, as soon as the server has any. Visitors can't use it, even for public volumes</td></tr>
+      <tr><td>See a folder, open files</td><td><code>r</code></td></tr>
+      <tr><td>Copy new files in, make folders</td><td><code>rw</code></td></tr>
+      <tr><td>Save changes to a file that is already there</td><td><code>rwd</code></td></tr>
+      <tr><td>Rename, move</td><td><code>rwm</code></td></tr>
+      <tr><td>Move or rename over an existing file</td><td><code>rwmd</code></td></tr>
+      <tr><td>Delete</td><td><code>rd</code></td></tr>
+    </table>
+    <div class="note"><b>For daily work on a drive, give <code>rwmd</code>.</b> Many programs save by making a new file, then renaming or replacing the old one. With only <code>rw</code>, copying in works but saving a document fails.</div>
+
     <h2 id="how-it-behaves">How it behaves<a class="anchor" href="#how-it-behaves" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>Deleting moves things to the volume's trash, like in the app.</li>
-      <li>Replacing an existing file needs <code>delete</code> as well as <code>write</code>; the old copy goes to the trash.</li>
-      <li>Moves and copies stay inside one volume.</li>
+      <li><strong>Saving over a file replaces it for good.</strong> The old version does not go to the trash. Only when you move or rename something onto an existing file, the old one does.</li>
+      <li>Moves and copies work inside one volume, not from one volume to another.</li>
       <li>Dotfiles stay hidden, except the small files macOS writes next to others (<code>._name</code>, <code>.DS_Store</code>), so Finder copies don't fail.</li>
       <li>Too many wrong passwords lock the address out, as with the web sign-in.</li>
     </ul>

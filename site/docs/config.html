@@ -32,7 +32,7 @@
       <a href="index.html">Getting started</a>
       <a href="guide.html">Using it</a>
       <a href="config.html" aria-current="page">Configuration</a>
-      <div class="toc" aria-label="On this page"><a href="#a-full-example">A full example</a><a href="#access-what">Access: what</a><a href="#access-who">Access: who</a><a href="#what-people-see">What people see</a><a href="#mistakes">Mistakes</a><a href="#signing-in">Signing in</a><a href="#the-state-folder">The state folder</a></div>
+      <div class="toc" aria-label="On this page"><a href="#how-it-fits-together">How it fits together</a><a href="#a-full-example">A full example</a><a href="#users-and-groups">Users and groups</a><a href="#volumes">Volumes</a><a href="#access-what">Access: what</a><a href="#combinations">Combinations</a><a href="#access-who">Access: who</a><a href="#what-people-see">What people see</a><a href="#recipes">Recipes</a><a href="#mistakes">It doesn't start</a><a href="#troubleshooting">It runs, but something is refused</a><a href="#signing-in">Signing in</a><a href="#the-state-folder">State folder and backups</a></div>
       <a href="docker.html">Docker & Portainer</a>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
@@ -42,85 +42,345 @@
     <h1>Configuration</h1>
     <p class="lede">One TOML file: users, groups, and volumes that map folders to places in the browser, with who may do what.</p>
 
+    <h2 id="how-it-fits-together">How it fits together<a class="anchor" href="#how-it-fits-together" aria-label="Link to this section">#</a></h2>
+    <p>The config answers three questions:</p>
+    <ul>
+      <li><strong>Who are you?</strong> <code>[users]</code> holds names and passwords. <code>[groups]</code> gives a set of users one name.</li>
+      <li><strong>Where is it?</strong> Each <code>[[volume]]</code> puts one folder from the disk at one address in the browser.</li>
+      <li><strong>What may you do there?</strong> Each volume's <code>access</code> says which people get which permissions.</li>
+    </ul>
+    <p>Nothing is allowed until a rule allows it. A volume without <code>access</code> can't be opened by anyone.</p>
+    <div class="note"><b>Two locks, not one.</b> The config decides what rs-copyparty *lets* you do. The disk decides what rs-copyparty *can* do. Uploading needs both. If the config looks right and it still fails, see <a href="docker.html#files-on-disk">Files on disk</a>.</div>
+    <p>The config is read once, at start. <strong>Restart rs-copyparty after every change</strong> (<code>docker restart rs-copyparty</code>).</p>
+
     <h2 id="a-full-example">A full example<a class="anchor" href="#a-full-example" aria-label="Link to this section">#</a></h2>
-    <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[server]</span>
-<span class="k">port</span> = 3923              <span class="c"># optional; --port wins</span>
-<span class="k">bind</span> = <span class="s">"0.0.0.0"</span>         <span class="c"># optional; --bind wins</span>
-<span class="k">login_attempts</span> = 9       <span class="c"># failed sign-ins from one address in an hour before a lockout</span>
+    <p>Save it as <code>rs-copyparty.toml</code>, change the names, passwords and paths, and start with <code>rs-copyparty -c rs-copyparty.toml</code>. The folders must already exist.</p>
+    <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[server]</span>                 <span class="c"># this whole part is optional</span>
+<span class="k">port</span> = 3923              <span class="c"># --port wins over this</span>
+<span class="k">bind</span> = <span class="s">"0.0.0.0"</span>         <span class="c"># --bind wins over this</span>
+<span class="k">login_attempts</span> = 9       <span class="c"># wrong passwords from one address in an hour before a lockout</span>
 <span class="k">lockout_minutes</span> = 1440   <span class="c"># how long the lockout lasts</span>
 <span class="k">session_days</span> = 30        <span class="c"># how long a sign-in lasts</span>
 
 <span class="h">[users]</span>
-<span class="k">alex</span> = <span class="s">"$argon2id$v=19$m=19456,t=2,p=1$..."</span>   <span class="c"># rs-copyparty --hash-password</span>
-<span class="k">sam</span> = <span class="s">"$argon2id$v=19$..."</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>     <span class="c"># works as is; better: a hash, see Users and groups</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
 
 <span class="h">[groups]</span>
 <span class="k">team</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
 
 <span class="h">[[volume]]</span>
-<span class="k">url</span>     = <span class="s">"/"</span>                <span class="c"># where it appears in the browser</span>
-<span class="k">path</span>    = <span class="s">"/srv/share"</span>       <span class="c"># folder on disk; relative = from the config's folder</span>
-<span class="k">name</span>    = <span class="s">"Home"</span>             <span class="c"># optional; defaults to the folder name</span>
-<span class="k">section</span> = <span class="s">"Family"</span>           <span class="c"># optional sidebar group</span>
-<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@team"</span>] }
+<span class="k">url</span> = <span class="s">"/"</span>                <span class="c"># address in the browser</span>
+<span class="k">path</span> = <span class="s">"/srv/share"</span>      <span class="c"># folder on disk (in Docker: the path inside the container)</span>
+<span class="k">name</span> = <span class="s">"Home"</span>            <span class="c"># optional: the name people see</span>
+<span class="k">section</span> = <span class="s">"Shared"</span>       <span class="c"># optional: heading in the sidebar</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rwmd</span> = [<span class="s">"@team"</span>] }
 
 <span class="h">[[volume]]</span>
-<span class="k">url</span>    = <span class="s">"/private/alex"</span>     <span class="c"># "private" becomes a folder that only leads here</span>
-<span class="k">path</span>   = <span class="s">"/srv/alex"</span>
+<span class="k">url</span> = <span class="s">"/private/alex"</span>
+<span class="k">path</span> = <span class="s">"/srv/alex"</span>
 <span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <p>What this does: everyone can look at <strong>Home</strong> and download from it. <code>alex</code> and <code>sam</code> sign in to upload, rename, move and delete there. <code>/private/alex</code> exists only for <code>alex</code>; nobody else sees it.</p>
+
+    <h2 id="users-and-groups">Users and groups<a class="anchor" href="#users-and-groups" aria-label="Link to this section">#</a></h2>
+    <p>A user is a name and a password. Names may use letters, digits, <code>_</code>, <code>.</code> and <code>-</code>, up to 64 characters. Capitals matter: <code>Alex</code> and <code>alex</code> are two users.</p>
+    <p>These accounts live only in this file. They are not Linux users, and they are not your NAS users.</p>
+    <p><strong>Passwords.</strong> Plain text works but logs a warning at start. To store a hash instead, run this, type the password, press Enter, and paste the whole <code>$argon2id$...</code> line between the quotes:</p>
+    <pre class="code" aria-label="Hash a password">rs-copyparty --hash-password
+
+<span class="c"># with Docker</span>
+docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
+    <p><strong>Groups</strong> save typing. Write the name without <code>@</code> in <code>[groups]</code>, and with <code>@</code> in <code>access</code>:</p>
+    <pre class="code" aria-label="Groups"><span class="h">[groups]</span>
+<span class="k">family</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]     <span class="c"># then use "@family" in access</span></pre>
+    <ul>
+      <li>Members must be in <code>[users]</code>. A group can't contain another group.</li>
+      <li><code>@acct</code> is built in and means everyone who is signed in. You can't name your own group <code>acct</code>.</li>
+    </ul>
+
+    <h2 id="volumes">Volumes<a class="anchor" href="#volumes" aria-label="Link to this section">#</a></h2>
+    <table>
+      <tr><th>Key</th><th>Needed</th><th>Meaning</th></tr>
+      <tr><td><code>url</code></td><td>yes</td><td>Address in the browser. <code>"/"</code> is the start page, <code>"/music"</code> opens at <code>http://host:3923/music/</code></td></tr>
+      <tr><td><code>path</code></td><td>yes</td><td>Folder on disk. It must exist. A relative path starts at the config file's folder</td></tr>
+      <tr><td><code>name</code></td><td>no</td><td>Name shown to people. Otherwise the last part of <code>url</code>, or the folder's name for <code>"/"</code></td></tr>
+      <tr><td><code>section</code></td><td>no</td><td>Sidebar heading. Volumes with the same text are listed together</td></tr>
+      <tr><td><code>access</code></td><td>no</td><td>Who may do what. Left out, nobody can open the volume</td></tr>
+    </table>
+    <ul>
+      <li><strong>In Docker, <code>path</code> is the path inside the container</strong>, the right side of your <code>volumes:</code> lines. See <a href="docker.html#config-inside-the-container">Config inside the container</a>.</li>
+      <li><strong>On Windows</strong> write <code>"D:/share"</code>. A backslash means something else inside double quotes.</li>
+      <li><strong>Volumes don't inherit.</strong> With volumes at <code>/</code> and <code>/music</code>, only the rules of <code>/music</code> count inside <code>/music</code>.</li>
+      <li><strong>Folders in between are made up.</strong> For <code>/private/alex</code>, a <code>private</code> folder appears that only leads there, and only for people who can use what is inside.</li>
+      <li><strong>A volume covers a folder of the same name.</strong> If <code>/srv/share/music</code> exists and you add a volume at <code>/music</code>, people see the volume.</li>
+    </ul>
+    <p>If <code>access</code> gets long, give each rule its own line. TOML doesn't allow line breaks inside <code>{ }</code> (except inside the lists), so use this form:</p>
+    <pre class="code" aria-label="Long form"><span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/srv/share"</span>
+
+<span class="h">[volume.access]</span>          <span class="c"># belongs to the volume right above</span>
+<span class="k">read</span> = [<span class="s">"*"</span>]
+<span class="k">rw</span> = [<span class="s">"sam"</span>]
+<span class="k">all</span> = [<span class="s">"alex"</span>]</pre>
 
     <h2 id="access-what">Access: what<a class="anchor" href="#access-what" aria-label="Link to this section">#</a></h2>
+    <p>The left side of each rule is a permission: a word, or one or more letters.</p>
     <table>
-      <tr><th>Key</th><th>Letter</th><th>Allows</th></tr>
-      <tr><td><code>read</code></td><td><code>r</code></td><td>List folders, open and download files</td></tr>
-      <tr><td><code>write</code>, <code>upload</code></td><td><code>w</code></td><td>Upload, make folders</td></tr>
-      <tr><td><code>move</code></td><td><code>m</code></td><td>Move and rename</td></tr>
-      <tr><td><code>delete</code></td><td><code>d</code></td><td>Delete (to the trash)</td></tr>
-      <tr><td><code>get</code></td><td><code>g</code></td><td>Download with an exact link, but no listing</td></tr>
-      <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on the volume</td></tr>
-      <tr><td><code>all</code></td><td><code>A</code></td><td>Everything</td></tr>
+      <tr><th>Key</th><th>Letter</th><th>Allows</th><th>Doesn't allow</th><th>Use it for</th></tr>
+      <tr><td><code>read</code></td><td><code>r</code></td><td>See folders, open, download, zip, search. Signed-in users can also make <a href="guide.html#share-links">share links</a></td><td>Changing anything</td><td>Viewers</td></tr>
+      <tr><td><code>write</code> or <code>upload</code></td><td><code>w</code></td><td>Upload files, make folders, receive moved items</td><td>Seeing the folder, renaming, moving away, deleting</td><td>Together with <code>r</code></td></tr>
+      <tr><td><code>move</code></td><td><code>m</code></td><td>Rename. Move items away, if you also have <code>w</code> where they go</td><td>Seeing, uploading, deleting</td><td>Together with <code>rw</code></td></tr>
+      <tr><td><code>delete</code></td><td><code>d</code></td><td>Move items to the trash, and undo it</td><td>Seeing, renaming. Emptying the trash</td><td>Together with <code>rw</code> or <code>rwm</code></td></tr>
+      <tr><td><code>get</code></td><td><code>g</code></td><td>Open a file by its exact link</td><td>Seeing the folder, zip, search</td><td>Files you hand out by link</td></tr>
+      <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on this volume</td><td>Everything else, even reading</td><td>Together with <code>rwmd</code></td></tr>
+      <tr><td><code>all</code></td><td><code>A</code></td><td>All of the above</td><td></td><td>Owners</td></tr>
     </table>
-    <p>Letters combine like in copyparty: <code>rw</code>, <code>rwmd</code>. A user gets every permission from every rule that matches them.</p>
+    <div class="note"><b>Each permission is separate. None includes another.</b> <code>write</code> doesn't include <code>read</code>, and <code>admin</code> doesn't include anything. Someone with only <code>write</code> can't even open the folder in the browser, so give at least <code>rw</code>.</div>
+    <p>Uploading never overwrites: a taken name gets <code>(1)</code>. So people with <code>rw</code> can add files but can't damage what is already there. Renaming and deleting can, which is why they are separate permissions.</p>
+
+    <h2 id="combinations">Combinations<a class="anchor" href="#combinations" aria-label="Link to this section">#</a></h2>
+    <p>Join letters to give several at once. The order doesn't matter: <code>rw</code> and <code>wr</code> are the same.</p>
+    <table>
+      <tr><th>What you can do</th><th><code>read</code></th><th><code>rw</code></th><th><code>rwm</code></th><th><code>rwmd</code></th><th><code>all</code></th></tr>
+      <tr><td>Look, download, search</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Upload, new folder</td><td>–</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Rename, move</td><td>–</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Delete, undo a delete</td><td>–</td><td>–</td><td>–</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Manage everyone's share links</td><td>–</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+    </table>
+    <div class="note"><b><code>rw</code> is not "full access".</b> It is look and upload. If people should also fix a typo in a file name or delete a mistake, write <code>rwmd</code>.</div>
+    <p><strong>When several rules match someone, they add up.</strong> Order doesn't matter, and no rule cancels another:</p>
+    <pre class="code" aria-label="Rules add up"><span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/srv/share"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">w</span> = [<span class="s">"@team"</span>], <span class="k">md</span> = [<span class="s">"alex"</span>] }</pre>
+    <p>Visitors get <code>r</code>. People in <code>team</code> get <code>r</code> + <code>w</code>. If <code>alex</code> is in <code>team</code>, <code>alex</code> gets <code>r</code> + <code>w</code> + <code>md</code>: everything except managing other people's links.</p>
 
     <h2 id="access-who">Access: who<a class="anchor" href="#access-who" aria-label="Link to this section">#</a></h2>
+    <p>The right side of each rule is a list, always in <code>[ ]</code>, even for one name.</p>
     <table>
       <tr><th>Write</th><th>Means</th></tr>
       <tr><td><code>"*"</code></td><td>Everyone, signed in or not</td></tr>
       <tr><td><code>"@acct"</code></td><td>Everyone who is signed in</td></tr>
       <tr><td><code>"@team"</code></td><td>Members of the group <code>team</code></td></tr>
       <tr><td><code>"alex"</code></td><td>The user <code>alex</code></td></tr>
-      <tr><td><code>"-sam"</code>, <code>"-@kids"</code></td><td>Take them back out of this rule</td></tr>
+      <tr><td><code>"-sam"</code>, <code>"-@kids"</code></td><td>Leave them out of <strong>this rule</strong></td></tr>
     </table>
+    <p>A minus only takes someone out of the rule it is in. Another rule can still let them in:</p>
+    <pre class="code" aria-label="Leaving someone out"><span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/srv/share"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@acct"</span>, <span class="s">"-sam"</span>] }   <span class="c"># sam can still look: read says everyone</span></pre>
+    <div class="note">**Careful with <code>"*"</code>.** It includes strangers. <code>rw = ["*"]</code> lets anyone who can reach the server upload to it.</div>
 
     <h2 id="what-people-see">What people see<a class="anchor" href="#what-people-see" aria-label="Link to this section">#</a></h2>
+    <table>
+      <tr><th>Missing</th><th>What it looks like</th></tr>
+      <tr><td>Every permission</td><td>The volume isn't there: not in the sidebar, folders or search</td></tr>
+      <tr><td><code>read</code></td><td><strong>Sign in to open this folder</strong> when signed out, <strong>Your account can't open this folder</strong> when signed in</td></tr>
+      <tr><td><code>read</code>, but has <code>get</code></td><td><strong>This folder is link-only</strong></td></tr>
+      <tr><td><code>write</code></td><td>A <strong>Read-only</strong> label. <strong>Upload</strong> and <strong>New folder</strong> are dimmed</td></tr>
+      <tr><td><code>move</code></td><td><strong>Rename</strong> and <strong>Move to…</strong> are dimmed in the right-click menu</td></tr>
+      <tr><td><code>delete</code></td><td><strong>Move to trash</strong> is dimmed</td></tr>
+    </table>
     <ul>
-      <li>Volumes you can't use are not listed anywhere: not in the sidebar, not in folders, not in search.</li>
-      <li>A folder on disk with the same name as a volume mounted there is hidden; the volume takes its place.</li>
-      <li>Opening something you can't open says why: <strong>Sign in</strong> when signed out, <strong>Your account can't open this folder</strong> when signed in, <strong>This folder is link-only</strong> for <code>get</code>.</li>
-      <li>Dotfiles (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, over the web or WebDAV.</li>
+      <li>Dimmed items tell you why when you point at them.</li>
+      <li>The <strong>Read & write</strong> label at the bottom only means you can upload. It doesn't promise rename or delete.</li>
+      <li>If nothing is at <code>/</code>, or visitors have no rights there, they first have to press <strong>Sign in</strong>. If no volume at all is open to visitors, the start page says the folder doesn't exist until they do.</li>
+      <li>Files and folders starting with a dot (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, to anyone.</li>
     </ul>
 
-    <h2 id="mistakes">Mistakes<a class="anchor" href="#mistakes" aria-label="Link to this section">#</a></h2>
-    <p>The server refuses to start and names the exact place, so a typo can never quietly open a folder to the wrong people. Unknown keys are errors too.</p>
-    <pre class="code" aria-label="Error">config rs-copyparty.toml: [[volume]] url "/music" access read: "nora" is not a user (users: alex, sam). Use "*" for everyone.</pre>
+    <h2 id="recipes">Recipes<a class="anchor" href="#recipes" aria-label="Link to this section">#</a></h2>
+    <p>Each one is a complete file. Copy it, change names and passwords, restart. The paths are <strong>container paths</strong> and match these lines in your <a href="docker.html#portainer-stack">stack</a>; without Docker, write the real folder instead.</p>
+    <pre class="code" aria-label="Volumes used by the recipes">    <span class="k">volumes</span>:
+      - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># left: folder on the host, right: in the container</span>
+      - <span class="s">/srv/media:/media</span>
+      - <span class="s">/srv/share:/share</span>
+      - <span class="s">/srv/people:/people</span>         <span class="c"># holds the folders alex and sam</span></pre>
+    <h3 id="recipe-public">1. Public media library, read-only</h3>
+    <p>No accounts needed. Everyone can look, nobody can change anything.</p>
+    <pre class="code" aria-label="Recipe 1"><span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/media"</span>
+<span class="k">name</span> = <span class="s">"Media"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>] }</pre>
+    <h3 id="recipe-public-admin">2. Public media library with one manager</h3>
+    <p>The same, and <code>alex</code> signs in to add, rename and delete.</p>
+    <pre class="code" aria-label="Recipe 2"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me"</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/media"</span>
+<span class="k">name</span> = <span class="s">"Media"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <h3 id="recipe-private">3. Private storage for each person</h3>
+    <p>Each person sees only their own folder. Visitors see nothing.</p>
+    <pre class="code" aria-label="Recipe 3"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/alex"</span>
+<span class="k">path</span> = <span class="s">"/people/alex"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/sam"</span>
+<span class="k">path</span> = <span class="s">"/people/sam"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"sam"</span>] }</pre>
+    <h3 id="recipe-family">4. Shared family folder</h3>
+    <p>Everyone in the family can do everything with the files. Only <code>alex</code> manages other people's share links.</p>
+    <pre class="code" aria-label="Recipe 4"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[groups]</span>
+<span class="k">family</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">name</span> = <span class="s">"Family"</span>
+<span class="k">access</span> = { <span class="k">rwmd</span> = [<span class="s">"@family"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <h3 id="recipe-upload">5. Folder where others can add, but not change</h3>
+    <p>Friends look and upload. They can't rename or delete, not even their own uploads. <code>alex</code> tidies up.</p>
+    <pre class="code" aria-label="Recipe 5"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[groups]</span>
+<span class="k">friends</span> = [<span class="s">"sam"</span>]
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">name</span> = <span class="s">"Inbox"</span>
+<span class="k">access</span> = { <span class="k">rw</span> = [<span class="s">"@friends"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <h3 id="recipe-guest">6. A guest account that can only look</h3>
+    <p>Visitors must sign in. Every account can change files, except <code>guest</code>.</p>
+    <pre class="code" aria-label="Recipe 6"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">guest</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"guest"</span>], <span class="k">rwmd</span> = [<span class="s">"@acct"</span>, <span class="s">"-guest"</span>] }</pre>
+    <p>Every account you add later can change files too. Use a group instead of <code>@acct</code> if you don't want that.</p>
+    <h3 id="recipe-groups">7. Access by group</h3>
+    <p>Editors change files, viewers look. To change what someone may do, move their name to the other group.</p>
+    <pre class="code" aria-label="Recipe 7"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+<span class="k">kim</span> = <span class="s">"change-me-3"</span>
+
+<span class="h">[groups]</span>
+<span class="k">editors</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
+<span class="k">viewers</span> = [<span class="s">"kim"</span>]
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"@viewers"</span>], <span class="k">rwmd</span> = [<span class="s">"@editors"</span>] }</pre>
+    <h3 id="recipe-several">8. Several volumes, different rules</h3>
+    <p>Public media, a shared folder for accounts, and one private folder.</p>
+    <pre class="code" aria-label="Recipe 8"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[groups]</span>
+<span class="k">family</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/media"</span>
+<span class="k">path</span> = <span class="s">"/media"</span>
+<span class="k">name</span> = <span class="s">"Media"</span>
+<span class="k">section</span> = <span class="s">"Public"</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rwmd</span> = [<span class="s">"alex"</span>] }
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/share"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">name</span> = <span class="s">"Shared"</span>
+<span class="k">section</span> = <span class="s">"Family"</span>
+<span class="k">access</span> = { <span class="k">rwmd</span> = [<span class="s">"@family"</span>] }
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/alex"</span>
+<span class="k">path</span> = <span class="s">"/people/alex"</span>
+<span class="k">name</span> = <span class="s">"Alex"</span>
+<span class="k">section</span> = <span class="s">"Family"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+
+    <h2 id="mistakes">It doesn't start<a class="anchor" href="#mistakes" aria-label="Link to this section">#</a></h2>
+    <p>A mistake in the config stops the server, so a typo can't open a folder to the wrong people. The message names the place. With Docker, read it with <code>docker logs rs-copyparty</code>.</p>
+    <pre class="code" aria-label="Error">Error: config /config/rs-copyparty.toml
+
+Caused by:
+    [[volume]] url "/music" access read: "nora" is not a user (users: alex, sam). Use "*" for everyone.</pre>
+    <table>
+      <tr><th>The message says</th><th>Do this</th></tr>
+      <tr><td><code>is not a user</code></td><td>Add the name to <code>[users]</code>, or fix the spelling. Capitals count</td></tr>
+      <tr><td><code>is not a group</code></td><td>Add it to <code>[groups]</code>, without the <code>@</code></td></tr>
+      <tr><td><code>unknown permission</code></td><td>Use the words or letters from <a href="#access-what">Access: what</a>. <code>readwrite</code> isn't one, <code>rw</code> is</td></tr>
+      <tr><td><code>unknown field</code></td><td>A misspelled key, such as <code>acces</code></td></tr>
+      <tr><td><code>expected a sequence</code></td><td>Put the name in a list: <code>["alex"]</code>, not <code>"alex"</code></td></tr>
+      <tr><td><code>invalid inline table</code></td><td>A line break inside <code>{ }</code>. Use one line, or the <a href="#volumes">long form</a></td></tr>
+      <tr><td><code>folder … does not exist</code></td><td>Create the folder. In Docker, use the container path and check that it is mounted</td></tr>
+      <tr><td><code>two volumes use the same url</code></td><td>Give each volume its own <code>url</code></td></tr>
+      <tr><td><code>cannot read config</code></td><td>The file isn't where <code>-c</code> or <code>RCP_CONFIG</code> points</td></tr>
+    </table>
+
+    <h2 id="troubleshooting">It runs, but something is refused<a class="anchor" href="#troubleshooting" aria-label="Link to this section">#</a></h2>
+    <p>First find out which lock said no. Try the action and read the message:</p>
+    <ul>
+      <li><strong>Dimmed, "Your account can't…", "Read-only"</strong>: the <strong>config</strong> said no. Fix <code>access</code> and restart.</li>
+      <li><strong>"Disk error: Permission denied"</strong> or <strong>"Read-only file system"</strong>: the config said yes and the <strong>disk</strong> said no. Changing <code>access</code> won't help. See <a href="docker.html#files-on-disk">Files on disk</a>.</li>
+    </ul>
+    <table>
+      <tr><th>What happens</th><th>Lock</th><th>Why, and what to do</th></tr>
+      <tr><td>Upload works, <strong>Rename</strong> is dimmed</td><td>config</td><td>You have <code>rw</code>. Rename needs <code>m</code>: write <code>rwm</code> or <code>rwmd</code></td></tr>
+      <tr><td>Upload works, <strong>Move to trash</strong> is dimmed</td><td>config</td><td>Delete needs <code>d</code>: write <code>rwmd</code></td></tr>
+      <tr><td>Upload works, delete gives a disk error</td><td>disk</td><td>Deleted items go to a <code>.trash</code> folder at the top of the volume, so rs-copyparty must be able to write there too, not only in the subfolder</td></tr>
+      <tr><td>A volume is missing</td><td>config</td><td>No rule matches this person. Check the name, the group and any minus. Are you signed in as who you think?</td></tr>
+      <tr><td>Sign-in works, the folder says <strong>Your account can't open this folder</strong></td><td>config</td><td>There is a rule for you, but without <code>read</code>. Or the volume you are in has its own rules: they aren't inherited</td></tr>
+      <tr><td>Sign-in works, the folder shows a disk error</td><td>disk</td><td>rs-copyparty may not read that folder</td></tr>
+      <tr><td>The host can write, the container can't</td><td>disk</td><td>You tested as yourself or root. The container is uid 1000. <a href="docker.html#test-write-access">Test as the container</a></td></tr>
+      <tr><td>One volume works, another doesn't</td><td>either</td><td>Compare the two <code>access</code> lines first. If they match, compare the two folders with <code>ls -ld</code></td></tr>
+      <tr><td><strong>Moving between disks arrives in a later version</strong></td><td>neither</td><td>The two volumes are separate mounts, even if they are on the same disk. Download and upload, or put both folders under one mount</td></tr>
+      <tr><td>The network drive refuses to save, the browser uploads fine</td><td>config</td><td>Saving over an existing file needs <code>d</code> as well as <code>w</code>. See <a href="webdav.html#permissions">Network drive permissions</a></td></tr>
+      <tr><td>A change in the config does nothing</td><td>neither</td><td>Restart. The file is read only at start</td></tr>
+    </table>
 
     <h2 id="signing-in">Signing in<a class="anchor" href="#signing-in" aria-label="Link to this section">#</a></h2>
     <ul>
-      <li>Browsers: the sign-in dialog sets an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie. Sign-ins survive restarts.</li>
-      <li>Scripts and WebDAV: <code>Authorization: Basic</code>, for example <code>curl -u alex:pw http://host:3923/notes.md</code>.</li>
-      <li>Wrong user and wrong password get the same answer in the same time. Too many failures from one address lock it out.</li>
+      <li><strong>In the browser</strong>, a sign-in lasts 30 days (<code>session_days</code>) and survives restarts.</li>
+      <li><strong>Scripts and the network drive</strong> send the name and password each time: <code>curl -u alex:pw http://host:3923/notes.md</code>.</li>
+      <li><strong>After 9 wrong passwords in an hour</strong>, that address is locked out for a day. Change it with <code>login_attempts</code> and <code>lockout_minutes</code>. A restart clears lockouts.</li>
+      <li><strong>Behind a reverse proxy</strong>, every visitor arrives from the proxy's address, so one person's wrong passwords can lock out everybody. Raise <code>login_attempts</code> or shorten <code>lockout_minutes</code> there.</li>
+      <li><strong>Changing a password doesn't sign anyone out.</strong> To do that, stop the server, delete <code>sessions.json</code> and start it again: everyone signs in anew. Removing a user from <code>[users]</code> ends their access at the next start.</li>
+      <li><strong>Use https outside your home network.</strong> rs-copyparty speaks plain http; a reverse proxy adds https.</li>
     </ul>
 
-    <h2 id="the-state-folder">The state folder<a class="anchor" href="#the-state-folder" aria-label="Link to this section">#</a></h2>
-    <p>Next to the config (or <code>RCP_STATE</code>). Back it up with the config; everything in it is safe to read.</p>
+    <h2 id="the-state-folder">State folder and backups<a class="anchor" href="#the-state-folder" aria-label="Link to this section">#</a></h2>
+    <p>rs-copyparty keeps a few files next to the config, or in <code>RCP_STATE</code> if you set it (the Docker image uses <code>/config</code>). It must be able to write there.</p>
     <table>
-      <tr><th>File</th><th>Holds</th></tr>
-      <tr><td><code>sessions.json</code></td><td>Sign-ins, by a hash of the token (never the token itself)</td></tr>
-      <tr><td><code>shares.json</code></td><td>Share links; passwords as argon2 hashes</td></tr>
-      <tr><td><code>uploads.json</code></td><td>Unfinished uploads, so they carry on after a restart</td></tr>
-      <tr><td><code>search.json</code></td><td>The last search index, so search works at once after a restart</td></tr>
-      <tr><td><code>themes/</code></td><td>Your own themes: see <a href="themes.html">Themes</a></td></tr>
+      <tr><th>File</th><th>Holds</th><th>If you lose it</th></tr>
+      <tr><td><code>rs-copyparty.toml</code></td><td>Your config</td><td>You write it again. <strong>Back it up</strong></td></tr>
+      <tr><td><code>shares.json</code></td><td>Share links; their passwords as hashes</td><td>All links stop working. <strong>Back it up</strong></td></tr>
+      <tr><td><code>themes/</code></td><td>Your own <a href="themes.html">themes</a></td><td>Your themes are gone. <strong>Back it up</strong></td></tr>
+      <tr><td><code>sessions.json</code></td><td>Sign-ins, without the real cookie</td><td>Everyone signs in again</td></tr>
+      <tr><td><code>uploads.json</code></td><td>Unfinished uploads</td><td>They start over</td></tr>
+      <tr><td><code>search.json</code></td><td>The last search index</td><td>It is built again at start</td></tr>
+      <tr><td><code>cache/</code> (Docker)</td><td>Thumbnails</td><td>They are made again</td></tr>
     </table>
+    <ul>
+      <li><strong>Your files are not in here.</strong> Back up the volume folders separately.</li>
+      <li><strong>Keep the backup private.</strong> It lists your file names and who may open what, and any plain-text passwords in the config.</li>
+      <li><strong>The trash is inside each volume</strong>, in <code>.trash</code>, and takes disk space until it empties itself after 30 days.</li>
+    </ul>
 
     <nav class="next" aria-label="Next and previous"><a href="guide.html"><span>Previous</span>Using it</a><a href="docker.html" style="text-align:right"><span>Next</span>Docker & Portainer</a></nav>
   </article>

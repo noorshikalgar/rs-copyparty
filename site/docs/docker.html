@@ -33,43 +33,40 @@
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
       <a href="docker.html" aria-current="page">Docker & Portainer</a>
-      <div class="toc" aria-label="On this page"><a href="#pull-the-image">Pull the image</a><a href="#build-the-image">Build the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#good-to-know">Good to know</a></div>
+      <div class="toc" aria-label="On this page"><a href="#pull-the-image">Pull the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#three-kinds-of-users">Three kinds of users</a><a href="#files-on-disk">Files on disk</a><a href="#openmediavault">OpenMediaVault and other NAS</a><a href="#read-only-mounts">Read-only mounts</a><a href="#build-the-image">Build the image yourself</a><a href="#good-to-know">Good to know</a></div>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
   </nav>
   <article>
     <h1>Docker & Portainer</h1>
-    <p class="lede">One image, two folders, one port. Runs as uid 1000.</p>
+    <p class="lede">One image, two folders, one port. Plus how to give the container the right to write to your folders.</p>
 
     <h2 id="pull-the-image">Pull the image<a class="anchor" href="#pull-the-image" aria-label="Link to this section">#</a></h2>
-    <p>A ready image is published to GitHub Container Registry on every change:</p>
+    <p>A ready image for 64-bit PCs and servers (x86-64) is published on every change:</p>
     <pre class="code" aria-label="Pull">docker pull ghcr.io/noorshikalgar/rs-copyparty:latest</pre>
-    <h2 id="build-the-image">Build the image<a class="anchor" href="#build-the-image" aria-label="Link to this section">#</a></h2>
-    <pre class="code" aria-label="Build">docker build -t rs-copyparty:0.1.0 .
-<span class="c"># without ffmpeg (no video/HEIC thumbnails): ~24 MB instead of ~220 MB</span>
-docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
-    <p>No registry needed: build on the Docker host, or build elsewhere and move it as a file:</p>
-    <pre class="code" aria-label="Move as a file">docker save rs-copyparty:0.1.0 -o rs-copyparty-0.1.0.tar
-<span class="c"># Portainer → Images → Import, or: docker load -i rs-copyparty-0.1.0.tar</span></pre>
 
     <h2 id="run">Run<a class="anchor" href="#run" aria-label="Link to this section">#</a></h2>
-    <pre class="code" aria-label="docker run">docker run -d --name rs-copyparty -p 3923:3923 \
+    <p><strong>Just try it.</strong> Without a config, <code>/data</code> is shared read-only with everyone:</p>
+    <pre class="code" aria-label="Try it">docker run --rm -p 3923:3923 -v /srv/share:/data:ro ghcr.io/noorshikalgar/rs-copyparty</pre>
+    <p><strong>With accounts.</strong> Put <code>rs-copyparty.toml</code> in <code>/srv/rs-copyparty</code> first (<a href="config.html">Configuration</a>):</p>
+    <pre class="code" aria-label="docker run">docker run -d --name rs-copyparty --restart unless-stopped -p 3923:3923 \
   -v /srv/share:/data \
   -v /srv/rs-copyparty:/config \
   -e RCP_CONFIG=/config/rs-copyparty.toml \
   ghcr.io/noorshikalgar/rs-copyparty</pre>
-    <p>Leave out <code>RCP_CONFIG</code> to share <code>/data</code> read-only with everyone.</p>
+    <p>Open <code>http://&lt;host&gt;:3923</code>. If nothing answers, look at <code>docker logs rs-copyparty</code>: a mistake in the config is named there.</p>
 
     <h2 id="portainer-stack">Portainer stack<a class="anchor" href="#portainer-stack" aria-label="Link to this section">#</a></h2>
-    <p>Stacks → Add stack → paste, change the left side of the volumes, Deploy.</p>
+    <p>Stacks → Add stack → paste, change the left side of the volumes, Deploy. The same file works as <code>docker-compose.yml</code>.</p>
     <pre class="code" aria-label="docker-compose.yml"><span class="k">services</span>:
   <span class="k">rs-copyparty</span>:
-    <span class="k">image</span>: <span class="s">rs-copyparty:0.1.0</span>
+    <span class="k">image</span>: <span class="s">ghcr.io/noorshikalgar/rs-copyparty:latest</span>
     <span class="k">container_name</span>: <span class="s">rs-copyparty</span>
     <span class="k">restart</span>: <span class="s">unless-stopped</span>
     <span class="k">ports</span>:
       - <span class="s">"3923:3923"</span>
+    <span class="c"># user: "1000:1000"            # see Files on disk</span>
     <span class="k">environment</span>:
       <span class="k">RCP_CONFIG</span>: <span class="s">/config/rs-copyparty.toml</span>
     <span class="k">volumes</span>:
@@ -77,20 +74,121 @@ docker build --build-arg FFMPEG=0 -t rs-copyparty:0.1.0 .</pre>
       - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># config, sign-ins, links, cache</span></pre>
 
     <h2 id="config-inside-the-container">Config inside the container<a class="anchor" href="#config-inside-the-container" aria-label="Link to this section">#</a></h2>
+    <p>Every <code>volumes:</code> line has two sides: <code>/srv/share:/data</code> means "the host's <code>/srv/share</code> appears as <code>/data</code> in the container". rs-copyparty runs in the container, so <strong>the config uses the right side</strong>.</p>
+    <table>
+      <tr><th>Where</th><th>Which path</th></tr>
+      <tr><td>Left side in the stack, <code>ls</code>, <code>chown</code> on the host</td><td>Host path: <code>/srv/share</code></td></tr>
+      <tr><td>Right side in the stack, <code>path</code> in the config, <code>docker exec</code></td><td>Container path: <code>/data</code></td></tr>
+      <tr><td><code>url</code> in the config</td><td>Neither: the address in the browser</td></tr>
+    </table>
+    <pre class="code" aria-label="/srv/rs-copyparty/rs-copyparty.toml"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me"</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/"</span>
+<span class="k">path</span> = <span class="s">"/data"</span>           <span class="c"># not /srv/share</span>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
     <ul>
-      <li>Put <code>rs-copyparty.toml</code> in the folder mounted at <code>/config</code>.</li>
-      <li>Volume <code>path</code>s are paths <strong>inside</strong> the container: <code>/data</code>, or more mounts you add.</li>
-      <li>Hash a password: <code>docker run --rm -i rs-copyparty:0.1.0 --hash-password</code></li>
+      <li><strong>More folders:</strong> add a line per folder to the stack (<code>/srv/media:/media</code>) and a <code>[[volume]]</code> with <code>path = "/media"</code>. Or mount one parent folder and point several volumes inside it; then people can also move files between them.</li>
+      <li><strong>After changing the config:</strong> <code>docker restart rs-copyparty</code>. After changing the stack: deploy it again.</li>
+      <li><strong>Hash a password:</strong> <code>docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</code></li>
     </ul>
+
+    <h2 id="three-kinds-of-users">Three kinds of users<a class="anchor" href="#three-kinds-of-users" aria-label="Link to this section">#</a></h2>
+    <p>These are easy to mix up. They don't know about each other.</p>
+    <table>
+      <tr><th>Which</th><th>Example</th><th>Where it is set</th><th>Decides</th></tr>
+      <tr><td>rs-copyparty account</td><td><code>alex</code> in <code>[users]</code></td><td>The config</td><td>What you may do in the app</td></tr>
+      <tr><td>Linux user and group on the host</td><td><code>alex</code>, uid 1001, group <code>users</code></td><td>The host or NAS</td><td>Who owns the files on disk</td></tr>
+      <tr><td>The user the container runs as</td><td>uid 1000, gid 1000</td><td><code>user:</code> in the stack</td><td>What rs-copyparty can do on disk</td></tr>
+    </table>
+    <p>Whoever signs in, the disk only ever sees the third one. If <code>alex</code> and <code>sam</code> upload through the browser, both files belong to uid 1000. A Linux user called <code>alex</code> gives the account <code>alex</code> nothing, and <code>rwmd</code> in the config doesn't change a single right on disk.</p>
+    <div class="note"><b>To upload you need both:</b> <code>w</code> in the config, and a folder that the container's user can write to.</div>
+
+    <h2 id="files-on-disk">Files on disk<a class="anchor" href="#files-on-disk" aria-label="Link to this section">#</a></h2>
+    <p>Use this part when the app says <strong>Disk error: Permission denied</strong>, or uploads fail although the config allows them.</p>
+    <h3 id="look">1. See who owns the folder</h3>
+    <pre class="code" aria-label="On the host">ls -ld /srv/share
+<span class="c"># drwxr-xr-x 5 alex users 4096 Dec 20 10:00 /srv/share</span>
+<span class="c">#  ^^^              owner alex may read, write, enter</span>
+<span class="c">#     ^^^           group users may read and enter, not write</span>
+<span class="c">#        ^^^        everyone else the same</span>
+
+id alex
+<span class="c"># uid=1001(alex) gid=100(users) groups=100(users)</span>
+
+docker exec rs-copyparty id
+<span class="c"># uid=1000(rcp) gid=1000(rcp) groups=1000(rcp)</span></pre>
+    <p>Here the container (1000) is neither <code>alex</code> (1001) nor in <code>users</code> (100), so it may look but not write. Only the numbers count; names can differ between host and container.</p>
+    <h3 id="what-each-action-needs">What each action needs on disk</h3>
+    <table>
+      <tr><th>Action</th><th>The container's user must be able to</th></tr>
+      <tr><td>Look, download</td><td>Read the file, and read and enter (<code>r</code>, <code>x</code>) its folder</td></tr>
+      <tr><td>Upload, new folder, rename</td><td>Write to and enter (<code>w</code>, <code>x</code>) the folder it happens in</td></tr>
+      <tr><td>Move</td><td>Write to both folders. Both must be under the same mount</td></tr>
+      <tr><td>Delete</td><td>Write to the folder <strong>and</strong> to the top of the volume, where <code>.trash</code> is made</td></tr>
+    </table>
+    <h3 id="test-write-access">2. Test it</h3>
+    <p>From inside the container, as the user it really runs as. This is the test that counts:</p>
+    <pre class="code" aria-label="In the container">docker exec rs-copyparty sh -c 'touch /data/.write-test &amp;&amp; rm /data/.write-test &amp;&amp; echo OK'</pre>
+    <ul>
+      <li><strong><code>OK</code></strong>: the disk is fine. Look at <code>access</code> in the <a href="config.html#troubleshooting">config</a>.</li>
+      <li><strong><code>Permission denied</code></strong>: the container's user may not write. Go to step 3.</li>
+      <li><strong><code>Read-only file system</code></strong>: the mount is read-only. See <a href="#read-only-mounts">Read-only mounts</a>.</li>
+    </ul>
+    <p>On the host, a test as yourself or with <code>sudo</code> proves nothing about the container. Test with its numbers:</p>
+    <pre class="code" aria-label="On the host">sudo setpriv --reuid=1000 --regid=1000 --clear-groups \
+  sh -c 'touch /srv/share/.write-test &amp;&amp; rm /srv/share/.write-test &amp;&amp; echo OK'</pre>
+    <h3 id="fix">3. Pick one fix</h3>
+    <p><strong>A. Run the container as the owner of the files.</strong> Best when the folder already belongs to someone. Use the numbers from <code>id</code>:</p>
+    <pre class="code" aria-label="In the stack">    <span class="k">user</span>: <span class="s">"1001:100"</span>        <span class="c"># uid:gid of alex on the host</span></pre>
+    <p><code>/config</code> must then be writable by that user too. If the log says <code>can't save sign-ins</code>, give it the folder: <code>sudo chown 1001:100 /srv/rs-copyparty</code>, and the files in it.</p>
+    <p><strong>B. Add the container to the folder's group.</strong> Best when the group may already write (<code>drwxrwx…</code>):</p>
+    <pre class="code" aria-label="In the stack">    <span class="k">group_add</span>:
+      - <span class="s">"100"</span>               <span class="c"># gid of users on the host</span></pre>
+    <p><strong>C. Give uid 1000 its own right to the folder</strong> with an ACL. The owner stays the same:</p>
+    <pre class="code" aria-label="On the host">sudo setfacl -m u:1000:rwx -m d:u:1000:rwx /srv/share
+getfacl /srv/share          <span class="c"># check: user:1000:rwx</span></pre>
+    <p>The second part (<code>d:</code>) is for things made in there later. Subfolders that already exist need the same command.</p>
+    <p><strong>D. A new, empty folder just for rs-copyparty:</strong> <code>sudo chown 1000:1000 /srv/share</code>.</p>
+    <div class="note"><b>Don't start with <code>chmod 777</code> or <code>chown -R</code>.</b> The first lets every program on the host change your files. The second changes the owner of everything inside and can lock out your NAS, SMB and other containers. Look first, then change only what is needed.</div>
+
+    <h2 id="openmediavault">OpenMediaVault and other NAS<a class="anchor" href="#openmediavault" aria-label="Link to this section">#</a></h2>
+    <p>A shared folder that works in Windows can still refuse the container. <strong>SMB rights and disk rights are separate</strong>: the Privileges in OpenMediaVault count for services like SMB. A container goes straight to the disk, so only owner, group and ACLs count.</p>
+    <ol>
+      <li>Copy the real path from Storage → Shared Folders. It looks like <code>/srv/dev-disk-by-uuid-…/media</code>. Use it on the left side in the stack.</li>
+      <li>Run <code>ls -ld</code> on it. A <code>+</code> at the end (<code>drwxrwsr-x+</code>) means it has ACLs: see them with <code>getfacl</code>.</li>
+      <li>Run <code>id</code> for the user you normally use. NAS users are often in the group <code>users</code>, gid 100.</li>
+      <li>If that group may write, use fix <strong>B</strong> with that gid, or fix <strong>A</strong> with <code>user: "&lt;uid&gt;:100"</code>. If not, use fix <strong>C</strong>.</li>
+      <li>Deploy again and run the <a href="#test-write-access">container test</a>.</li>
+    </ol>
+    <p><strong>Files uploaded here can't be changed over SMB?</strong> New files are writable only by the user who made them. Run the container as your NAS user (fix <strong>A</strong>), or give the group a default right: <code>sudo setfacl -m d:g:users:rwx /srv/…/media</code>.</p>
+
+    <h2 id="read-only-mounts">Read-only mounts<a class="anchor" href="#read-only-mounts" aria-label="Link to this section">#</a></h2>
+    <p><strong>Read-only file system</strong> means the whole mount refuses writes, whoever asks. Permissions don't matter then.</p>
+    <pre class="code" aria-label="Is it read-only?">docker inspect rs-copyparty --format '{{range .Mounts}}{{.Destination}} rw={{.RW}}{{"\n"}}{{end}}'
+findmnt -T /srv/share -o TARGET,OPTIONS       <span class="c"># on the host: starts with rw or ro</span></pre>
+    <ul>
+      <li><strong><code>rw=false</code> for the folder:</strong> the stack line ends in <code>:ro</code>. Remove that and deploy again.</li>
+      <li><strong><code>rw=true</code>, but the host shows <code>ro</code>:</strong> the disk itself is mounted read-only. Linux does this after disk errors. Check <code>dmesg</code> and the disk's health before you mount it writable again.</li>
+      <li><strong>For a library nobody should change</strong>, <code>:ro</code> is a good extra lock: <code>/srv/media:/media:ro</code>. Also give only <code>read</code> in the config, so the buttons are dimmed instead of failing.</li>
+    </ul>
+
+    <h2 id="build-the-image">Build the image yourself<a class="anchor" href="#build-the-image" aria-label="Link to this section">#</a></h2>
+    <pre class="code" aria-label="Build">docker build -t rs-copyparty .
+<span class="c"># without ffmpeg (no video and HEIC thumbnails): about 24 MB instead of 220 MB</span>
+docker build --build-arg FFMPEG=0 -t rs-copyparty .</pre>
+    <p>For a host without internet, move it as a file, then use Portainer → Images → Import or <code>docker load -i rs-copyparty.tar</code>:</p>
+    <pre class="code" aria-label="Move as a file">docker save rs-copyparty -o rs-copyparty.tar</pre>
 
     <h2 id="good-to-know">Good to know<a class="anchor" href="#good-to-know" aria-label="Link to this section">#</a></h2>
     <ul>
-      <li><strong>Permissions on disk:</strong> the container runs as uid 1000. For uploads, the shared folder must be writable by it (<code>chown -R 1000:1000 /srv/share</code>), or set <code>user:</code> in the stack.</li>
-      <li><strong>Keep <code>/config</code> on a volume:</strong> sign-ins, share links, unfinished uploads and the search index live there.</li>
-      <li><strong>Thumbnails</strong> are cached in <code>/config/cache</code>; safe to delete.</li>
-      <li><strong>Search</strong> walks the disk at start, then a watcher keeps it fresh. Changes a watcher can't see (network drives, Docker Desktop on Windows) show up within 15 minutes.</li>
+      <li><strong>Keep <code>/config</code> on a volume.</strong> Sign-ins, share links and the search index live there. What to back up: <a href="config.html#the-state-folder">State folder and backups</a>.</li>
+      <li><strong>Thumbnails</strong> are kept in <code>/config/cache</code>. Safe to delete.</li>
+      <li><strong>Search</strong> reads the disk at start, then notices changes by itself. On network drives and Docker Desktop for Windows, changes can take up to 15 minutes to show up.</li>
       <li><strong>Health check:</strong> <code>GET /api/info</code>.</li>
-      <li><strong>HTTPS:</strong> put it behind your reverse proxy (Caddy, Traefik, nginx). Windows needs it to map the <a href="webdav.html">network drive</a> with a password.</li>
+      <li><strong>HTTPS:</strong> put it behind your reverse proxy (Caddy, Traefik, nginx). Windows needs it for the <a href="webdav.html">network drive</a>.</li>
+      <li><strong>Something refused?</strong> <a href="config.html#troubleshooting">It runs, but something is refused</a> sorts config problems from disk problems.</li>
     </ul>
 
     <nav class="next" aria-label="Next and previous"><a href="config.html"><span>Previous</span>Configuration</a><a href="webdav.html" style="text-align:right"><span>Next</span>Network drive</a></nav>

@@ -2,6 +2,15 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-22 (docs rewrite: config + Docker)
+- Why: owner set up the image from our docs and got lost. Sample config gave the group `rw`, which can't rename or delete.
+- `site/docs/config.html` is the one full reference; `docs/config.md` is a short version that links to it.
+- Facts checked on a running server and in containers, not from memory. Every TOML block starts and gives the stated rights.
+- Rule of thumb in the docs: dimmed or "Your account can't" = config; "Disk error" = file rights on disk.
+- App issues found, not fixed (docs-only job): the "Read & write" tooltip promises rename and delete even with `rw`;
+  saving over a file by WebDAV PUT does not keep the old copy in the trash; `write` without `read` can't open the folder in the UI;
+  behind a reverse proxy everyone shares one address for the lockout.
+
 ## 2026-12-18 (website + docs, phone list)
 - `site/`: plain HTML/CSS, no build step. Landing + 7 doc pages (getting started, using it, config, docker, webdav,
   themes, keyboard). Black metal look: black, bone white, one blood red, ember gradient, film grain, Inter.
