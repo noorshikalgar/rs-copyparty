@@ -1471,3 +1471,63 @@ async fn an_upload_only_folder_opens_but_shows_nothing() {
     let up: rs_copyparty::upload::HandshakeReply = up.json();
     assert!(!up.dup && up.need == [0]);
 }
+
+/// On the build PC the two folders are on different disks (temp on C:, target on E:), so this really copies.
+#[tokio::test]
+async fn moving_to_a_volume_on_another_disk_works_and_needs_the_same_rights() {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    std::fs::create_dir_all(a.path().join("Trip/Day 1")).unwrap();
+    std::fs::write(a.path().join("Trip/Day 1/a.txt"), "aaa").unwrap();
+    std::fs::write(a.path().join("one.txt"), "1").unwrap();
+    std::fs::write(b.path().join("one.txt"), "taken").unwrap();
+    let cfg = format!(
+        "[users]\nkim = \"kim-pw\"\nlee = \"lee-pw\"\n[[volume]]\nurl = \"/a\"\npath = '{}'\naccess = {{ rwm = [\"kim\"], rw = [\"lee\"] }}\n[[volume]]\nurl = \"/b\"\npath = '{}'\naccess = {{ rw = [\"kim\", \"lee\"] }}\n",
+        a.path().display(),
+        b.path().display()
+    );
+    let app = rs_copyparty::app_with(rs_copyparty::config::parse(&cfg, a.path()).unwrap());
+    let body = serde_json::json!({ "paths": ["a/Trip", "a/one.txt"], "to": "b" });
+    let r = post_json(&app, "/api/move", Some(("lee", "lee-pw")), body.clone()).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let r = post_json(&app, "/api/move", Some(("kim", "kim-pw")), body).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let mut got = r.json::<rs_copyparty::Moved>().names;
+    got.sort();
+    assert_eq!(got, ["Trip", "one (1).txt"]);
+    let read = |p: &str| std::fs::read_to_string(b.path().join(p)).unwrap();
+    assert_eq!(
+        (read("Trip/Day 1/a.txt").as_str(), read("one.txt").as_str()),
+        ("aaa", "taken")
+    );
+    assert_eq!(
+        std::fs::read_dir(a.path()).unwrap().count(),
+        0,
+        "nothing left, not even hidden"
+    );
+    assert_eq!(std::fs::read_dir(b.path()).unwrap().count(), 3);
+    let r = get(&app, "/api/move/nope", Some(("kim", "kim-pw"))).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn the_start_page_asks_to_sign_in_when_nothing_is_public() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("x")).unwrap();
+    let cfg = "[users]\nkim = \"kim-pw\"\nlee = \"lee-pw\"\n[[volume]]\nurl = \"/x\"\npath = \"x\"\naccess = { rw = [\"kim\"] }\n";
+    let app = rs_copyparty::app_with(rs_copyparty::config::parse(cfg, dir.path()).unwrap());
+    let ls = |who| get(&app, "/api/ls?path=", who);
+    assert_eq!(ls(None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        ls(Some(("lee", "lee-pw"))).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(ls(Some(("kim", "kim-pw"))).await.names(), ["x"]);
+    assert_eq!(get(&app, "/", None).await.status, StatusCode::OK);
+    // A folder nobody has set up is still "not found", and a private volume's name isn't given away in the list.
+    assert_eq!(
+        get(&app, "/api/ls?path=nope", None).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert!(!get(&app, "/api/info", None).await.text().contains("\"x\""));
+}

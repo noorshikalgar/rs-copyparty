@@ -282,9 +282,17 @@ html, body { overflow-x: clip; }
   .side a[aria-current='page'] { border-color: var(--red); border-radius: 999px; }
   .side .toc { display: none; }
   .side { view-transition-name: none; }
-  table { display: block; overflow-x: auto; white-space: nowrap; }
+  td code { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 560px) {
+  /* Tables with three or more text columns: each row becomes a small card, every value under its column name (set in site.js). */
+  table { font-size: 14.5px; }
+  .stack, .stack tbody, .stack td { display: block; }
+  .stack tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .stack tr:first-child { display: none; }
+  .stack td { border: 0; padding: 3px 0; }
+  .stack td:empty { display: none; }
+  .stack td:not(:first-child)::before { content: attr(data-th); display: block; margin-top: 4px; font: 500 12.5px var(--mono); color: var(--dim); }
   .wrap { padding: 0 18px; }
   section { padding: 56px 0; }
   .hero { padding: 56px 0 24px; }

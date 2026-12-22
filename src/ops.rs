@@ -4,20 +4,26 @@
 //! - Delete needs `delete`. Nothing is erased: items go to `<volume>/.trash/<id>/<name>` (a dotfolder, so never
 //!   listed or served), with `<id>/.origin` holding where they came from, so Undo can put them back.
 //! - Volume roots and mount points can't be renamed, moved or deleted.
+//! - Moving to another disk copies, then removes the original (see `across`).
 //! - Names are never overwritten: a taken name gets " (1)".
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use axum::{
     Json,
     extract::{Request, State},
     http::StatusCode,
+    response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
 
 use super::{AppState, blocking, denied, identify, json_body, writable_dir};
 use crate::{
     access::Perms,
+    across,
     error::ApiError,
     paths,
     upload::{free_name, valid_name},
@@ -114,7 +120,30 @@ pub struct Moved {
     pub names: Vec<String>,
 }
 
-pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Json<Moved>, ApiError> {
+/// The answer for a move, or 202 with an id and how far it is (moves to another disk copy, which takes time).
+fn move_reply(s: across::State) -> Response {
+    match s {
+        across::State::Done(names) => Json(Moved { names }).into_response(),
+        across::State::Running { id, done, total } => (
+            StatusCode::ACCEPTED,
+            Json(serde_json::json!({ "job": id, "done": done, "total": total })),
+        )
+            .into_response(),
+    }
+}
+
+/// How a longer move is doing. The final answer is given once.
+pub async fn mv_state(
+    State(s): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    req: Request,
+) -> Result<Response, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    s.moves.ask(&user, &id).await.map(move_reply)
+}
+
+pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Response, ApiError> {
     let (parts, body) = req.into_parts();
     let user = identify(&s, &parts)?;
     let b: MoveBody = json_body(body, 1024 * 1024).await?;
@@ -124,34 +153,56 @@ pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Json<Moved>, 
         .iter()
         .map(|p| item(&s, &user, p, |p| p.mv))
         .collect::<Result<Vec<_>, _>>()?;
-    blocking(move || {
-        for it in &items {
-            if dest.starts_with(&it.abs) {
-                return Err(ApiError::BadRequest(format!(
-                    "“{}” can’t go inside itself.",
-                    name_of(&it.abs)
-                )));
-            }
+    s.moves
+        .run(user, Duration::from_secs(1), move |p| {
+            move_items(items, &dest, p)
+        })
+        .await
+        .map(move_reply)
+}
+
+fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Outcome {
+    for it in &items {
+        if dest.starts_with(&it.abs) {
+            return Err(ApiError::BadRequest(format!(
+                "“{}” can’t go inside itself.",
+                name_of(&it.abs)
+            )));
         }
-        let mut names = Vec::new();
-        for it in items {
-            if it.abs.parent() == Some(dest.as_path()) {
-                names.push(name_of(&it.abs));
-                continue;
-            }
-            let name = free_name(&dest, &name_of(&it.abs), &[]);
-            std::fs::rename(&it.abs, dest.join(&name)).map_err(|e| {
-                if e.kind() == std::io::ErrorKind::CrossesDevices {
-                    ApiError::BadRequest("Moving between disks arrives in a later version.".into())
-                } else {
-                    e.into()
-                }
-            })?;
-            names.push(name);
+    }
+    let mut names = Vec::new();
+    // On another disk: done after the quick ones, when the sizes are known.
+    let mut far = Vec::new();
+    for it in items {
+        if it.abs.parent() == Some(dest) {
+            names.push(name_of(&it.abs));
+            continue;
         }
-        Ok(Json(Moved { names }))
-    })
-    .await
+        let name = free_name(dest, &name_of(&it.abs), &[]);
+        match std::fs::rename(&it.abs, dest.join(&name)) {
+            Ok(()) => names.push(name),
+            Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => far.push(it.abs),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    if far.is_empty() {
+        return Ok(names);
+    }
+    let mut total = 0;
+    for f in &far {
+        total += across::size(f)?;
+    }
+    p.total.store(total, std::sync::atomic::Ordering::Relaxed);
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    if super::disk_space(&disks, dest).is_some_and(|(free, _)| free < total) {
+        return Err(ApiError::NoSpace);
+    }
+    for f in far {
+        let name = across::move_across(&f, dest, p)?;
+        tracing::info!(from = %f.display(), to = %dest.join(&name).display(), "moved to another disk");
+        names.push(name);
+    }
+    Ok(names)
 }
 
 #[derive(Deserialize)]
@@ -165,14 +216,19 @@ pub struct Trashed {
     pub ids: Vec<String>,
 }
 
-fn trash_id() -> String {
+/// 8 random hex digits.
+pub(crate) fn short_id() -> String {
     let mut b = [0u8; 4];
     getrandom::getrandom(&mut b).expect("OS random source");
+    format!("{:08x}", u32::from_be_bytes(b))
+}
+
+fn trash_id() -> String {
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    format!("{ms}-{:02x}{:02x}{:02x}{:02x}", b[0], b[1], b[2], b[3])
+    format!("{ms}-{}", short_id())
 }
 
 pub async fn delete(State(s): State<AppState>, req: Request) -> Result<Json<Trashed>, ApiError> {

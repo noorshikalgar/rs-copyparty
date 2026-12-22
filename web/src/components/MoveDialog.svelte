@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Move to…": pick a folder by typing. Candidates are folders seen this session (the parent always included).
+  // "Move to…": pick a folder by typing. Candidates are folders seen this session, volumes you can upload to, and the parent.
   import { FolderInput, Folder, CornerLeftUp } from '@lucide/svelte';
   import { moveDlg } from '../lib/layers.svelte';
   import { app, seenDirs } from '../lib/state.svelte';
@@ -12,11 +12,13 @@
   let on = $state(0);
   let input = $state<HTMLInputElement>();
   let error = $state('');
+  let busy = false;
 
   const from = $derived(moveDlg.paths);
   const label = (p: string) => '/' + p;
   const dirs = $derived.by(() => {
-    const all = new Set([...seenDirs, parent(app.path)]);
+    const volumes = (app.info?.volumes ?? []).filter((v) => v.perms.write).map((v) => v.url);
+    const all = new Set([...seenDirs, ...volumes, parent(app.path)]);
     return [...all]
       .filter((d) => d !== app.path && !from.some((f) => d === f || d.startsWith(f + '/')))
       .filter((d) => !q || d.toLowerCase().includes(q.toLowerCase().replace(/^\/+/, '')))
@@ -41,12 +43,15 @@
     onClose();
   }
   async function pick(d: string | undefined) {
-    if (d == null) return;
+    if (d == null || busy) return;
+    busy = true;
     try {
       await moveTo(from, d);
       close();
     } catch (e) {
       error = (e as Error).message;
+    } finally {
+      busy = false;
     }
   }
   function key(e: KeyboardEvent) {

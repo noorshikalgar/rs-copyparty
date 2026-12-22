@@ -1,6 +1,7 @@
 //! rs-copyparty: serve folders over HTTP with a calm web UI.
 
 pub mod access;
+mod across;
 pub mod auth;
 pub mod config;
 mod dav;
@@ -57,6 +58,7 @@ pub struct AppState {
     pub vfs: Arc<Vfs>,
     pub auth: Arc<Auth>,
     pub uploads: Arc<upload::Uploads>,
+    pub moves: Arc<across::Jobs>,
     pub thumbs: Arc<thumb::Thumbs>,
     pub shares: Arc<share::Shares>,
     pub index: Arc<search::Index>,
@@ -81,6 +83,7 @@ pub fn app_with(s: Settings) -> Router {
         auth: Arc::new(Auth::new(s.users, s.groups, s.auth).with_store(s.state.as_deref())),
         uploads: Arc::new(upload::Uploads::load(s.state.as_deref())),
         thumbs: Arc::default(),
+        moves: Arc::default(),
         state: s.state.clone().map(Arc::new),
         shares: Arc::new(share::Shares::load(s.state)),
     };
@@ -95,6 +98,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/mkdir", post(mkdir))
         .route("/api/rename", post(ops::rename))
         .route("/api/move", post(ops::mv))
+        .route("/api/move/{id}", get(ops::mv_state))
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
@@ -371,6 +375,8 @@ async fn list(
             }
         }
         None if !mounts.is_empty() => (Perms::default(), Vec::new()),
+        // The start page of a server where this person can open nothing: ask them to sign in.
+        None if path.is_empty() && s.auth.has_users() => return Err(denied(&user)),
         None => return Err(ApiError::NotFound),
     };
 
@@ -661,7 +667,7 @@ async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
             .visible_children(&path, user.as_deref(), &s.auth.groups)
             .is_empty();
     let Some((vol, rel)) = s.vfs.locate(&path) else {
-        return if has_mounts {
+        return if has_mounts || (path.is_empty() && s.auth.has_users()) {
             ui::index(StatusCode::OK)
         } else {
             fail(ApiError::NotFound)

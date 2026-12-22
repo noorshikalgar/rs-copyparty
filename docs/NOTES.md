@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-22 (small fixes: tab, disks, sign-in prompt, phone docs, CI)
+- Tab: logo as favicon (`web/public/icon.svg`, same file as the site's), title is "Folder | rs-copyparty".
+- Move across disks/mounts (`src/across.rs`): copy to hidden `.move.<id>.part`, real name, hide the original, compare, remove it.
+  Changed meanwhile = original put back, copy dropped. Over 1 s: 202 + job id, UI polls `/api/move/{id}` and shows percent.
+  The move finishes even if the tab closes. Owner on disk becomes the server's user (a copy can't keep it).
+  Still refused: WebDAV moves between volumes; delete/restore when a second disk is mounted *inside* a volume.
+- Start page with nothing public: 401 (sign in) / 403 (account without access) instead of 404.
+- Docs tables: cards on phones for 3+ text columns, tick tables stay tables.
+- `test.yml`: fmt, clippy, cargo test, Playwright journeys on every push. Releases = tag `vX.Y.Z` (image gets that number).
+
 ## 2026-12-22 (the four issues the docs work found, fixed)
 - WebDAV save over a file: the old version is COPIED to the trash first (copy, not move: the file keeps owner and mode).
   Empty files (client placeholders) and `._*` are not kept. Copy fails = save refused. Costs disk per save; janitor clears at 30 days.

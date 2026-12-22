@@ -25,7 +25,10 @@ test('J1 owner opens the root and sees the folder, without dotfiles', async ({ p
   const n = await names(page);
   expect(n.slice(0, 6)).toEqual(['Deep', 'Empty', 'Music', 'Photos', 'Projects', 'Videos']);
   expect(n).not.toContain('.env');
-  await expect(page).toHaveTitle('demo — rs-copyparty');
+  await expect(page).toHaveTitle('demo | rs-copyparty');
+  // The tab shows the logo.
+  const icon = await page.request.get(await page.locator('link[rel=icon]').evaluate((l: HTMLLinkElement) => l.href));
+  expect([icon.status(), icon.headers()['content-type']]).toEqual([200, 'image/svg+xml']);
   await expect(page.locator('.rail')).toContainText('free');
   await expect(status(page)).toContainText('11 items');
   await expect(status(page)).toContainText('Read-only');

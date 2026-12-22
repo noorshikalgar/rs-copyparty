@@ -115,3 +115,12 @@ if (bar) {
 }
 // Docs chips: keep the current page in view.
 document.querySelector('.side a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+// Docs tables with three or more text columns become cards on phones (site.css, .stack). Tick tables stay tables.
+for (const t of document.querySelectorAll('article table')) {
+  const heads = [...t.querySelectorAll('th')].map((h) => h.textContent);
+  const cells = [...t.querySelectorAll('td')];
+  if (heads.length < 3 || cells.some((c) => c.textContent === '✓')) continue;
+  t.classList.add('stack');
+  for (const c of cells) c.dataset.th = heads[c.cellIndex];
+}

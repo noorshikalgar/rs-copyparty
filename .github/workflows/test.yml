@@ -1,0 +1,56 @@
+# Every push and pull request: formatting, lints, server tests, and the browser journeys against the real server.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['site/**', 'docs/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      # The UI is embedded in the binary; the server tests don't need the real one.
+      - run: mkdir -p web/dist && echo '<!doctype html><title>rs-copyparty</title>' > web/dist/index.html
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target/e2e'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@12 --silent
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: web
+      - run: pnpm check && pnpm build
+        working-directory: web
+      # Built first, so the tests don't wait on the compiler.
+      - run: cargo build --locked
+        env:
+          CARGO_TARGET_DIR: target/e2e
+      # The tests use Microsoft Edge, which GitHub's Ubuntu machines have.
+      - run: microsoft-edge --version || pnpm -C web exec playwright install --with-deps msedge
+      - run: pnpm test
+        working-directory: web
