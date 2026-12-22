@@ -4,7 +4,7 @@ import { openShare } from './share.svelte';
 import { isPinned, togglePin } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
-import { openMenu, toast, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
+import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import { kind } from './format';
@@ -75,14 +75,46 @@ export function tryMove() {
   moveDlg.open = true;
 }
 
+type MoveReply = { names: string[] } | { job: string; done: number; total: number };
+
 export async function moveTo(from: string[], to: string) {
-  await api.post('/api/move', { paths: from, to });
-  const n = from.length;
+  const what = from.length === 1 ? from[0].split('/').pop()! : `${from.length} items`;
+  const where = to.split('/').pop() || app.rootName;
+  const r = await api.post<MoveReply>('/api/move', { paths: from, to });
+  if ('job' in r) void watchMove(r, what, where, to);
+  else await moved(what, where, to);
+}
+
+async function moved(what: string, where: string, to: string) {
   await refresh(undefined, false);
-  toast(`Moved ${n === 1 ? from[0].split('/').pop() : `${n} items`} to ${to.split('/').pop() || app.rootName}`, {
-    icon: FolderInput, kind: 'ok',
-    action: { label: 'Open', run: () => go(to) },
-  });
+  toast(`Moved ${what} to ${where}`, { icon: FolderInput, kind: 'ok', action: { label: 'Open', run: () => go(to) } });
+}
+
+/** A move to another disk copies, so it can take minutes: show how far it is until the server says it is done. */
+async function watchMove(r: MoveReply, what: string, where: string, to: string) {
+  const text = () => `Moving ${what} to ${where}: ${'job' in r && r.total ? Math.floor((r.done / r.total) * 100) : 0}%`;
+  const id = toast(text(), { icon: FolderInput, progress: 0 });
+  try {
+    while ('job' in r) {
+      const t = toasts.find((x) => x.id === id);
+      if (t) Object.assign(t, { msg: text(), progress: r.total ? r.done / r.total : 0 });
+      await new Promise((ok) => setTimeout(ok, 1000));
+      const url: string = `/api/move/${r.job}`;
+      // Connection lost: the server carries on, so keep asking.
+      r = await api.json<MoveReply>(url).catch((e: api.ApiError) => {
+        if (e.offline) return r;
+        throw e;
+      });
+    }
+    dismiss(id);
+    await moved(what, where, to);
+  } catch (e) {
+    dismiss(id);
+    const err = e as api.ApiError;
+    const msg = err.status === 404 ? 'The server was restarted during the move. Check both folders.' : err.message;
+    toast(`Couldn’t move ${what}. ${msg}`, { icon: FolderInput, kind: 'warn', ms: 12000 });
+    await refresh(undefined, false);
+  }
 }
 
 export async function tryDelete() {

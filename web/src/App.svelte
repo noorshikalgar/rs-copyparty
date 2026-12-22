@@ -50,7 +50,7 @@
   // The tab title follows the folder; the volume name arrives a moment after the first listing.
   $effect(() => {
     const name = app.path.split('/').pop() || (app.info ? app.rootName : '');
-    document.title = name ? `${name} — rs-copyparty` : 'rs-copyparty';
+    document.title = name ? `${name} | rs-copyparty` : 'rs-copyparty';
   });
 
   // After a navigation started from a button that goes away or loses meaning (breadcrumb, empty-state

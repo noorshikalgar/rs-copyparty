@@ -60,12 +60,15 @@ export interface Toast {
   kind?: 'ok' | 'warn';
   action?: { label: string; kbd?: string; run: () => void };
   ms: number;
+  /** 0 to 1: the bar shows this and the toast stays until it is dismissed. */
+  progress?: number;
 }
 let tid = 0;
 export const toasts = $state<Toast[]>([]);
 export function toast(msg: string, opts: Partial<Omit<Toast, 'id' | 'msg'>> = {}) {
   toasts.push({ id: ++tid, msg, ms: 4000, ...opts });
   while (toasts.length > 3) toasts.shift();
+  return tid;
 }
 export function dismiss(id: number) {
   const i = toasts.findIndex((t) => t.id === id);

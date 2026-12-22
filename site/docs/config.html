@@ -189,7 +189,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     <ul>
       <li>Dimmed items tell you why when you point at them.</li>
       <li>The label at the bottom right sums it up: <strong>Read-only</strong>, <strong>View &amp; upload</strong> (<code>rw</code>), <strong>Upload &amp; rename</strong> (<code>rwm</code>), <strong>Upload &amp; delete</strong> (<code>rwd</code>), <strong>Read &amp; write</strong> (<code>rwmd</code>) or <strong>Upload only</strong> (<code>w</code>).</li>
-      <li>If nothing is at <code>/</code>, or visitors have no rights there, they first have to press <strong>Sign in</strong>. If no volume at all is open to visitors, the start page says the folder doesn't exist until they do.</li>
+      <li>If nothing is at <code>/</code>, or visitors have no rights there, they first have to press <strong>Sign in</strong>. If no volume at all is open to visitors, the start page says <strong>Sign in to see your files</strong>.</li>
       <li>Files and folders starting with a dot (<code>.env</code>, <code>.git</code>, <code>.trash</code>) are never listed or served, to anyone.</li>
     </ul>
 
@@ -351,7 +351,7 @@ Caused by:
       <tr><td>Sign-in works, the folder shows a disk error</td><td>disk</td><td>rs-copyparty may not read that folder</td></tr>
       <tr><td>The host can write, the container can't</td><td>disk</td><td>You tested as yourself or root. The container is uid 1000. <a href="docker.html#test-write-access">Test as the container</a></td></tr>
       <tr><td>One volume works, another doesn't</td><td>either</td><td>Compare the two <code>access</code> lines first. If they match, compare the two folders with <code>ls -ld</code></td></tr>
-      <tr><td><strong>Moving between disks arrives in a later version</strong></td><td>neither</td><td>The two volumes are separate mounts, even if they are on the same disk. Download and upload, or put both folders under one mount</td></tr>
+      <tr><td>Moving to another volume is slow</td><td>neither</td><td>The two volumes are separate disks or separate mounts, so everything is copied and then removed from the old place. Put both folders under one mount to make it instant</td></tr>
       <tr><td>The network drive refuses to save, the browser uploads fine</td><td>config</td><td>Saving over an existing file needs <code>d</code> as well as <code>w</code>. See <a href="webdav.html#permissions">Network drive permissions</a></td></tr>
       <tr><td>A change in the config does nothing</td><td>neither</td><td>Restart. The file is read only at start</td></tr>
     </table>

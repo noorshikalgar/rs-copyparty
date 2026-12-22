@@ -127,15 +127,15 @@
         <button class="btn primary" onclick={() => refresh()}><RefreshCw size={16} />Try again</button>
       {:else if err.code === 'login_required'}
         <Lock size={40} strokeWidth={1.25} />
-        <h3>Sign in to open this folder</h3>
-        <p>{baseName(app.path) || app.rootName} isn’t shared with visitors.</p>
+        <h3>{app.path ? 'Sign in to open this folder' : 'Sign in to see your files'}</h3>
+        <p>{app.path ? `${baseName(app.path)} isn’t shared with visitors.` : 'Nothing on this server is open to visitors.'}</p>
         <div class="two">
-          <button class="btn primary" onclick={() => openSignIn(`Sign in to open ${baseName(app.path) || app.rootName}.`)}><LogIn size={16} />Sign in</button>
+          <button class="btn primary" onclick={() => openSignIn(app.path ? `Sign in to open ${baseName(app.path)}.` : 'Sign in to see your files.')}><LogIn size={16} />Sign in</button>
           {#if app.path}<button class="btn" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>{/if}
         </div>
       {:else if err.code === 'forbidden'}
         <ShieldX size={40} strokeWidth={1.25} />
-        <h3>Your account can’t open this folder</h3>
+        <h3>{app.path ? 'Your account can’t open this folder' : 'Your account can’t open anything yet'}</h3>
         <p>You’re signed in as <b>{app.user}</b>. Ask the person who runs this server for access, or sign in as someone else.</p>
         <div class="two">
           {#if app.path}<button class="btn primary" onclick={() => go(parent(app.path))}><CornerLeftUp size={16} />Go to {baseName(parent(app.path)) || app.rootName}</button>{/if}

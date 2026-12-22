@@ -5,6 +5,7 @@
 
   // Each toast owns a timer that pauses while hovered, so it never vanishes mid-read.
   function life(node: HTMLElement, t: Toast) {
+    if (t.progress != null) return;
     const bar = node.querySelector('.life') as HTMLElement;
     let left = t.ms;
     let start = 0;
@@ -40,7 +41,7 @@
         <button class="btn" onclick={() => { t.action!.run(); dismiss(t.id); }}><Undo2 size={16} />{t.action.label}{#if t.action.kbd}<kbd>{t.action.kbd}</kbd>{/if}</button>
       {/if}
       <button class="btn sm" onclick={() => dismiss(t.id)} aria-label="Dismiss" data-tip="Dismiss"><X size={16} /></button>
-      <i class="life"></i>
+      <i class="life" class:prog={t.progress != null} style:transform={t.progress != null ? `scaleX(${t.progress})` : undefined}></i>
     </div>
   {/each}
 </div>
@@ -53,4 +54,5 @@
   .warn .ic { color: var(--warn); }
   .msg { flex: 1; }
   .life { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--text3); transform-origin: left; }
+  .life.prog { background: var(--accent); transition: transform 0.3s; }
 </style>
