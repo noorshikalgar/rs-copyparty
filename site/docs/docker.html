@@ -48,22 +48,22 @@
 
     <h2 id="log">The log<a class="anchor" href="#log" aria-label="Link to this section">#</a></h2>
     <p><code>docker logs rs-copyparty</code> starts with the version and what is shared, so you can see at once if a folder is wrong. Then one line for each event:</p>
-    <pre class="code" aria-label="Log">                                                              __
+    <pre class="code log" aria-label="Log"><span class="art" aria-hidden="true">                                                              __
      __________      _________  ____  __  ______  ____ ______/ /___  __
     / ___/ ___/_____/ ___/ __ \/ __ \/ / / / __ \/ __ `/ ___/ __/ / / /
    / /  (__  )_____/ /__/ /_/ / /_/ / /_/ / /_/ / /_/ / /  / /_/ /_/ /
   /_/  /____/      \___/\____/ .___/\__, / .___/\__,_/_/   \__/\__, /
                             /_/    /____/_/                   /____/
 
-  Version   0.1.1
-  Open      port 3923 in the container   outside: the port you published
-  Volumes   /media                      /data/media
-            /public                     /data/public  (no sign-in needed)
+</span>  Version   0.1.1
+  Open      port 3923 in the container<span class="side-note">   outside: the port you published</span>
+  Volumes   /media<span class="side-note">                      /data/media</span>
+            /public<span class="side-note">                     /data/public  (no sign-in needed)</span>
   Config    /config/rs-copyparty.toml   2 users
 
 2026-12-23 14:30:01  INFO  ready
 2026-12-23 14:30:05  INFO  signed in  user=alex
-2026-12-23 14:30:12  INFO  uploaded  file="/data/media/Holiday photo.jpg" user=alex</pre>
+2026-12-23 14:30:12  INFO  uploaded  file=/data/media/beach.jpg user=alex</pre>
     <ul>
       <li>Times are UTC until you set your time zone: <code>TZ: Europe/Berlin</code> under <code>environment</code>.</li>
       <li>For problems only, set <code>RUST_LOG: warn</code>. For more detail, <code>RUST_LOG: rs_copyparty=debug</code>.</li>
@@ -123,9 +123,9 @@
     <h3 id="look">1. See who owns the folder</h3>
     <pre class="code" aria-label="On the host">ls -ld /srv/share
 <span class="c"># drwxr-xr-x 5 alex users 4096 Dec 20 10:00 /srv/share</span>
-<span class="c">#  ^^^              owner alex may read, write, enter</span>
-<span class="c">#     ^^^           group users may read and enter, not write</span>
-<span class="c">#        ^^^        everyone else the same</span>
+<span class="c">#  rwx  owner alex may read, write, enter</span>
+<span class="c">#  r-x  group users may read and enter, not write</span>
+<span class="c">#  r-x  everyone else the same</span>
 
 id alex
 <span class="c"># uid=1001(alex) gid=100(users) groups=100(users)</span>

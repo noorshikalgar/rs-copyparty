@@ -2,6 +2,13 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-23 (website fits every screen)
+- Checked at 18 widths, 280 to 2560 px: nothing runs off the screen, only the page chips scroll sideways (and the terminal picture below 300 px).
+- Docs: sidebar becomes chips below 1000 px (was 860: the text was squeezed on tablets), with a folding "On this page" above the text.
+- Code wraps instead of scrolling, indented under its own line; a comment that doesn't fit moves below. Lines are split in `docs.js`; copying gives the original text.
+- Tables with 3+ text columns are cards up to 640 px; tick tables stay tables.
+- Landing: phone screenshots only up to 600 px, tablets get the desktop ones. The install command wraps.
+
 ## 2026-12-23 (log: intro and clean lines)
 - `src/log.rs`: intro, then `date time  LEVEL  message  key=value`. Printed only once the port is ours, so a failed start shows just the error.
 - Intro: the name in big letters (figlet, font Slant, stored as text), then version, addresses, volumes, config. A narrow terminal gets the name in plain text.

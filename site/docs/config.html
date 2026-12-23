@@ -46,10 +46,10 @@
     <pre class="code" aria-label="rs-copyparty.toml"><span class="h">[server]</span>                 <span class="c"># this whole part is optional</span>
 <span class="k">port</span> = 3923              <span class="c"># --port wins over this</span>
 <span class="k">bind</span> = <span class="s">"0.0.0.0"</span>         <span class="c"># --bind wins over this</span>
-<span class="k">login_attempts</span> = 9       <span class="c"># wrong passwords from one address in an hour before a lockout</span>
+<span class="k">login_attempts</span> = 9       <span class="c"># wrong passwords in an hour before a lockout</span>
 <span class="k">lockout_minutes</span> = 1440   <span class="c"># how long the lockout lasts</span>
 <span class="k">session_days</span> = 30        <span class="c"># how long a sign-in lasts</span>
-<span class="c"># trusted_proxies = ["172.18.0.0/16"]   # only behind a reverse proxy, see Signing in</span>
+<span class="c"># trusted_proxies = ["172.18.0.0/16"]   # only behind a reverse proxy</span>
 
 <span class="h">[users]</span>
 <span class="k">alex</span> = <span class="s">"change-me-1"</span>     <span class="c"># works as is; better: a hash, see Users and groups</span>
@@ -160,7 +160,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     <pre class="code" aria-label="Leaving someone out"><span class="h">[[volume]]</span>
 <span class="k">url</span> = <span class="s">"/"</span>
 <span class="k">path</span> = <span class="s">"/srv/share"</span>
-<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@acct"</span>, <span class="s">"-sam"</span>] }   <span class="c"># sam can still look: read says everyone</span></pre>
+<span class="k">access</span> = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@acct"</span>, <span class="s">"-sam"</span>] }   <span class="c"># sam can still look</span></pre>
     <div class="note"><b>Careful with <code>"*"</code>.</b> It includes strangers. <code>rw = ["*"]</code> lets anyone who can reach the server upload to it.</div>
 
     <h2 id="what-people-see">What people see<a class="anchor" href="#what-people-see" aria-label="Link to this section">#</a></h2>
@@ -184,7 +184,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     <h2 id="recipes">Recipes<a class="anchor" href="#recipes" aria-label="Link to this section">#</a></h2>
     <p>Each one is a complete file. Copy it, change names and passwords, restart. The paths are <strong>container paths</strong> and match these lines in your <a href="docker.html#portainer-stack">stack</a>; without Docker, write the real folder instead.</p>
     <pre class="code" aria-label="Volumes used by the recipes">    <span class="k">volumes</span>:
-      - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># left: folder on the host, right: in the container</span>
+      - <span class="s">/srv/rs-copyparty:/config</span>   <span class="c"># left: host, right: container</span>
       - <span class="s">/srv/media:/media</span>
       - <span class="s">/srv/share:/share</span>
       - <span class="s">/srv/people:/people</span>         <span class="c"># holds the folders alex and sam</span></pre>

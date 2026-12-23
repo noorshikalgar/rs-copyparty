@@ -23,7 +23,7 @@ h1 { font-weight: 500; font-size: clamp(38px, 5.2vw, 64px); line-height: 1.06; l
 .live .step { padding: 0; } .live .txt h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.012em; color: #8f9293; transition: color .4s; } .live .on h2 { color: var(--ink); }
 .live .more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .5s cubic-bezier(.2, .7, .2, 1), opacity .3s; } .live .more p { overflow: hidden; font-size: 16px; padding: 0; } .live .more p::before { content: ""; display: block; height: 10px; } .live .on .more { grid-template-rows: 1fr; opacity: 1; }
 .live .step figure { position: absolute; right: 0; top: 50%; width: min(860px, 66%); margin: 0; translate: 0 -50%; opacity: 0; visibility: hidden; transition: opacity 0s .5s, visibility 0s .5s; } .live .step.on figure { opacity: 1; visibility: visible; z-index: 1; transition: opacity .5s; }
-.live .term { aspect-ratio: 1.523; padding: 72px 64px 0; }
+.live .term { aspect-ratio: 1.523; padding: clamp(36px, 8.2vw - 46px, 72px) 64px 0; }
 .live .ph { opacity: 0; translate: 0 36px; transition: opacity .3s, translate .3s; } .live .on .ph { opacity: 1; translate: 0 0; transition: opacity .6s .25s, translate .8s .25s cubic-bezier(.2, .7, .2, 1); }
 .live .tabs { position: absolute; bottom: 100%; left: 0; } .live .who figcaption { position: absolute; top: 100%; left: 0; right: 0; }
 /* Motion: short, small, once. Nothing is ever hidden for someone who asked for less of it. */
@@ -53,8 +53,37 @@ dt { font-weight: 550; } dd { color: var(--soft); }
 .thanks h3 { font-weight: 550; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .thanks li { display: flex; justify-content: space-between; gap: 24px; padding: 11px 0; font-size: 15px; border-bottom: 1px solid var(--line); } .thanks li span:last-child { color: var(--soft); text-align: right; }
 .thanks li a { text-decoration: none; } .thanks li a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Small laptops and tablets on their side: the settings example needs the full width. */
+@media (max-width: 999px) {
+  .cfg { grid-template-columns: minmax(0, 1fr); padding-top: 112px; }
+  .link { padding: 11px 0; background-position: 0 calc(100% - 10px); }
+  .cmd { align-items: flex-start; }
+  .cmd code { white-space: normal; overflow-wrap: anywhere; line-height: 1.6; padding: 8px 0; }
+}
 @media (max-width: 860px) {
-  .hero, .say, .pair, dl, .thanks { grid-template-columns: 1fr; } .thanks { padding-top: 96px; } .thanks li { padding: 13px 0; } .hero { padding: 56px 0 48px; } .say { padding: 96px 0 32px; } .run { margin-top: 96px; }
-  dl div { grid-template-columns: 1fr; gap: 2px; } .pair figure { padding: 28px 20px 24px; gap: 24px; }
-  .shot img { height: 520px; object-fit: cover; object-position: top; } .step { padding-top: 80px; } .scene { padding-top: 0; } .term { padding: 20px; font-size: 13px; } .two .ph { right: 0; width: 32%; bottom: -56px; border-radius: 12px; } .two { padding-bottom: 32px; } .tabs button { padding: 0 12px; } .cfg { grid-template-columns: 1fr; } .cfg { padding-top: 96px; } .cfg pre { padding: 22px 20px; font-size: 13.5px; }
+  .hero, .say, dl, .thanks { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding: 56px 0 48px; }
+  .say { padding: 96px 0 32px; }
+  .cfg, .thanks { padding-top: 96px; }
+  .thanks li { padding: 13px 0; }
+  .run { margin-top: 96px; }
+  .scene { padding-top: 0; }
+  .step { padding-top: 80px; }
+  .pair { gap: 16px; }
+  .pair figure { padding: 28px 20px 24px; gap: 24px; }
+}
+@media (max-width: 600px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  dl div { grid-template-columns: 1fr; gap: 2px; }
+  .shot img { height: 520px; object-fit: cover; object-position: top; }
+  .term { padding: 20px 18px; font-size: 12.5px; }
+  .cur { height: 16px; width: 8px; vertical-align: -3px; }
+  .two { padding-bottom: 32px; }
+  .two .ph { right: 0; width: 32%; bottom: -56px; border-radius: 12px; }
+  .tabs button { padding: 0 12px; }
+  .cfg pre { padding: 22px 18px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmd { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+  .cmd code { padding: 6px 6px 8px; font-size: 14px; }
+  .cmd button { height: 44px; }
+  .run { padding: 56px 0 72px; }
 }
