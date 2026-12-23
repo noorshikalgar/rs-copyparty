@@ -25,7 +25,6 @@ use crate::{
     access::Perms,
     across,
     error::ApiError,
-    paths,
     upload::{free_name, valid_name},
     vfs::normalize,
 };
@@ -46,13 +45,11 @@ fn item(
 ) -> Result<Item, ApiError> {
     let path = normalize(path).ok_or(ApiError::BadPath)?;
     let (vol, rel) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
-    if rel.is_empty()
-        || !s.vfs.mount_names(&path).is_empty()
-        || s.vfs.volumes().any(|v| v.url == path)
-    {
-        return Err(ApiError::BadRequest(
-            "Volumes and the folders that hold them can’t be changed here.".into(),
-        ));
+    let fixed = || {
+        ApiError::BadRequest("Volumes and the folders that hold them can’t be changed here.".into())
+    };
+    if s.vfs.holds_mount(&path) {
+        return Err(fixed());
     }
     let p = vol.access.perms_for(user.as_deref(), &s.auth.groups);
     if !need(&p) {
@@ -62,7 +59,11 @@ fn item(
             ApiError::NotFound
         });
     }
-    let abs = paths::resolve(&vol.root, &rel)?;
+    let abs = s.vfs.resolve(vol, &rel)?;
+    // The same again for where it really is: a link on disk may lead to such a folder.
+    if s.vfs.holds_mount(&s.vfs.url_of(vol, &abs)) {
+        return Err(fixed());
+    }
     Ok(Item {
         root: vol.root.clone(),
         abs,
@@ -269,6 +270,7 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
     if !p.delete {
         return Err(denied(&user));
     }
+    let vol = vol.clone();
     let root = vol.root.clone();
     blocking(move || {
         for id in b.ids {
@@ -278,11 +280,11 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
             let slot = root.join(".trash").join(&id);
             let rel =
                 std::fs::read_to_string(slot.join(".origin")).map_err(|_| ApiError::NotFound)?;
-            let back = paths::resolve(&root, &rel).or_else(|e| match e {
+            let back = s.vfs.resolve(&vol, &rel).or_else(|e| match e {
                 // The original is gone (that's the point): resolve its folder and rejoin the name.
                 ApiError::NotFound => {
                     let (dir, name) = rel.rsplit_once('/').unwrap_or(("", &rel));
-                    Ok(paths::resolve(&root, dir)?.join(name))
+                    Ok(s.vfs.resolve(&vol, dir)?.join(name))
                 }
                 e => Err(e),
             })?;

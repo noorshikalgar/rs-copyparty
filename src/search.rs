@@ -23,7 +23,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{AppState, identify};
-use crate::{error::ApiError, vfs::Vfs};
+use crate::{
+    error::ApiError,
+    vfs::{Vfs, below},
+};
 
 #[derive(Clone)]
 struct Item {
@@ -59,11 +62,7 @@ fn hidden(name: &str) -> bool {
 
 impl VolIndex {
     fn excluded(&self, rel: &str) -> bool {
-        rel.split('/').any(hidden)
-            || self
-                .shadow
-                .iter()
-                .any(|s| rel == s || rel.starts_with(&format!("{s}/")))
+        rel.split('/').any(hidden) || self.shadow.iter().any(|s| below(s, rel).is_some())
     }
 
     fn rel_of(&self, abs: &Path) -> Option<String> {
@@ -230,16 +229,9 @@ impl Index {
                 // Other volumes whose URL sits below this one hide the folder they're mounted at.
                 let shadow = all
                     .iter()
-                    .filter_map(|(u, _)| {
-                        if u == url {
-                            return None;
-                        }
-                        if url.is_empty() {
-                            Some(u.clone())
-                        } else {
-                            u.strip_prefix(&format!("{url}/")).map(String::from)
-                        }
-                    })
+                    .filter_map(|(u, _)| below(url, u))
+                    .filter(|u| !u.is_empty())
+                    .map(String::from)
                     .collect();
                 VolIndex {
                     url: url.clone(),

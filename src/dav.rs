@@ -30,7 +30,11 @@ use dav_server::{
 use futures_util::{FutureExt, StreamExt, stream};
 
 use super::{AppState, identify};
-use crate::{access::Perms, error::ApiError, vfs::normalize};
+use crate::{
+    access::Perms,
+    error::ApiError,
+    vfs::{normalize, same},
+};
 
 pub const PREFIX: &str = "/dav";
 
@@ -47,6 +51,8 @@ fn allowed(name: &str) -> bool {
 
 struct At {
     url: String,
+    /// The folder or file itself is, or holds, a volume: it can't be renamed, moved or deleted.
+    fixed: bool,
     perms: Perms,
     vol_url: String,
     fs: Box<LocalFs>,
@@ -77,6 +83,22 @@ impl VfsDav {
             .filter(|x| !x.is_empty())
             .map(|x| format!("/{}", crate::zip::pct(x)))
             .collect();
+        // LocalFs opens whatever the disk gives, so check here where the path really leads.
+        let mut real = vol.root.join(&rel);
+        let mut exists = true;
+        let real = loop {
+            match real.canonicalize() {
+                Ok(p) => break p,
+                // Not there (yet): the nearest folder that is decides.
+                Err(_) if real != vol.root && real.pop() => exists = false,
+                Err(_) => return Err(FsError::NotFound),
+            }
+        };
+        if !real.starts_with(&vol.root) || !self.s.vfs.owns(vol, &real) {
+            return Err(FsError::NotFound);
+        }
+        let fixed = self.s.vfs.holds_mount(&url)
+            || (exists && self.s.vfs.holds_mount(&self.s.vfs.url_of(vol, &real)));
         let inner = DavPath::new(&format!(
             "{}{}",
             if enc.is_empty() { "/" } else { &enc },
@@ -89,6 +111,7 @@ impl VfsDav {
         .map_err(|_| FsError::NotFound)?;
         Ok(Some(At {
             url,
+            fixed,
             perms,
             vol_url: vol.url.clone(),
             fs: LocalFs::new(&vol.root, true, false, false),
@@ -193,13 +216,14 @@ impl DavFileSystem for VfsDav {
             if let Some(a) = self.at(path)? {
                 let on_disk = a.fs.metadata(&a.inner).await.is_ok();
                 if a.perms.read && on_disk {
-                    let hide = self.s.vfs.mount_names(&url);
+                    let mut hide = self.s.vfs.mounts_in(&url);
+                    hide.extend(mounts.iter().cloned());
                     let inner = a.fs.read_dir(&a.inner, meta).await?;
                     disk = Box::pin(inner.filter(move |e| {
                         let keep = match e {
                             Ok(e) => {
                                 let n = String::from_utf8_lossy(&e.name()).into_owned();
-                                allowed(&n) && !hide.contains(&n)
+                                allowed(&n) && !hide.iter().any(|h| same(h, &n))
                             }
                             Err(_) => true,
                         };
@@ -278,7 +302,7 @@ impl DavFileSystem for VfsDav {
                 self.at(from)?.ok_or(FsError::NotFound)?,
                 self.at(to)?.ok_or(FsError::Forbidden)?,
             );
-            need(a.vol_url == b.vol_url && a.url != a.vol_url && b.url != b.vol_url)?;
+            need(a.vol_url == b.vol_url && !a.fixed && !b.fixed)?;
             need(a.perms.mv && b.perms.write)?;
             a.fs.rename(&a.inner, &b.inner).await
         }
@@ -313,7 +337,7 @@ impl VfsDav {
     fn remove<'a>(&'a self, path: &'a DavPath) -> FsFuture<'a, ()> {
         async move {
             let a = self.at(path)?.ok_or(FsError::NotFound)?;
-            need(a.perms.delete && a.url != a.vol_url)?;
+            need(a.perms.delete && !a.fixed)?;
             self.trash(&a.url).map_err(|_| FsError::GeneralFailure)
         }
         .boxed()
@@ -323,7 +347,7 @@ impl VfsDav {
     async fn keep(&self, url: &str) -> FsResult<Option<std::path::PathBuf>> {
         let (vol, rel) = self.s.vfs.locate(url).ok_or(FsError::NotFound)?;
         let root = vol.root.clone();
-        let abs = match crate::paths::resolve(&root, &rel) {
+        let abs = match self.s.vfs.resolve(vol, &rel) {
             Ok(p) => p,
             Err(ApiError::NotFound) => return Ok(None),
             Err(_) => return Err(FsError::Forbidden),
@@ -344,7 +368,7 @@ impl VfsDav {
 
     fn trash(&self, url: &str) -> Result<(), ApiError> {
         let (vol, rel) = self.s.vfs.locate(url).ok_or(ApiError::NotFound)?;
-        let abs = crate::paths::resolve(&vol.root, &rel)?;
+        let abs = self.s.vfs.resolve(vol, &rel)?;
         crate::ops::trash(&vol.root, &rel, &abs)?;
         Ok(())
     }
@@ -373,7 +397,7 @@ pub async fn handle(State(s): State<AppState>, req: Request) -> Response {
                 Err(_) => return StatusCode::BAD_REQUEST.into_response(),
             };
         let res = match fs.at(&p) {
-            Ok(Some(a)) if a.perms.delete && a.url != a.vol_url => match fs.trash(&a.url) {
+            Ok(Some(a)) if a.perms.delete && !a.fixed => match fs.trash(&a.url) {
                 Ok(()) => StatusCode::NO_CONTENT,
                 Err(ApiError::NotFound) => StatusCode::NOT_FOUND,
                 Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -387,6 +411,22 @@ pub async fn handle(State(s): State<AppState>, req: Request) -> Response {
             tracing::info!(path = %parts.uri.path(), user = ?user, "dav: moved to trash");
         }
         return res.into_response();
+    }
+
+    // MOVE and COPY onto a folder first clear it out, item by item. A folder that holds a volume must not be
+    // half emptied before the refusal, so refuse here.
+    if matches!(parts.method.as_str(), "MOVE" | "COPY") {
+        let to = parts
+            .headers
+            .get("destination")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<axum::http::Uri>().ok())
+            .and_then(|u| DavPath::from_uri(&u).ok())
+            .and_then(|mut p| p.set_prefix(PREFIX).ok().map(|_| p));
+        // A destination that can't be read here is left to the handler, which answers for it.
+        if to.is_some_and(|p| matches!(fs.at(&p), Ok(Some(a)) if a.fixed)) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
     }
 
     let dav = DavHandler::builder()

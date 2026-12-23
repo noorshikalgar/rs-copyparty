@@ -30,7 +30,7 @@ use crate::{
     access::Perms,
     auth::{self, Secret},
     error::ApiError,
-    paths, ui,
+    ui,
     vfs::normalize,
 };
 
@@ -286,7 +286,7 @@ pub async fn create(
     if !p.any() {
         return Err(ApiError::NotFound);
     }
-    let abs = paths::resolve(&vol.root, &rel)?;
+    let abs = s.vfs.resolve(vol, &rel)?;
     let dir = abs.is_dir();
     if !(if dir { p.read } else { p.can_download() }) {
         return Err(ApiError::Forbidden);

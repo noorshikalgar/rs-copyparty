@@ -268,11 +268,18 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         })
         .collect::<Result<Vec<_>, _>>()?;
 
+    let vfs = Vfs::new(volumes);
+    for (url, other, outer) in vfs.also_reached() {
+        tracing::warn!(
+            "the folder of volume /{url} can also be opened as /{other}, with the access rules of volume /{outer}. To lock it, use url = \"/{other}\""
+        );
+    }
+
     let d = AuthConfig::default();
     Ok(Settings {
         bind: f.server.bind,
         port: f.server.port,
-        vfs: Vfs::new(volumes),
+        vfs,
         users,
         groups,
         auth: AuthConfig {
@@ -320,6 +327,33 @@ mod tests {
             access = { read = ["*"], rw = ["@family"] }
         "#);
         assert_eq!(e, "ok");
+    }
+
+    #[test]
+    fn a_folder_reachable_past_its_lock_is_reported() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("media/Private")).unwrap();
+        let at = |url: &str| {
+            let t = format!(
+                r#"
+                [[volume]]
+                url = "/media"
+                path = "media"
+                access = {{ read = ["*"] }}
+                [[volume]]
+                url = "{url}"
+                path = "media/Private"
+                access = {{ read = ["@acct"] }}
+                "#
+            );
+            parse(&t, d.path()).unwrap().vfs.also_reached()
+        };
+        assert!(at("/media/Private").is_empty());
+        assert!(at("/media/private").is_empty(), "letter case is forgiven");
+        assert_eq!(
+            at("/mine"),
+            [("mine".into(), "media/Private".into(), "media".into())]
+        );
     }
 
     #[test]

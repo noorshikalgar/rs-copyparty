@@ -21,7 +21,7 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use super::{AppState, blocking, denied, identify, perms_at};
-use crate::{error::ApiError, paths, vfs::normalize};
+use crate::{error::ApiError, vfs::normalize};
 
 /// 2048 is for the viewer: photo formats browsers can't show themselves (HEIC, TIFF).
 pub const SIZES: [u32; 3] = [320, 640, 2048];
@@ -123,7 +123,7 @@ pub async fn thumb(
             "No thumbnail for this kind of file.".into(),
         ));
     }
-    let abs = paths::resolve(&vol.root, &rel)?;
+    let abs = s.vfs.resolve(vol, &rel)?;
     let meta = tokio::fs::metadata(&abs).await?;
     if !meta.is_file() {
         return Err(ApiError::NotFound);

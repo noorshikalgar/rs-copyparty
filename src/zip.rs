@@ -23,8 +23,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use super::{AppState, denied, identify, perms_at, share::Grant};
 use crate::{
     error::ApiError,
-    paths,
-    vfs::normalize,
+    vfs::{normalize, same},
     zipout::{ZipOut, dos_time},
 };
 
@@ -62,21 +61,28 @@ pub async fn zip(
             denied(&user)
         });
     }
-    let base = paths::resolve(&vol.root, &rel)?;
+    let base = s.vfs.resolve(vol, &rel)?;
     if !base.is_dir() {
         return Err(ApiError::NotADir);
     }
     // Pick what goes in: the named items, or the whole folder.
     let mut roots = Vec::new();
     if names.is_empty() {
-        roots.push((base.clone(), String::new(), url.clone()));
+        roots.push((base.clone(), String::new(), s.vfs.url_of(vol, &base)));
     } else {
         for n in &names {
             if n.is_empty() || n.starts_with('.') || n.contains(['/', '\\']) {
                 return Err(ApiError::BadPath);
             }
-            let abs = paths::resolve(&base, n)?;
-            roots.push((abs, n.clone(), join(&url, n)));
+            // A named item can be a volume of its own, with its own rules. Never through a share link.
+            let path = join(&url, n);
+            let (v, r) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
+            if v.url != vol.url && !perms_at(&s, &parts, &user, v, &path).read {
+                return Err(ApiError::NotFound);
+            }
+            let abs = s.vfs.resolve(v, &r)?;
+            let real = s.vfs.url_of(v, &abs);
+            roots.push((abs, n.clone(), real));
         }
     }
     let file = match (names.len(), names.first()) {
@@ -146,11 +152,11 @@ fn add<W: Write>(
         if !name.is_empty() {
             z.dir(&format!("{name}/"), when)?;
         }
-        let hidden = s.vfs.mount_names(url);
+        let hidden = s.vfs.mounts_in(url);
         let mut kids: Vec<(String, PathBuf)> = std::fs::read_dir(abs)?
             .filter_map(|e| e.ok())
             .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
-            .filter(|(n, _)| !n.starts_with('.') && !hidden.contains(n))
+            .filter(|(n, _)| !n.starts_with('.') && !hidden.iter().any(|h| same(h, n)))
             .collect();
         kids.sort();
         for (n, p) in kids {
