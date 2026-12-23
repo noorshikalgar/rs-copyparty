@@ -9,7 +9,7 @@
     <title>rs-copyparty</title>
     <script>
       // Set the theme before first paint so there is no flash.
-      try { const t = JSON.parse(localStorage.getItem('rcp.prefs') || '{}').theme; document.documentElement.dataset.theme = t === 'light' || t === 'dark' || t === 'black' ? t : t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : 'black'; } catch { document.documentElement.dataset.theme = 'black'; }
+      try { const t = JSON.parse(localStorage.getItem('rcp.prefs') || '{}').theme; document.documentElement.dataset.theme = ['light', 'dark', 'black', 'graphite'].includes(t) ? t : t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : 'black'; } catch { document.documentElement.dataset.theme = 'black'; }
     </script>
   </head>
   <body>

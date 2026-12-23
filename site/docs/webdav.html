@@ -5,34 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Network drive · rs-copyparty docs</title>
   <meta name="description" content="Open your files in Explorer, Finder or your Linux file manager, like a disk. Same folders, same permissions.">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#121315">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
-</defs></svg>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
-    <nav aria-label="Site">
-      <a href="../#features">Features</a>
-      <a href="./" >Docs</a>
-      <a href="config.html" >Config</a>
-      <a href="docker.html" >Docker</a>
-      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
-    </nav>
-  </div>
-</header>
-<main class="wrap docs">
+<div class="w"><header>
+  <a class="brand" href="../" aria-label="rs-copyparty home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11ZM6 16h.01M10 16h.01"/></svg>rs-copyparty</a>
+  <nav class="top" aria-label="Site"><a class="x" href="../#how">How it works</a><a class="x" href="../#run">Install</a><a href="./" aria-current="true">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+</header></div>
+<main class="w docs">
   <nav class="side" aria-label="Docs">
-      <p>Docs</p>
       <a href="index.html">Getting started</a>
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
-      <a href="docker.html">Docker & Portainer</a>
+      <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html" aria-current="page">Network drive</a>
       <div class="toc" aria-label="On this page"><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#permissions">Permissions</a><a href="#how-it-behaves">How it behaves</a></div>
       <a href="themes.html">Themes</a>
@@ -86,15 +74,10 @@ curl -u alex:pw -T report.pdf https://files.example.com/dav/Docs/report.pdf</pre
       <li>Too many wrong passwords lock the address out, as with the web sign-in.</li>
     </ul>
 
-    <nav class="next" aria-label="Next and previous"><a href="docker.html"><span>Previous</span>Docker & Portainer</a><a href="themes.html" style="text-align:right"><span>Next</span>Themes</a></nav>
+    <nav class="next" aria-label="Next and previous"><a href="docker.html"><span>Previous</span>Docker &amp; Portainer</a><a href="themes.html"><span>Next</span>Themes</a></nav>
   </article>
 </main>
-<footer>
-  <div class="wrap">
-    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
-    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
-  </div>
-</footer>
-<script src="../assets/site.js" defer></script>
+<footer><div class="w"><span>MIT licensed. Inspired by <a href="https://github.com/9001/copyparty">copyparty</a>.</span><span>Developed with Claude Code</span></div></footer>
+<script src="../assets/docs.js" defer></script>
 </body>
 </html>

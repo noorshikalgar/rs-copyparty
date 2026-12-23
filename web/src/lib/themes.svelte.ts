@@ -1,4 +1,4 @@
-// Themes: three built in (tokens in app.css) and the server's user themes (/api/themes, from <state>/themes/*.toml).
+// Themes: four built in (tokens in app.css) and the server's user themes (/api/themes, from <state>/themes/*.toml).
 // A user theme sits on a built-in base: the base sets data-theme, the theme's colours go on <html> as inline tokens.
 
 import * as api from './api';
@@ -11,9 +11,10 @@ export interface UserTheme {
   logo: string[];
   warnings: string[];
 }
-export type Builtin = 'dark' | 'black' | 'light';
+export type Builtin = 'dark' | 'black' | 'graphite' | 'light';
 export const BUILTIN: { id: Builtin; name: string; dark: boolean }[] = [
   { id: 'black', name: 'Black metal', dark: true },
+  { id: 'graphite', name: 'Graphite', dark: true },
   { id: 'dark', name: 'Dark', dark: true },
   { id: 'light', name: 'Light', dark: false },
 ];

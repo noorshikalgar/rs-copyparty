@@ -1,0 +1,60 @@
+/* The landing page. Shared parts are in site.css. */
+h1, h2, h3, p, ul, dl, dd, pre { margin: 0; padding: 0; }
+main ul { list-style: none; }
+.hero { padding: 104px 0 72px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px 64px; align-items: end; }
+h1 { font-weight: 500; font-size: clamp(38px, 5.2vw, 64px); line-height: 1.06; letter-spacing: -.028em; }
+.hero p { color: var(--soft); font-size: 18px; max-width: 46ch; }
+.go { display: flex; gap: 12px 24px; align-items: center; flex-wrap: wrap; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 8px; background: var(--ink); color: #17181a; font-weight: 550; font-size: 15px; text-decoration: none; transition: background .2s, scale .2s; }
+.btn:hover { background: #fff; } .btn:active { scale: .98; }
+.link { font-size: 15px; text-decoration: none; padding: 10px 0; background: linear-gradient(var(--ink), var(--ink)) 0 calc(100% - 9px) / 0 1px no-repeat, linear-gradient(#5c6062, #5c6062) 0 calc(100% - 9px) / 100% 1px no-repeat; transition: background-size .35s cubic-bezier(.2, .7, .2, 1); } .link:hover { background-size: 100% 1px, 100% 1px; }
+.shot img { width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+/* The story. Without the scene (phone, reduced motion, no script) each step is simply words, then picture. */
+.scene { padding-top: 40px; } .step { padding-top: 112px; } .txt { max-width: 640px; } .txt p { color: var(--soft); padding-top: 14px; max-width: 48ch; } .step figure { margin: 36px 0 0; position: relative; }
+.win { width: 100%; border: 1px solid #303337; border-radius: 10px; }
+.term { background: var(--up); border: 1px solid #303337; border-radius: 10px; padding: 32px 34px; font: 400 15.5px/1.8 var(--mono); white-space: pre; overflow-x: auto; } .term i { font-style: normal; color: #8b8f90; } .term span { color: var(--soft); } .cur { display: inline-block; width: 9px; height: 19px; background: var(--ink); vertical-align: -4px; margin-left: 8px; }
+.two .ph { position: absolute; width: 25%; right: -14px; bottom: -40px; border: 1px solid #3b3f43; border-radius: 18px; box-shadow: 0 0 0 6px #0c0d0e, 0 24px 60px rgb(0 0 0 / .5); }
+.tabs { display: none; gap: 4px; margin-bottom: 16px; } .js .tabs { display: flex; } .tabs button { height: 40px; padding: 0 16px; border-radius: 8px; font-size: 15px; color: var(--soft); transition: background .2s, color .2s; } .tabs button:hover { background: var(--up); color: var(--ink); } .tabs [aria-pressed=true], .tabs [aria-pressed=true]:hover { background: #2a2c30; color: var(--ink); }
+.wins, .who figcaption { display: grid; gap: 16px; } .js .wins > *, .js .who figcaption > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0s .45s, visibility 0s .45s; } .js .who figcaption > * { transition: none; }
+.js .who[data-who="0"] :is(.wins, figcaption) > :nth-child(1), .js .who[data-who="1"] :is(.wins, figcaption) > :nth-child(2), .js .who[data-who="2"] :is(.wins, figcaption) > :nth-child(3) { opacity: 1; visibility: visible; z-index: 1; transition: opacity .45s; }
+.who figcaption { margin-top: 16px; color: var(--soft); font-size: 16px; }
+/* With it: words left, one picture right, both stay while you scroll through the steps. */
+.live .scene { height: 460vh; padding-top: 0; margin-top: 80px; } .live .stage { position: sticky; top: 0; height: 100vh; display: grid; align-content: center; gap: 30px; padding-right: calc(min(860px, 66%) + 56px); }
+.live .step { padding: 0; } .live .txt h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.012em; color: #8f9293; transition: color .4s; } .live .on h2 { color: var(--ink); }
+.live .more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .5s cubic-bezier(.2, .7, .2, 1), opacity .3s; } .live .more p { overflow: hidden; font-size: 16px; padding: 0; } .live .more p::before { content: ""; display: block; height: 10px; } .live .on .more { grid-template-rows: 1fr; opacity: 1; }
+.live .step figure { position: absolute; right: 0; top: 50%; width: min(860px, 66%); margin: 0; translate: 0 -50%; opacity: 0; visibility: hidden; transition: opacity 0s .5s, visibility 0s .5s; } .live .step.on figure { opacity: 1; visibility: visible; z-index: 1; transition: opacity .5s; }
+.live .term { aspect-ratio: 1.523; padding: 72px 64px 0; }
+.live .ph { opacity: 0; translate: 0 36px; transition: opacity .3s, translate .3s; } .live .on .ph { opacity: 1; translate: 0 0; transition: opacity .6s .25s, translate .8s .25s cubic-bezier(.2, .7, .2, 1); }
+.live .tabs { position: absolute; bottom: 100%; left: 0; } .live .who figcaption { position: absolute; top: 100%; left: 0; right: 0; }
+/* Motion: short, small, once. Nothing is ever hidden for someone who asked for less of it. */
+@media (prefers-reduced-motion: no-preference) {
+.js .enter { animation: enter .9s cubic-bezier(.2, .7, .2, 1) calc(var(--i, 0) * 90ms) backwards; } @keyframes enter { from { opacity: 0; translate: 0 14px; } }
+.js .rise { opacity: 0; translate: 0 18px; transition: opacity .8s ease calc(var(--i, 0) * 90ms), translate .9s cubic-bezier(.2, .7, .2, 1) calc(var(--i, 0) * 90ms); } .js .rise.in { opacity: 1; translate: 0 0; }
+}
+.say { padding: 152px 0 48px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px 64px; align-items: end; }
+h2 { font-weight: 500; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.15; letter-spacing: -.022em; }
+.say p { color: var(--soft); max-width: 48ch; }
+.cfg { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px 64px; align-items: center; padding-top: 152px; } .cfg p { color: var(--soft); max-width: 46ch; margin: 20px 0 16px; }
+.cfg pre { background: var(--up); border-radius: 10px; padding: 28px 30px; font-size: 14.5px; line-height: 1.75; overflow-x: auto; } .cfg i { font-style: normal; color: #9b9e9d; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.pair figure { margin: 0; background: var(--up); border-radius: 10px; padding: 48px 40px 36px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
+.pair img { border-radius: 8px; border: 1px solid #303337; margin: auto; width: 100%; max-width: 440px; }
+.pair b { font-weight: 550; } .pair figcaption { color: var(--soft); font-size: 16px; } .pair figcaption b { color: var(--ink); display: block; }
+dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; border-top: 1px solid var(--line); }
+dl div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+dt { font-weight: 550; } dd { color: var(--soft); }
+.run { margin-top: 152px; padding: 72px 0 96px; border-top: 1px solid var(--line); }
+.cmd { margin-top: 28px; display: flex; align-items: center; gap: 16px; background: var(--up); border-radius: 10px; padding: 8px 8px 8px 22px; }
+.cmd code { flex: 1; font-size: 15px; overflow-x: auto; white-space: nowrap; padding: 10px 0; scrollbar-width: none; }
+.cmd button { height: 40px; min-width: 76px; padding: 0 16px; border-radius: 7px; background: #26282b; font-size: 14px; } .cmd button { display: grid; place-items: center; transition: background .2s; } .cmd button:hover { background: #33363a; } .cmd button span { grid-area: 1 / 1; transition: opacity .2s, translate .25s; } .cmd .ok { opacity: 0; translate: 0 6px; } .done .ok { opacity: 1; translate: 0 0; } .done span:first-child { opacity: 0; translate: 0 -6px; }
+/* Credit: copyparty first and large, the libraries as one quiet list beside it. */
+.thanks { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px 64px; align-items: start; padding-top: 152px; }
+.thanks p { color: var(--soft); max-width: 50ch; margin-top: 20px; } .thanks .link { display: inline-block; margin-top: 16px; }
+.thanks h3 { font-weight: 550; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.thanks li { display: flex; justify-content: space-between; gap: 24px; padding: 11px 0; font-size: 15px; border-bottom: 1px solid var(--line); } .thanks li span:last-child { color: var(--soft); text-align: right; }
+.thanks li a { text-decoration: none; } .thanks li a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 860px) {
+  .hero, .say, .pair, dl, .thanks { grid-template-columns: 1fr; } .thanks { padding-top: 96px; } .thanks li { padding: 13px 0; } .hero { padding: 56px 0 48px; } .say { padding: 96px 0 32px; } .run { margin-top: 96px; }
+  dl div { grid-template-columns: 1fr; gap: 2px; } .pair figure { padding: 28px 20px 24px; gap: 24px; }
+  .shot img { height: 520px; object-fit: cover; object-position: top; } .step { padding-top: 80px; } .scene { padding-top: 0; } .term { padding: 20px; font-size: 13px; } .two .ph { right: 0; width: 32%; bottom: -56px; border-radius: 12px; } .two { padding-bottom: 32px; } .tabs button { padding: 0 12px; } .cfg { grid-template-columns: 1fr; } .cfg { padding-top: 96px; } .cfg pre { padding: 22px 20px; font-size: 13.5px; }
+}

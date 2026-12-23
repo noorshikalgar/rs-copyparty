@@ -48,8 +48,8 @@
   {#if shareId}
   <!-- Share page: who shared it and until when, and one way to take it all. -->
   {#if visit.info}<span class="shared" data-tip={visit.info.expires ? `Until ${new Date(visit.info.expires).toLocaleString()}` : undefined}>Shared by {visit.info.owner} · {untilText(visit.info.expires)}</span>{/if}
-  <button class="btn primary" onclick={downloadFolder} data-tip="Download {app.path ? 'this folder' : 'everything'} as one zip">
-    <Download size={16} strokeWidth={1.75} />Download all
+  <button class="btn primary" onclick={downloadFolder} data-tip="Download {app.path ? 'this folder' : 'everything'} as one zip" aria-label="Download all">
+    <Download size={16} strokeWidth={1.75} /><span>Download<span class="all">&nbsp;all</span></span>
   </button>
   {:else}
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
@@ -88,6 +88,9 @@
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
   @media (max-width: 760px) { .search { width: 36px; padding: 0; justify-content: center; } .search span, .search kbd { display: none; } }
   .shared { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  .btn.primary { flex: none; white-space: nowrap; }
+  /* Phone: who shared it gets its own line, so the folder's name and the button both fit. */
+  @media (max-width: 560px) { .top:has(.shared) { flex-wrap: wrap; gap: 6px; padding-inline: 12px; } .shared { order: 1; flex-basis: 100%; } .all { display: none; } }
   /* The panel doesn't fit below 1000 px (see Details), so neither does its switch. */
   @media (max-width: 1000px) { .details { display: none; } }
 </style>
