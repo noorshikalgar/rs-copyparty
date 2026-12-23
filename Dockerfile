@@ -15,9 +15,13 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY --from=web /web/dist ./web/dist
-RUN cargo build --release --locked
+# The commit, shown next to the version at the start of the log.
+ARG RCP_BUILD=
+RUN RCP_BUILD="$RCP_BUILD" cargo build --release --locked
 
 FROM alpine:3
+# Time zones, so TZ=Europe/Berlin gives local times in the log.
+RUN apk add --no-cache tzdata
 # ffmpeg gives video and HEIC thumbnails (~+80 MB). Build with --build-arg FFMPEG=0 for the small image.
 ARG FFMPEG=1
 RUN if [ "$FFMPEG" = "1" ]; then apk add --no-cache ffmpeg; fi

@@ -357,7 +357,7 @@ impl VfsDav {
             .map_err(|_| FsError::GeneralFailure)?
             .map(Some)
             .map_err(|e| {
-                tracing::error!(path = %url, error = %e, "dav: not saved, because the old version can't be kept in the trash");
+                tracing::error!(path = %url, error = %e, "network drive: not saved, because the old version can't be kept in the trash");
                 match e.kind() {
                     std::io::ErrorKind::StorageFull => FsError::InsufficientStorage,
                     std::io::ErrorKind::PermissionDenied => FsError::Forbidden,
@@ -408,7 +408,7 @@ pub async fn handle(State(s): State<AppState>, req: Request) -> Response {
             Err(_) => StatusCode::FORBIDDEN,
         };
         if res == StatusCode::NO_CONTENT {
-            tracing::info!(path = %parts.uri.path(), user = ?user, "dav: moved to trash");
+            tracing::info!(path = %parts.uri.path(), user = crate::log::who(&user), "moved to trash from the network drive");
         }
         return res.into_response();
     }

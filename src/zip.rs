@@ -113,7 +113,12 @@ pub async fn zip(
             let _ = tx.blocking_send(Err(e));
         }
     });
-    tracing::info!(dir = %url, items = names.len(), user = ?user, "zip");
+    let items = if names.is_empty() {
+        "all".to_string()
+    } else {
+        names.len().to_string()
+    };
+    tracing::info!(folder = %format!("/{url}"), items = %items, user = crate::log::who(&user), "zip download");
     Ok(Response::builder()
         .header(header::CONTENT_TYPE, "application/zip")
         .header(

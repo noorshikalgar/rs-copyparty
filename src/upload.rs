@@ -372,7 +372,7 @@ impl Uploads {
         match done {
             Some(up) => {
                 let name = finish(&up.part, &up.dir, &up.name, up.lmod)?;
-                tracing::info!(file = %up.dir.join(&name).display(), user = ?up.owner, "uploaded");
+                tracing::info!(file = %crate::log::path(&up.dir.join(&name)), user = crate::log::who(&up.owner), "uploaded");
                 Ok(ChunkReply { done: true, name })
             }
             None => Ok(ChunkReply { done: false, name }),

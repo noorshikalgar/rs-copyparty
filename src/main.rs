@@ -2,7 +2,7 @@ use std::{io::Write, net::SocketAddr, path::PathBuf};
 
 use anyhow::Context;
 use clap::Parser;
-use tracing_subscriber::EnvFilter;
+use rs_copyparty::log;
 
 #[derive(Parser)]
 #[command(version, about = "Serve folders over HTTP with a calm web UI")]
@@ -25,12 +25,18 @@ struct Cli {
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .init();
+async fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
+    match run(cli).await {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rs-copyparty {} can't start.\nError: {e:?}", log::version());
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
 
+async fn run(cli: Cli) -> anyhow::Result<()> {
     if cli.hash_password {
         eprint!("Password: ");
         std::io::stderr().flush().ok();
@@ -42,31 +48,71 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let color = log::color();
+    log::init(color);
     let mut settings = match &cli.config {
         Some(c) => rs_copyparty::config::load(c)?,
         None => rs_copyparty::config::quick(&cli.path)?,
     };
     let port = cli.port.or(settings.port).unwrap_or(3923);
     let bind = cli.bind.or(settings.bind).unwrap_or([0, 0, 0, 0].into());
-    for v in settings.vfs.volumes() {
-        let shown = v.root.display().to_string();
-        let shown = shown.strip_prefix(r"\\?\").unwrap_or(&shown).to_string();
-        tracing::info!("volume /{} → {shown}", v.url);
-    }
-
     let addr = SocketAddr::new(bind, port);
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("cannot listen on {addr} (is the port in use?)"))?;
-    tracing::info!("open http://localhost:{port}");
+
+    let intro = log::intro(
+        &log::Intro {
+            settings: &settings,
+            config: cli.config.as_deref(),
+            at: listener.local_addr().unwrap_or(addr),
+        },
+        color,
+    );
+    // Not `println!`: that would stop the server when nobody reads the output.
+    let _ = writeln!(std::io::stdout(), "{intro}");
+    for w in &settings.warnings {
+        tracing::warn!("{w}");
+    }
+
     if let Some(d) = std::env::var_os("RCP_STATE") {
         settings.state = Some(d.into());
     }
     let app = rs_copyparty::app_with(settings).into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
+    tracing::info!("ready");
+    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+    let serve = axum::serve(listener, app).with_graceful_shutdown(async move {
+        stop_signal().await;
+        tracing::info!("stopping");
+        let _ = tx.send(());
+    });
+    tokio::select! {
+        r = serve => r?,
+        // Running downloads get a moment, but a paused video must not hold the server up.
+        _ = async { let _ = rx.await; tokio::time::sleep(GRACE).await } => {}
+    }
+    tracing::info!("stopped");
     Ok(())
+}
+
+/// How long open downloads may go on after a stop. Short: Docker kills a container that takes too long (10 s by default,
+/// 3 s seen on Docker Desktop), and browsers can resume a download.
+const GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Ctrl+C, or the stop signal Docker and systemd send.
+async fn stop_signal() {
+    let ctrl_c = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! { _ = ctrl_c => {}, _ = term.recv() => {} }
+            return;
+        }
+    }
+    ctrl_c.await;
 }

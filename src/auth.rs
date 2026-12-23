@@ -176,7 +176,7 @@ impl Auth {
         let res = std::fs::write(&tmp, serde_json::to_vec(s).expect("serializable"))
             .and_then(|_| std::fs::rename(&tmp, f));
         if let Err(e) = res {
-            tracing::warn!(file = %f.display(), error = %e, "can't save sign-ins; they last until restart");
+            tracing::warn!(file = %crate::log::path(f), error = %e, "can't save sign-ins; they last until restart");
         }
     }
 

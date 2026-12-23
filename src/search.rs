@@ -318,7 +318,7 @@ impl Index {
             Ok(mut w) => {
                 for v in &self.vols {
                     if let Err(e) = w.watch(&v.root, RecursiveMode::Recursive) {
-                        tracing::warn!(root = %v.root.display(), error = %e, "can't watch for changes; search updates every 15 min");
+                        tracing::warn!(root = %crate::log::path(&v.root), error = %e, "can't watch for changes; search updates every 15 min");
                     }
                 }
                 *self._watcher.lock().expect("lock") = Some(w);

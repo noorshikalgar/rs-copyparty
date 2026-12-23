@@ -1416,11 +1416,13 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "rs-copyparty"
 version = "0.1.1"
 dependencies = [
+ "anstream",
  "anyhow",
  "argon2",
  "axum",
  "base64",
  "blake3",
+ "chrono",
  "clap",
  "crc32fast",
  "dav-server",
@@ -1437,6 +1439,7 @@ dependencies = [
  "subtle",
  "sysinfo",
  "tempfile",
+ "terminal_size",
  "thiserror",
  "tokio",
  "tokio-stream",
@@ -1750,6 +1753,16 @@ dependencies = [
  "fastrand",
  "getrandom 0.4.4",
  "once_cell",
+ "rustix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "terminal_size"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
+dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]

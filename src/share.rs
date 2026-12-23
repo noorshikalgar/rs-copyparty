@@ -79,7 +79,7 @@ impl Shares {
         let list = match file.as_ref().map(std::fs::read_to_string) {
             Some(Ok(text)) => serde_json::from_str(&text).unwrap_or_else(|e| {
                 let bad = file.as_ref().expect("file").with_extension("json.bad");
-                tracing::error!(error = %e, kept = %bad.display(), "shares.json is broken; starting with no shares");
+                tracing::error!(error = %e, kept = %crate::log::path(&bad), "shares.json is broken; starting with no shares");
                 let _ = std::fs::rename(file.as_ref().expect("file"), bad);
                 Vec::new()
             }),
@@ -330,7 +330,7 @@ pub async fn create(
         list.push(sh.clone());
         s.shares.save(&list)?;
     }
-    tracing::info!(id = %sh.id, path = %path, user = %user, expires = ?sh.expires, password = sh.pass.is_some(), "share created");
+    tracing::info!(id = %crate::log::short(&sh.id), path = %path, user = %user, expires = %crate::log::until(sh.expires), password = if sh.pass.is_some() { "yes" } else { "no" }, "share created");
     Ok((StatusCode::CREATED, Json(out(&sh, &root_name(&s, &path)))))
 }
 
@@ -398,7 +398,7 @@ pub async fn revoke(
         .lock()
         .expect("lock")
         .retain(|_, (sid, _)| *sid != id);
-    tracing::info!(id = %id, user = %user, "share removed");
+    tracing::info!(id = %crate::log::short(&id), user = %user, "share removed");
     Ok(StatusCode::NO_CONTENT)
 }
 
