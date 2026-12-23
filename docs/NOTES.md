@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-23 (locked folders: security fix)
+- Lock one folder = give it its own `[[volume]]` at the place where it already is. Asked by the owner; testing it found four ways around it, all in 0.1.0:
+  a zip of the parent naming the folder (`/api/zip?dir=media&n=Private`, enough with `read`); renaming a parent folder over WebDAV (needs `move`);
+  other letter case in the address (Windows or a case-blind disk); a link on disk or a Windows short name leading into it.
+- Fix in one place: `Vfs::locate` ignores letter case, `Vfs::resolve` refuses a real place that belongs to another volume. Never call `paths::resolve` with a volume root directly.
+- `Vfs::holds_mount`: a volume, or a folder on the way to one, can't be renamed, moved, deleted or written over (app and WebDAV).
+- A folder that only holds a volume used to vanish for people who can't open that volume. Now only the volume itself is hidden.
+- Start-up warning when a volume's folder is also reachable under another address (`also_reached`).
+- `tests/locked.rs` attacks a locked folder through every endpoint. A new endpoint that takes a path must be added there.
+
 ## 2026-12-23 (new website, graphite theme)
 - Owner chose mockup A (Graphite) of three; pictures of all three in `docs/design/landing/`. B and C are not blended in. Replaces the black/red site.
 - Pitch = access and sharing from your own machine: your folder, any device, everyone can add, each person sees only their part. Not the photo viewer (one line in the short list).

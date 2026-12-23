@@ -33,6 +33,8 @@ access = { read = ["*"], rwmd = ["@team"] }
 
 - Each permission is separate: `rw` uploads but does not rename or delete. Use `rwmd` for that.
 - Who: `"*"` everyone, `"@acct"` everyone signed in, `"@team"` a group, `"alex"` a user, `"-sam"` not in this rule.
-- Rules that match the same person add up. Volumes don't inherit rules from each other.
+- Rules that match the same person add up. Volumes don't inherit rules from each other, so a
+  folder with its own volume is locked for everyone its rules leave out
+  ([recipe](https://noorshikalgar.github.io/rs-copyparty/docs/config.html#recipe-lock)).
 - The config is read at start: restart after a change. Any mistake stops the start and names the place.
 - `.` (`dots`) is accepted and reserved; it has no effect. Dotfiles are never served.

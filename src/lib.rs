@@ -345,7 +345,7 @@ async fn list(
         Some((vol, rel)) => {
             let perms = perms_at(&s, &parts, &user, vol, &path);
             // A folder that only exists as the way to a deeper mount (e.g. "private" for "/private/noor").
-            let on_disk = paths::resolve(&vol.root, &rel);
+            let on_disk = s.vfs.resolve(vol, &rel);
             let virtual_only = !mounts.is_empty()
                 && on_disk
                     .as_ref()
@@ -380,9 +380,11 @@ async fn list(
         None => return Err(ApiError::NotFound),
     };
 
-    // Mounted volumes show as folders and hide a same-named folder on disk, from everyone.
-    let hidden = s.vfs.mount_names(&path);
-    entries.retain(|e| !hidden.contains(&e.name));
+    // Volumes show as folders and hide a same-named folder on disk, from everyone. A folder that only holds a
+    // volume stays: who can't open that volume still has the rest of the folder.
+    let mut hidden = s.vfs.mounts_in(&path);
+    hidden.extend(mounts.iter().map(|(n, _)| n.clone()));
+    entries.retain(|e| !hidden.iter().any(|h| vfs::same(h, &e.name)));
     entries.extend(mounts.into_iter().map(|(name, _)| Entry {
         name,
         kind: Kind::Dir,
@@ -515,7 +517,7 @@ fn writable_dir(s: &AppState, user: &Option<String>, dir: &str) -> Result<PathBu
             ApiError::NotFound
         });
     }
-    let p = paths::resolve(&vol.root, &rel)?;
+    let p = s.vfs.resolve(vol, &rel)?;
     if !p.is_dir() {
         return Err(ApiError::NotADir);
     }
@@ -673,7 +675,7 @@ async fn serve_path(State(s): State<AppState>, req: Request) -> Response {
             fail(ApiError::NotFound)
         };
     };
-    let target = match paths::resolve(&vol.root, &rel) {
+    let target = match s.vfs.resolve(vol, &rel) {
         Ok(t) => t,
         Err(ApiError::NotFound) if has_mounts => return ui::index(StatusCode::OK),
         Err(e) => return fail(e),

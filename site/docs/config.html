@@ -99,7 +99,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
     <ul>
       <li><strong>In Docker, <code>path</code> is the path inside the container</strong>, the right side of your <code>volumes:</code> lines. See <a href="docker.html#config-inside-the-container">Config inside the container</a>.</li>
       <li><strong>On Windows</strong> write <code>"D:/share"</code>. A backslash means something else inside double quotes.</li>
-      <li><strong>Volumes don't inherit.</strong> With volumes at <code>/</code> and <code>/music</code>, only the rules of <code>/music</code> count inside <code>/music</code>.</li>
+      <li><strong>Volumes don't inherit.</strong> With volumes at <code>/</code> and <code>/music</code>, only the rules of <code>/music</code> count inside <code>/music</code>. That is also how you <a href="#recipe-lock">lock one folder</a>.</li>
       <li><strong>Folders in between are made up.</strong> For <code>/private/alex</code>, a <code>private</code> folder appears that only leads there, and only for people who can use what is inside.</li>
       <li><strong>A volume covers a folder of the same name.</strong> If <code>/srv/share/music</code> exists and you add a volume at <code>/music</code>, people see the volume.</li>
     </ul>
@@ -303,6 +303,28 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
 <span class="k">name</span> = <span class="s">"Alex"</span>
 <span class="k">section</span> = <span class="s">"Family"</span>
 <span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <h3 id="recipe-lock">9. Lock one folder inside a shared one</h3>
+    <p>Everyone in the family uses <code>/share</code>, but its folder <code>Private</code> opens only for <code>alex</code>. Give that folder its own volume at the place where it already is.</p>
+    <pre class="code" aria-label="Recipe 9"><span class="h">[users]</span>
+<span class="k">alex</span> = <span class="s">"change-me-1"</span>
+<span class="k">sam</span> = <span class="s">"change-me-2"</span>
+
+<span class="h">[[volume]]</span>
+<span class="k">url</span> = <span class="s">"/share"</span>
+<span class="k">path</span> = <span class="s">"/share"</span>
+<span class="k">name</span> = <span class="s">"Shared"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>], <span class="k">rw</span> = [<span class="s">"sam"</span>] }
+
+<span class="h">[[volume]]</span>                   <span class="c"># the locked folder: only alex</span>
+<span class="k">url</span> = <span class="s">"/share/Private"</span>
+<span class="k">path</span> = <span class="s">"/share/Private"</span>
+<span class="k">access</span> = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
+    <ul>
+      <li>The folder must exist before you start. Use the same place in <code>url</code> as on disk, below the shared volume's <code>url</code>. If it could still be opened another way, the log says so at the start.</li>
+      <li><code>sam</code> doesn't see it in lists, search, zip downloads or the network drive, and can't open it with its address. A share link to <code>/share</code> leaves it out for everyone.</li>
+      <li>It works at any depth, like <code>/share/Family/Papers</code>. Folders that hold a locked one (here <code>Family</code>) can't be renamed, moved or deleted from the app.</li>
+      <li>To lock it for a few people, list them: <code>all = ["alex", "kim"]</code>.</li>
+    </ul>
 
     <h2 id="mistakes">It doesn't start<a class="anchor" href="#mistakes" aria-label="Link to this section">#</a></h2>
     <p>A mistake in the config stops the server, so a typo can't open a folder to the wrong people. The message names the place. With Docker, read it with <code>docker logs rs-copyparty</code>.</p>
