@@ -1,5 +1,5 @@
 # rs-copyparty: one static binary with the web UI inside, on Alpine.
-# Build: docker build -t rs-copyparty:0.1.0 .
+# Build: docker build -t rs-copyparty:0.1.1 .
 
 FROM node:22-alpine AS web
 WORKDIR /web
