@@ -4,35 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Themes · rs-copyparty docs</title>
-  <meta name="description" content="Black metal, dark and light are built in. Your own theme is a few colours in a TOML file.">
-  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Black metal, graphite, dark and light are built in. Your own theme is a few colours in a TOML file.">
+  <meta name="theme-color" content="#121315">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
-</defs></svg>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../" aria-label="rs-copyparty home"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>rs-copyparty</a>
-    <nav aria-label="Site">
-      <a href="../#features">Features</a>
-      <a href="./" >Docs</a>
-      <a href="config.html" >Config</a>
-      <a href="docker.html" >Docker</a>
-      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
-    </nav>
-  </div>
-</header>
-<main class="wrap docs">
+<div class="w"><header>
+  <a class="brand" href="../" aria-label="rs-copyparty home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11ZM6 16h.01M10 16h.01"/></svg>rs-copyparty</a>
+  <nav class="top" aria-label="Site"><a class="x" href="../#how">How it works</a><a class="x" href="../#run">Install</a><a href="./" aria-current="true">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+</header></div>
+<main class="w docs">
   <nav class="side" aria-label="Docs">
-      <p>Docs</p>
       <a href="index.html">Getting started</a>
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
-      <a href="docker.html">Docker & Portainer</a>
+      <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html" aria-current="page">Themes</a>
       <div class="toc" aria-label="On this page"><a href="#make-one">Make one</a><a href="#colour-names">Colour names</a><a href="#readable-always">Readable, always</a><a href="#the-built-in-themes">The built-in themes</a></div>
@@ -40,7 +28,7 @@
   </nav>
   <article>
     <h1>Themes</h1>
-    <p class="lede">Black metal, dark and light are built in. Your own theme is a few colours in a TOML file.</p>
+    <p class="lede">Black metal, graphite, dark and light are built in. Your own theme is a few colours in a TOML file.</p>
 
     <h2 id="make-one">Make one<a class="anchor" href="#make-one" aria-label="Link to this section">#</a></h2>
     <ol>
@@ -93,19 +81,15 @@
     <h2 id="the-built-in-themes">The built-in themes<a class="anchor" href="#the-built-in-themes" aria-label="Link to this section">#</a></h2>
     <ul>
       <li><strong>Black metal</strong>, the default: pure black, bone-white text, one blood-red accent and an ember logo.</li>
+      <li><strong>Graphite</strong>: soft dark greys and no accent colour. The look of this website and its pictures.</li>
       <li><strong>Dark</strong> and <strong>Light</strong>: calm greys with a blue accent.</li>
       <li><strong>System</strong> follows your device between light and dark.</li>
     </ul>
 
-    <nav class="next" aria-label="Next and previous"><a href="webdav.html"><span>Previous</span>Network drive</a><a href="keys.html" style="text-align:right"><span>Next</span>Keyboard</a></nav>
+    <nav class="next" aria-label="Next and previous"><a href="webdav.html"><span>Previous</span>Network drive</a><a href="keys.html"><span>Next</span>Keyboard</a></nav>
   </article>
 </main>
-<footer>
-  <div class="wrap">
-    <span>rs-copyparty · MIT · inspired by <a href="https://github.com/9001/copyparty">copyparty</a></span>
-    <nav aria-label="Footer"><a href="../">Home</a><a href="./">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
-  </div>
-</footer>
-<script src="../assets/site.js" defer></script>
+<footer><div class="w"><span>MIT licensed. Inspired by <a href="https://github.com/9001/copyparty">copyparty</a>.</span><span>Developed with Claude Code</span></div></footer>
+<script src="../assets/docs.js" defer></script>
 </body>
 </html>

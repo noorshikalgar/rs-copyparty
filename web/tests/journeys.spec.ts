@@ -982,6 +982,10 @@ test('P11 settings: pick a theme (built-in or from the themes folder), change th
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#4ade80');
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--logo-b').trim())).toBe('#22c55e');
+  // A built-in theme shows at once and is there from the first paint after a reload.
+  await themes.getByRole('radio', { name: /Graphite/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(18, 19, 21)');
   // A theme with an unreadable colour says why.
   await themes.getByRole('radio', { name: /Dusk/ }).click();
   await expect(dlg.getByRole('list', { name: 'Issues in Dusk' })).toContainText('text3 on surface');

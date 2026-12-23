@@ -2,6 +2,16 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-23 (new website, graphite theme)
+- Owner chose mockup A (Graphite) of three; pictures of all three in `docs/design/landing/`. B and C are not blended in. Replaces the black/red site.
+- Pitch = access and sharing from your own machine: your folder, any device, everyone can add, each person sees only their part. Not the photo viewer (one line in the short list).
+- `site/`: `site.css` = shared + docs, `landing.css`/`landing.js` = landing only, `docs.js` = docs only. One grey scale, no accent. No carousel, no menu button: phones show Install, Docs, GitHub.
+- The scrolling story runs only on screens from 1000 x 620 without reduced motion; everywhere else each step is words, then picture.
+- Pictures are real app shots in the graphite theme with a household folder (alex, sam, a link visitor).
+- App: Graphite is now a built-in theme (Settings shows three per row). Default stays black metal, and so does the app's own tab icon.
+- Shared-link page on phones: "Download all" no longer spills out of its button, and the folder's name shows.
+- Not tested: a real phone, Safari, Firefox.
+
 ## 2026-12-22 (full-window file viewer)
 - `web/src/viewer/`: `Viewer` = frame, `FileView` picks the view, one lazy component per kind. A view hangs its buttons/keys into the frame via `bar.svelte.ts`.
 - Libraries: Video.js 10 (neutral skin), PDF.js (legacy build for older phones), highlight.js, markdown-it, docx-preview. Image zoom, CSV and zip are ours.

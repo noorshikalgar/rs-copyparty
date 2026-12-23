@@ -3,259 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>rs-copyparty: a file server for your own folders</title>
-  <meta name="description" content="Turn any folder into a calm, fast file server. Browse, upload, share and stream from any browser. One Rust binary, no database, no cloud.">
-  <meta name="theme-color" content="#000000">
-  <meta property="og:title" content="rs-copyparty">
-  <meta property="og:description" content="A file server for your own folders. One Rust binary, no database, no cloud.">
-  <meta property="og:image" content="assets/shots/hero.webp">
+  <title>rs-copyparty: your folders, open in any browser</title>
+  <meta name="description" content="Turn a folder on your own machine into a fast, quiet file server. Everyone at home opens it in a browser and sees only their part. No cloud, no database.">
+  <meta name="theme-color" content="#121315">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://noorshikalgar.github.io/rs-copyparty/">
+  <meta property="og:title" content="rs-copyparty: your folders, open in any browser">
+  <meta property="og:description" content="Turn a folder on your own machine into a fast, quiet file server. Everyone at home opens it in a browser and sees only their part. No cloud, no database.">
+  <meta property="og:image" content="https://noorshikalgar.github.io/rs-copyparty/assets/card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/landing.css">
+  <script>document.documentElement.className = 'js'</script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="ember" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a0a0a"/><stop offset=".5" stop-color="#c4161c"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
-</defs></svg>
-
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./" aria-label="rs-copyparty home">
-      <span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg></span>
-      rs-copyparty
-    </a>
-    <nav aria-label="Site">
-      <a href="#features">Features</a>
-      <a href="#tour">Tour</a>
-      <a href="#config">Config</a>
-      <a href="#credits">Credits</a>
-      <a href="docs/">Docs</a>
-      <a class="gh" href="https://github.com/noorshikalgar/rs-copyparty">GitHub ↗</a>
-    </nav>
-  </div>
-</header>
-
+<div class="w"><header>
+  <a class="brand" href="./" aria-label="rs-copyparty home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11ZM6 16h.01M10 16h.01"/></svg>rs-copyparty</a>
+  <nav class="top" aria-label="Site"><a class="x" href="#how">How it works</a><a href="#run">Install</a><a class="x" href="#credits">Credits</a><a href="docs/">Docs</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a></nav>
+</header></div>
 <main>
-  <div class="hero">
-    <div class="wrap">
-      <span class="eyebrow">Self-hosted file server · Rust</span>
-      <h1>Your files, <em>forged in&nbsp;Rust.</em></h1>
-      <p class="lede">One small program turns any folder into a calm, fast file server. Browse, upload, share and stream from any browser, or map it as a drive. No cloud. No database. Nothing phones home.</p>
-      <div class="ctas">
-        <a class="btn red" href="docs/">Get started</a>
-        <a class="btn" href="docs/docker.html">Run with Docker</a>
-      </div>
-      <div class="cmd" role="group" aria-label="Quick start">
-        <span class="p" aria-hidden="true">$</span>
-        <code id="quick">cargo run --release -- ./my-folder</code>
-        <button class="copy" data-copy="#quick" aria-label="Copy the quick start command">Copy</button>
-      </div>
-      <div class="window" data-rise>
-        <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>localhost:3923/Photos/Winter 2026/</span></div>
-        <img src="assets/shots/hero.webp" width="1440" height="880" alt="rs-copyparty in the black metal theme: a sidebar with pinned folders, a grid of night-time landscape photos, and a details panel showing one photo.">
-      </div>
-      <div class="facts">
-        <div><b>1 binary</b><span>web app built in</span></div>
-        <div><b>0 databases</b><span>state is a few JSON files</span></div>
-        <div><b>~24 MB</b><span>Docker image, without ffmpeg</span></div>
-        <div><b>MIT</b><span>yours to read and change</span></div>
-      </div>
-    </div>
-  </div>
+<div class="w hero"><h1 class="enter">Your folders, open in any browser.</h1><div><p class="enter" style="--i:1">One small program turns a folder on your own machine into a fast, quiet file server. No cloud, no database, nothing phones home.</p><div class="go enter" style="--i:2"><a class="btn" href="#run">Install</a><a class="link" href="docs/">Read the docs</a></div></div></div>
+<div class="w enter" style="--i:3"><picture class="shot"><source media="(max-width:860px)" srcset="assets/shots/phone.webp" width="780" height="1600"><img src="assets/shots/hero.webp" width="2720" height="1700" alt="The app in a browser: a household folder with holidays, house, music, recipes and school, and the details of one picture."></picture></div>
+<!-- The whole point, told once: a folder on a disk, open on every device, filled by everyone, and each person sees only their part. -->
+<section class="scene" id="how" aria-label="How it works"><div class="stage w">
+<div class="step on"><div class="txt"><h2>Start with a folder you already have.</h2><div class="more"><p>One program, one line. Your files stay where they are, exactly as they are. Nothing is imported, and nothing is locked in.</p></div></div>
+<figure><div class="term" role="img" aria-label="A terminal: the folder /srv/share is listed, then rs-copyparty is started on it and answers with its address."><i>$</i> ls /srv/share
+<span>Holidays   House      Music      Recipes
+School     Videos     budget-2027.xlsx
+desktop-picture.jpg   old-laptop.zip
+piano-lesson.m4a      shopping-list.md</span>
 
-  <section id="features">
-    <div class="wrap">
-      <p class="kicker">What it does</p>
-      <h2>Everything a file server needs. Nothing it doesn't.</h2>
-      <p class="sub">A short list of features, each done properly. Use it from the keyboard, the mouse or a phone, and every message says what happened and what to do next.</p>
-      <div class="grid" data-stagger>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
-          <h3>Open almost anything</h3><p>Photos, video, PDF, code and Word files fill the window. Look inside a zip without downloading it.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <h3>Accounts and volumes</h3><p>Users, groups and per-folder permissions in one TOML file. People only ever see what they may open.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-          <h3>Uploads that don't give up</h3><p>Drop files or whole folders. Checked chunk by chunk, resumed after a dropped connection or a server restart, duplicates skipped.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
-          <h3>Share links</h3><p>A link to one file or folder, with an optional password and expiry. Visitors see that, and nothing else.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <h3>Search everything</h3><p><kbd>Ctrl K</kbd> finds any file you can read across every volume, and runs every action too.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-          <h3>A network drive</h3><p>WebDAV at <code>/dav/</code>: Explorer, Finder and Linux file managers, same folders, same permissions.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-          <h3>Trash with undo</h3><p>Deleting moves things to the volume's trash. <kbd>Ctrl Z</kbd> puts them back. Old trash clears itself after 30 days.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <h3>Music keeps playing</h3><p>Play a folder and keep browsing. Media keys, headphone buttons and the lock screen all work.</p></div>
-        <div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg>
-          <h3>Make it yours</h3><p>Black metal, dark and light built in. Drop a small <code>.toml</code> of colours in a folder for your own theme.</p></div>
-      </div>
-    </div>
-  </section>
+<i>$</i> rs-copyparty /srv/share
+<span>volume / → /srv/share
+open http://localhost:3923</span><b class="cur"></b></div></figure></div>
+<div class="step"><div class="txt"><h2>Open it on any device.</h2><div class="more"><p>Laptop, phone or tablet: if it has a browser, it works. Nobody installs an app or signs up with a company.</p></div></div>
+<figure class="two"><img class="win" src="assets/shots/alex.webp" width="1840" height="1208" loading="lazy" decoding="async" alt="The same folder, open in a browser on a laptop."><img class="ph" src="assets/shots/phone.webp" width="780" height="1600" loading="lazy" alt="The same folder on a phone."></figure></div>
+<div class="step"><div class="txt"><h2>Everyone can put things in.</h2><div class="more"><p>Drop in a file or a whole folder. If the connection drops or the laptop sleeps, the upload carries on where it stopped.</p></div></div>
+<figure><picture><source media="(max-width:860px)" srcset="assets/shots/upload-phone.webp" width="780" height="1120"><img class="win" src="assets/shots/upload.webp" width="1840" height="1208" loading="lazy" alt="Holiday pictures and a video on their way into the folder, with progress for each."></picture></figure></div>
+<div class="step"><div class="txt"><h2>Each person sees only their part.</h2><div class="more"><p>One address for all. What you did not share with someone is not greyed out for them. It is simply not there.</p></div></div>
+<figure class="who" data-who="0"><div class="tabs" role="group" aria-label="See the folder as"><button aria-pressed="true">alex</button><button aria-pressed="false">sam</button><button aria-pressed="false">someone with a link</button></div>
+<div class="wins"><picture><source media="(max-width:860px)" srcset="assets/shots/alex-phone.webp" width="780" height="1120"><img class="win" src="assets/shots/alex.webp" width="1840" height="1208" loading="lazy" alt="Alex sees Share, and two private volumes: Backups and Work."></picture><picture><source media="(max-width:860px)" srcset="assets/shots/sam-phone.webp" width="780" height="1120"><img class="win" src="assets/shots/sam.webp" width="1840" height="1208" loading="lazy" alt="Sam sees Share, and nothing else."></picture><picture><source media="(max-width:860px)" srcset="assets/shots/guest-phone.webp" width="780" height="1120"><img class="win" src="assets/shots/guest.webp" width="1840" height="1208" loading="lazy" alt="A visitor with a link sees one album, read-only, until the link ends."></picture></div>
+<figcaption><span>Everything, with Work and Backups that nobody else knows about.</span><span>The family folder. No sign of Work or Backups.</span><span>One album, to look at and download, until tomorrow.</span></figcaption></figure></div>
+</div></section>
+<div class="w say rise"><h2>Send a link. Find anything.</h2><p>For people without an account, and for the file you know is in there somewhere.</p></div>
+<div class="w pair">
+<figure class="rise"><img src="assets/shots/share.webp" width="915" height="670" loading="lazy" alt="The share dialog with a time limit and an optional password."><figcaption><b>Links that end</b>An hour, a day or a month, with a password if you like.</figcaption></figure>
+<figure class="rise" style="--i:1"><img src="assets/shots/search.webp" width="1232" height="527" loading="lazy" alt="The search box listing files and actions for the word lake."><figcaption><b>One box finds it</b>Ctrl K searches every folder you may read, and runs every action.</figcaption></figure></div>
+<section class="w cfg"><div class="rise"><h2>Who sees what is one text file.</h2><p>Name the people, name the folders, say who may do what. A mistake in the file stops the server and says what is wrong, so nothing opens by accident.</p><a class="link" href="docs/config.html">See every setting</a></div>
+<pre class="rise" style="--i:1" tabindex="0" aria-label="Example settings">[users]
+alex = "a-long-password"
+sam  = "another-long-one"
 
-  <section id="config">
-    <div class="wrap split">
-      <div data-reveal>
-        <p class="kicker">Configuration</p>
-        <h2>Who sees what, in one readable file.</h2>
-        <p class="sub" style="margin-bottom:28px">Volumes map a folder on disk to a place in the browser. Access maps <em>what</em> to <em>who</em>, with copyparty-style letters.</p>
-        <ul>
-          <li><span><b>Mistakes stop the server</b> and name the exact line: a typo in a permission file is a security bug.</span></li>
-          <li><span><b>Nested volumes:</b> <code>/private/alex</code> appears inside a folder that only leads there.</span></li>
-          <li><span><b>Dotfiles never leave:</b> <code>.env</code>, <code>.git</code> and the trash are never listed or served.</span></li>
-        </ul>
-        <p style="margin-top:28px"><a href="docs/config.html">Read the config reference →</a></p>
-      </div>
-      <pre class="code" aria-label="Example config"><span class="h">[users]</span>
-<span class="k">alex</span> = <span class="s">"$argon2id$v=19$..."</span>  <span class="c"># --hash-password</span>
-<span class="k">sam</span> = <span class="s">"$argon2id$v=19$..."</span>
+[groups]
+family = ["alex", "sam"]
 
-<span class="h">[groups]</span>
-<span class="k">team</span> = [<span class="s">"alex"</span>, <span class="s">"sam"</span>]
+<i># The family may look and change things.</i>
+[[volume]]
+url    = "/"
+path   = "/srv/share"
+access = { rwmd = ["@family"] }
 
-<span class="h">[[volume]]</span>
-<span class="k">url</span>     = <span class="s">"/"</span>
-<span class="k">path</span>    = <span class="s">"/srv/share"</span>
-<span class="k">access</span>  = { <span class="k">read</span> = [<span class="s">"*"</span>], <span class="k">rw</span> = [<span class="s">"@team"</span>] }
-
-<span class="h">[[volume]]</span>
-<span class="k">url</span>     = <span class="s">"/private/alex"</span>
-<span class="k">path</span>    = <span class="s">"/srv/alex"</span>
-<span class="k">section</span> = <span class="s">"Private"</span>      <span class="c"># sidebar group</span>
-<span class="k">access</span>  = { <span class="k">all</span> = [<span class="s">"alex"</span>] }</pre>
-    </div>
-  </section>
-
-  <section id="tour">
-    <div class="wrap">
-      <div data-reveal>
-        <p class="kicker">A closer look</p>
-        <h2>Quiet by default. Sharp where it counts.</h2>
-      </div>
-      <div class="car" data-reveal>
-        <div class="track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Screens from rs-copyparty">
-          <figure class="slide" aria-label="1 of 5"><img src="assets/shots/search.webp" width="2880" height="1760" alt="The search box over the app, listing photos that match the word moon."></figure>
-          <figure class="slide" aria-label="2 of 5"><img src="assets/shots/share.webp" width="2880" height="1760" loading="lazy" alt="The share dialog: expiry choices and an optional password."></figure>
-          <figure class="slide" aria-label="3 of 5"><img src="assets/shots/settings.webp" width="2880" height="1760" loading="lazy" alt="Settings with theme cards and view options."></figure>
-          <figure class="slide" aria-label="4 of 5"><img src="assets/shots/player.webp" width="2880" height="1760" loading="lazy" alt="The music folder with the audio player at the bottom."></figure>
-          <figure class="slide" aria-label="5 of 5"><img src="assets/shots/list.webp" width="2880" height="1760" loading="lazy" alt="The home folder in list view with the details panel."></figure>
-        </div>
-        <div class="car-bar">
-          <div class="caps" aria-live="polite">
-            <div class="cap"><h3>One box for everything</h3><p><kbd>Ctrl K</kbd> finds files in every volume you can read, and runs every action.</p></div>
-            <div class="cap" hidden><h3>Share a link</h3><p>Expires in an hour, a day, a week or never. Password optional. Visitors see only that.</p></div>
-            <div class="cap" hidden><h3>Settings that apply as you click</h3><p>Themes with live previews, view options in one column. No Save button.</p></div>
-            <div class="cap" hidden><h3>Music while you work</h3><p>Keeps playing as you move between folders. Works with media keys and lock-screen controls.</p></div>
-            <div class="cap" hidden><h3>Details at a glance</h3><p>Select anything to see its size, date and place, with download and link one click away.</p></div>
-          </div>
-          <div class="ctl">
-            <button class="arrow" data-dir="-1" aria-label="Previous screen">&larr;</button>
-            <div class="dots" role="tablist" aria-label="Choose a screen">
-              <button role="tab" aria-selected="true" aria-label="Search"></button><button role="tab" aria-selected="false" aria-label="Share"></button><button role="tab" aria-selected="false" aria-label="Settings"></button><button role="tab" aria-selected="false" aria-label="Music"></button><button role="tab" aria-selected="false" aria-label="Details"></button>
-            </div>
-            <button class="arrow" data-dir="1" aria-label="Next screen">&rarr;</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap split flip">
-      <div class="phone" data-reveal role="img" aria-label="rs-copyparty on a phone: a grid of night landscape photos.">
-        <div class="screen">
-          <span class="island"></span>
-          <div class="status"><span>9:41</span><span class="si"><svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg><svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><path d="M23 4v4c.8-.3 1.3-1.1 1.3-2S23.8 4.3 23 4z" fill="currentColor" opacity=".4"/></svg></span></div>
-          <img src="assets/shots/mobile.webp" width="780" height="1688" loading="lazy" alt="">
-          <span class="home"></span>
-        </div>
-      </div>
-      <div data-reveal>
-        <p class="kicker">Anywhere</p>
-        <h2>On the phone, in Finder, in a script.</h2>
-        <ul>
-          <li><span><b>Phones:</b> the same app, sized for thumbs. Upload straight from the camera roll.</span></li>
-          <li><span><b>Drives:</b> <code>/dav/</code> maps into Explorer, Finder and GNOME Files.</span></li>
-          <li><span><b>Scripts:</b> plain HTTP. <code>curl -u alex:pw http://host:3923/notes.md</code></span></li>
-          <li><span><b>Docker / Portainer:</b> one image, two folders, one port.</span></li>
-        </ul>
-        <pre class="code" style="margin-top:28px"><span class="k">services</span>:
-  <span class="k">rs-copyparty</span>:
-    <span class="k">image</span>: <span class="s">ghcr.io/noorshikalgar/rs-copyparty</span>
-    <span class="k">ports</span>: [<span class="s">"3923:3923"</span>]
-    <span class="k">volumes</span>:
-      - <span class="s">/srv/share:/data</span>
-      - <span class="s">/srv/rs-copyparty:/config</span></pre>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap split">
-      <div data-reveal>
-        <p class="kicker">Themes</p>
-        <h2>Black by default. Any colour you like.</h2>
-        <p class="sub" style="margin-bottom:28px">A theme is a few colours in a TOML file. Drop it in the <code>themes</code> folder, reload, pick it in Settings. Colours that would make text hard to read are refused, and Settings says why.</p>
-        <p><a href="docs/themes.html">Make a theme →</a></p>
-      </div>
-      <pre class="code" aria-label="Example theme file"><span class="c"># themes/ember.toml</span>
-<span class="k">name</span> = <span class="s">"Ember"</span>
-<span class="k">base</span> = <span class="s">"dark"</span>
-<span class="k">logo</span> = [<span class="s">"#7a0a0a"</span>, <span class="s">"#c4161c"</span>, <span class="s">"#ff5a1f"</span>]
-
-<span class="h">[colors]</span>
-<span class="k">bg</span>      = <span class="s">"#050303"</span>
-<span class="k">surface</span> = <span class="s">"#0b0706"</span>
-<span class="k">text</span>    = <span class="s">"#f1e6d8"</span>
-<span class="k">accent</span>  = <span class="s">"#ff5a1f"</span></pre>
-    </div>
-  </section>
-
-  <section id="credits" class="credits">
-    <div class="wrap">
-      <div data-reveal>
-        <p class="kicker">Credits</p>
-        <h2>Standing on the shoulders of others.</h2>
-        <p class="sub">rs-copyparty is a small, original program. It would not exist without the work below.</p>
-      </div>
-      <div class="cred" data-reveal>
-        <a class="muse" href="https://github.com/9001/copyparty">
-          <span class="tag">The inspiration</span>
-          <b>copyparty</b>
-          <span class="by">by 9001 &middot; Python &middot; MIT</span>
-          <span class="what">A remarkably capable file server in one Python file. rs-copyparty borrows its ideas, not its code: the <code>rwmd</code> permission letters, resumable up2k-style uploads, and the &ldquo;one program, any folder&rdquo; spirit. Need every feature today? Use copyparty.</span>
-          <span class="go">Visit copyparty &nearr;</span>
-        </a>
-        <div class="built">
-          <span class="tag">Built with</span>
-          <ul>
-            <li><span class="nm"><a href="https://www.rust-lang.org">Rust</a></span><span>language</span></li>
-            <li><span class="nm"><a href="https://github.com/tokio-rs/axum">axum</a> + <a href="https://tokio.rs">tokio</a></span><span>web server</span></li>
-            <li><span class="nm"><a href="https://github.com/messense/dav-server-rs">dav-server</a></span><span>network drive</span></li>
-            <li><span class="nm"><a href="https://github.com/image-rs/image">image</a> + <a href="https://ffmpeg.org">ffmpeg</a></span><span>thumbnails</span></li>
-            <li><span class="nm"><a href="https://github.com/BLAKE3-team/BLAKE3">BLAKE3</a> + <a href="https://github.com/P-H-C/phc-winner-argon2">Argon2</a></span><span>hashing</span></li>
-            <li><span class="nm"><a href="https://svelte.dev">Svelte</a> + <a href="https://vite.dev">Vite</a></span><span>web app</span></li>
-            <li><span class="nm"><a href="https://videojs.org">Video.js</a> + <a href="https://mozilla.github.io/pdf.js/">PDF.js</a></span><span>video and PDF</span></li>
-            <li><span class="nm"><a href="https://highlightjs.org">highlight.js</a> + <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> + <a href="https://github.com/VolodymyrBaydalka/docxjs">docx-preview</a></span><span>code, Markdown, Word</span></li>
-            <li><span class="nm"><a href="https://lucide.dev">Lucide</a></span><span>icons</span></li>
-            <li><span class="nm"><a href="https://rsms.me/inter/">Inter</a></span><span>typeface</span></li>
-          </ul>
-        </div>
-      </div>
-      <div class="ctas end" data-reveal>
-        <a class="btn red" href="docs/">Read the docs</a>
-        <a class="btn" href="https://github.com/noorshikalgar/rs-copyparty">Star on GitHub &nearr;</a>
-      </div>
-    </div>
-  </section>
+<i># Only alex even knows this one exists.</i>
+[[volume]]
+url    = "/private"
+path   = "/srv/alex"
+access = { all = ["alex"] }</pre></section>
+<div class="w say rise"><h2>The rest, in short.</h2></div>
+<dl class="w">
+<div class="rise" style="--i:0"><dt>Viewer</dt><dd>Photos, video, PDF, Word and code open in the browser. You can even look inside a zip.</dd></div>
+<div class="rise" style="--i:1"><dt>Trash</dt><dd>Deleting is never final. Ctrl Z puts it back, for 30 days.</dd></div>
+<div class="rise" style="--i:0"><dt>Network drive</dt><dd>The same folders in Explorer, Finder or any WebDAV app.</dd></div>
+<div class="rise" style="--i:1"><dt>Music</dt><dd>Keeps playing while you move between folders.</dd></div>
+<div class="rise" style="--i:0"><dt>Keyboard</dt><dd>Most actions have a key. Hover a button to see it.</dd></div>
+<div class="rise" style="--i:1"><dt>Themes</dt><dd>Four built in, or your own in a few lines.</dd></div>
+</dl>
+<section class="w thanks" id="credits"><div class="rise"><h2>Inspired by copyparty.</h2><p>copyparty, by 9001, is a remarkably capable file server in a single Python file. rs-copyparty borrows its ideas, not its code: the permission letters, uploads that resume, and one program for any folder.</p><p>It is not a fork and not affiliated. If you need every feature today, use copyparty.</p><a class="link" href="https://github.com/9001/copyparty">Visit copyparty on GitHub</a></div>
+<div class="rise" style="--i:1"><h3>Built with</h3><ul><li><span><a href="https://www.rust-lang.org">Rust</a></span><span>language</span></li>
+  <li><span><a href="https://github.com/tokio-rs/axum">axum</a>, <a href="https://tokio.rs">tokio</a></span><span>web server</span></li>
+  <li><span><a href="https://github.com/messense/dav-server-rs">dav-server</a></span><span>network drive</span></li>
+  <li><span><a href="https://github.com/image-rs/image">image</a>, <a href="https://ffmpeg.org">ffmpeg</a></span><span>thumbnails</span></li>
+  <li><span><a href="https://github.com/BLAKE3-team/BLAKE3">BLAKE3</a>, <a href="https://github.com/P-H-C/phc-winner-argon2">Argon2</a></span><span>hashing</span></li>
+  <li><span><a href="https://svelte.dev">Svelte</a>, <a href="https://vite.dev">Vite</a></span><span>web app</span></li>
+  <li><span><a href="https://videojs.org">Video.js</a>, <a href="https://mozilla.github.io/pdf.js/">PDF.js</a></span><span>video and PDF</span></li>
+  <li><span><a href="https://highlightjs.org">highlight.js</a>, <a href="https://github.com/markdown-it/markdown-it">markdown-it</a>, <a href="https://github.com/VolodymyrBaydalka/docxjs">docx-preview</a></span><span>code, Markdown, Word</span></li>
+  <li><span><a href="https://lucide.dev">Lucide</a>, <a href="https://rsms.me/inter/">Inter</a>, <a href="https://commitmono.com">Commit Mono</a></span><span>icons, typefaces</span></li></ul></div></section>
+<div class="w run rise" id="run"><h2>One line to try it.</h2><div class="cmd"><code>docker run --rm -p 3923:3923 -v /srv/share:/data:ro ghcr.io/noorshikalgar/rs-copyparty</code><button data-copy="docker run --rm -p 3923:3923 -v /srv/share:/data:ro ghcr.io/noorshikalgar/rs-copyparty" aria-label="Copy the command"><span>Copy</span><span class="ok" aria-hidden="true">Copied</span></button></div></div>
 </main>
-
-<footer>
-  <div class="wrap">
-    <span>rs-copyparty · MIT licensed · not affiliated with copyparty · developed with <a href="https://claude.com/claude-code">Claude Code</a></span>
-    <nav aria-label="Footer">
-      <a href="docs/">Docs</a><a href="docs/config.html">Config</a><a href="docs/docker.html">Docker</a><a href="https://github.com/noorshikalgar/rs-copyparty">GitHub</a>
-    </nav>
-  </div>
-</footer>
-<script src="assets/site.js" defer></script>
+<footer><div class="w"><span>MIT licensed. Written in Rust.</span><span>Developed with Claude Code</span></div></footer>
+<script src="assets/landing.js"></script>
 </body>
 </html>

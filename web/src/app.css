@@ -34,6 +34,21 @@
   color-scheme: light;
 }
 
+/* Graphite: soft dark greys and no accent colour, so pictures and status colours are the only colour on screen.
+   The website's look. Contrast checked: text3 #979998 on --sel = 5.2:1. */
+:root[data-theme='graphite'] {
+  --bg: #121315; --surface: #17181a; --raise: #1d1e21; --hover: #212326; --sel: #26282b;
+  --line: #26282b; --line2: #34373b;
+  --text: #e6e6e2; --text2: #b2b4b3; --text3: #979998;
+  --accent: #deded8; --accent-soft: rgba(222, 222, 216, 0.16); --on-accent: #121315;
+  --ok: #4cc38a; --warn: #e9b44c; --danger: #f07563;
+  --folder-fill: #2a2d30; --folder-line: #a9adae;
+  --scrim: rgba(8, 9, 10, 0.66);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --logo-a: #8f918f; --logo-b: #c9c9c4; --logo-c: #eeeeea; --logo-tile: #1d1e21; --logo-edge: #34373b;
+  color-scheme: dark;
+}
+
 /* Black metal: pure black, bone-white text, one blood-red accent. Cold and quiet; red only where it means something.
    Contrast checked: text3 #8f887a on #050505 = 5.6:1, on --sel = 5.0:1; accent #e63946 on black = 5.1:1. */
 :root[data-theme='black'] {

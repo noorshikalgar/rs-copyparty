@@ -4,14 +4,14 @@
 
 # rs-copyparty
 
-**Your files, forged in Rust.**<br>
-One small program turns any folder into a calm, fast file server.<br>
-Browse, upload, share and stream from any browser, or map it as a drive.
+**Your folders, open in any browser.**<br>
+One small program turns a folder on your own machine into a fast, quiet file server.<br>
+Everyone can put things in, and each person sees only their part.
 
 [![Image](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/docker.yml/badge.svg)](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/docker.yml)
 [![Site](https://github.com/noorshikalgar/rs-copyparty/actions/workflows/pages.yml/badge.svg)](https://noorshikalgar.github.io/rs-copyparty/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-c4161c)](LICENSE)
-![Rust](https://img.shields.io/badge/rust-stable-ff5a1f?logo=rust&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8f918f)](LICENSE)
+![Rust](https://img.shields.io/badge/rust-stable-8f918f?logo=rust&logoColor=white)
 
 [**Website**](https://noorshikalgar.github.io/rs-copyparty/) ·
 [**Docs**](https://noorshikalgar.github.io/rs-copyparty/docs/) ·
@@ -20,7 +20,7 @@ Browse, upload, share and stream from any browser, or map it as a drive.
 
 <br>
 
-<img src="site/assets/shots/hero.webp" width="900" alt="rs-copyparty in the black metal theme: a photo grid of night landscapes with the details panel open.">
+<img src="site/assets/shots/hero.webp" width="900" alt="rs-copyparty in the graphite theme: a household folder with holidays, house, music, recipes and school.">
 
 </div>
 
@@ -56,8 +56,8 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 | 🔎 **Search** | Every file you can read, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
 | 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |
 | 💽 **Network drive** | WebDAV at `/dav/` for Explorer, Finder and Linux file managers |
-| 🎨 **Themes** | Black metal, dark, light, or your own from a small `.toml` file |
-| ⌨️ **Keyboard first** | Every action has a key, and it works on phones too |
+| 🎨 **Themes** | Black metal, graphite, dark, light, or your own from a small `.toml` file |
+| ⌨️ **Keyboard first** | Most actions have a key, and it works on phones too |
 
 No database, no cloud, nothing phones home. Dotfiles (`.env`, `.git`, `.trash`, …) are never served or listed.
 Deleted items stay in each volume's `.trash` for 30 days.

@@ -24,6 +24,7 @@
   // Preview colours of the built-ins (from app.css): bg, surface, text, dim text, accent, logo from, logo to.
   const PV: Record<string, string[]> = {
     black: ['#000000', '#050505', '#ebe5d6', '#8f887a', '#e63946', '#7a0a0a', '#ff5a1f'],
+    graphite: ['#121315', '#17181a', '#e6e6e2', '#979998', '#deded8', '#8f918f', '#eeeeea'],
     dark: ['#0e0f11', '#141518', '#ececee', '#979aa2', '#5d9bff', '#1e3a8a', '#7dd3fc'],
     light: ['#efefec', '#ffffff', '#18191c', '#5f626a', '#2563d9', '#1d4ed8', '#0ea5e9'],
   };
@@ -240,7 +241,7 @@
   .ext { font-size: 13px; color: var(--text2); text-decoration: none; padding: 4px 8px; border-radius: var(--r1); }
   .ext:hover { color: var(--text); background: var(--hover); }
   /* ----- themes ----- */
-  .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+  .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
   .th { position: relative; display: grid; grid-template-rows: auto auto auto; align-content: start; gap: 2px; padding: 6px 6px 10px; border-radius: var(--r3); border: 1px solid var(--line2); text-align: left; transition: border-color 0.12s; }
   .th:hover { border-color: var(--text3); }
   .th[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
