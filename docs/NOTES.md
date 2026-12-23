@@ -4,9 +4,8 @@ Decisions and findings, newest first. Keep it short.
 
 ## 2026-12-23 (log: intro and clean lines)
 - `src/log.rs`: intro, then `date time  LEVEL  message  key=value`. Printed only once the port is ours, so a failed start shows just the error.
-- Intro: owner's pick of the mockups is the name on top (figlet, font Slant) and the app logo beside the info (chafa). Both are stored as text, no tool runs at start.
-- Two logos: braille on a terminal; half blocks in `docker logs` and files, because browser fonts without braille put the info lines out of line.
-- A narrow terminal gets no logo, a very narrow one just the name in plain text.
+- Intro: the name in big letters (figlet, font Slant, stored as text), then version, addresses, volumes, config. A narrow terminal gets the name in plain text.
+- No logo in the log: tried in dots and in blocks, the owner found it ugly. Keep it simple.
 - Own formatter: local time, no module names, no `Some(…)`, no Windows path prefix. Use `log::path`, `log::who`, `log::short`, `log::until` in log calls.
 - Control characters in values are escaped: a file name with a line break or colour code can't fake a line.
 - A share's id is its link, so only the first 4 characters are logged. Before this the whole link was in the log.

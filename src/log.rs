@@ -1,4 +1,4 @@
-//! What the server prints: a short intro (logo, version, what is served where), then one line per event:
+//! What the server prints: a short intro (name, version, what is served where), then one line per event:
 //!
 //! ```text
 //! 2026-12-23 14:30:05  INFO  uploaded  user=alex file="/data/Holiday photo.jpg"
@@ -8,7 +8,6 @@
 
 use std::{
     fmt::{self, Write as _},
-    io::IsTerminal,
     net::{IpAddr, SocketAddr, UdpSocket},
     path::Path,
 };
@@ -165,27 +164,6 @@ pub fn init(color: bool) {
 
 // ---------- intro ----------
 
-/// The app's logo, made from its SVG with `chafa -f symbols -c none --symbols braille --stretch --size 14x6`.
-const LOGO: [&str; 6] = [
-    "⠀⠀⣴⡿⠿⠿⠿⠿⠿⠿⢿⣦⠀⠀",
-    "⠀⣼⡿⠁⠀⠀⠀⠀⠀⠀⠈⢿⣧⠀",
-    "⣼⣿⣁⣀⣀⣀⣀⣀⣀⣀⣀⣈⣿⣧",
-    "⣿⡟⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⢻⣿",
-    "⣿⡇⠸⠿⠀⠿⠇⠀⠀⠀⠀⠀⢸⣿",
-    "⢿⣷⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣾⡿",
-];
-
-/// The same logo from half blocks, for `docker logs` and files. Those are often read in a browser (Portainer), where a font
-/// without braille borrows it from another font, with another width, and everything beside the logo goes crooked.
-const LOGO_BLOCKS: [&str; 6] = [
-    "  ▄█▀▀▀▀▀▀█▄  ",
-    " ▐█        █▌ ",
-    "▐█▄▄▄▄▄▄▄▄▄▄█▌",
-    "█▀▀▀▀▀▀▀▀▀▀▀▀█",
-    "█▌ ▀ ▀      ▐█",
-    "▀█▄▄▄▄▄▄▄▄▄▄█▀",
-];
-
 /// Made with `figlet -f slant rs-copyparty`.
 const TITLE: [&str; 6] = [
     r"                                                            __",
@@ -255,14 +233,13 @@ pub struct Intro<'a> {
     pub at: SocketAddr,
 }
 
-/// Logo, name, version, and what is served where.
+/// Name, version, and what is served where.
 pub fn intro(i: &Intro, color: bool) -> String {
     render(
         i,
         color,
         lan_ip(),
         in_container(),
-        std::io::stdout().is_terminal(),
         terminal_size::terminal_size().map(|(w, _)| w.0),
     )
 }
@@ -272,7 +249,6 @@ fn render(
     color: bool,
     lan: Option<IpAddr>,
     container: bool,
-    terminal: bool,
     columns: Option<u16>,
 ) -> String {
     let (bold, dim, off) = if color {
@@ -302,7 +278,7 @@ fn render(
         None => rows.push((
             "Config",
             "none".into(),
-            "one folder, anyone can view, nobody can change it".into(),
+            "anyone can view, nobody can change".into(),
         )),
     }
     // One column for the values, but a very long one doesn't push all others away.
@@ -313,22 +289,17 @@ fn render(
         .filter(|n| *n <= 36)
         .max()
         .unwrap_or(0);
-    let info: Vec<(usize, String)> = rows
-        .iter()
-        .map(|(label, value, note)| {
-            let (value, note) = (clean(value), clean(note));
-            let gap = " ".repeat(w.saturating_sub(wide(&value)));
-            if note.is_empty() {
-                let l = format!("{dim}{label:<8}{off}  {value}");
-                (10 + wide(&value), l)
-            } else {
-                let l = format!("{dim}{label:<8}{off}  {value}{gap}   {dim}{note}{off}");
-                (10 + wide(&value) + gap.len() + 3 + wide(&note), l)
-            }
-        })
-        .collect();
+    let info = rows.iter().map(|(label, value, note)| {
+        let (value, note) = (clean(value), clean(note));
+        let gap = " ".repeat(w.saturating_sub(wide(&value)));
+        if note.is_empty() {
+            format!("{dim}{label:<8}{off}  {value}")
+        } else {
+            format!("{dim}{label:<8}{off}  {value}{gap}   {dim}{note}{off}")
+        }
+    });
 
-    // A line that wraps breaks the picture, so a narrow terminal gets less of it.
+    // The big name turns into noise when it wraps, so a narrow terminal gets it in plain text.
     let fits = |n: usize| columns.is_none_or(|c| n <= c as usize);
     // Fades from top to bottom, with styles that show on dark and light terminals.
     let fade = |n: usize, l: &str| match n {
@@ -345,16 +316,8 @@ fn render(
         let _ = writeln!(out, "  {bold}rs-copyparty{off}");
     }
     out.push('\n');
-    let art = if terminal { LOGO } else { LOGO_BLOCKS };
-    let logo = fits(20 + info.iter().map(|r| r.0).max().unwrap_or(0));
-    for n in 0..info.len().max(if logo { art.len() } else { 0 }) {
-        let side = match art.get(n) {
-            _ if !logo => String::new(),
-            Some(l) => fade(n, l) + "    ",
-            None => " ".repeat(18),
-        };
-        let text = info.get(n).map_or("", |r| r.1.as_str());
-        let _ = writeln!(out, "  {}", format!("{side}{text}").trim_end());
+    for l in info {
+        let _ = writeln!(out, "  {l}");
     }
     out
 }
@@ -461,13 +424,13 @@ mod tests {
             at: "0.0.0.0:3923".parse().unwrap(),
         };
         let lan = Some("192.168.1.20".parse().unwrap());
-        let t = render(&i, false, lan, false, true, None);
+        let t = render(&i, false, lan, false, None);
         assert!(!t.contains('\x1b'), "plain text: {t}");
         assert!(
             t.contains(&format!("Version   {}", env!("CARGO_PKG_VERSION"))),
             "{t}"
         );
-        assert!(t.contains(LOGO[0]) && t.contains(TITLE[2]));
+        assert!(t.contains(TITLE[2]));
         assert!(t.contains("http://localhost:3923") && t.contains("http://192.168.1.20:3923"));
         assert!(t.contains("1 user\n"));
         let public: Vec<_> = t.lines().filter(|l| l.contains("no sign-in")).collect();
@@ -475,23 +438,12 @@ mod tests {
         assert!(!public[0].contains("/share/Private"));
         assert!(t.lines().all(|l| l == l.trim_end()), "no trailing spaces");
 
-        let t = render(&i, false, lan, true, true, None);
+        let t = render(&i, false, lan, true, None);
         assert!(t.contains("port 3923 in the container") && !t.contains("localhost"));
-        let t = render(&i, false, lan, true, false, None);
-        assert!(t.contains(LOGO_BLOCKS[0]) && !t.contains(LOGO[0]), "{t}");
-        let shown = |c| render(&i, false, lan, true, true, Some(c));
-        for c in [71, 72, 100, 500] {
-            let t = shown(c);
-            assert_eq!(t.contains(TITLE[2]), c >= 71, "title at {c}: {t}");
-            let longest = t.lines().map(|l| l.chars().count()).max().unwrap();
-            assert!(
-                !t.contains(LOGO[0]) || longest <= c as usize,
-                "logo at {c}: {t}"
-            );
-        }
-        assert!(!shown(40).contains(TITLE[2]) && shown(40).contains("rs-copyparty\n"));
-        assert!(shown(500).contains(LOGO[0]) && !shown(60).contains(LOGO[0]));
+        let shown = |c| render(&i, false, lan, true, Some(c));
+        assert!(shown(71).contains(TITLE[2]));
+        assert!(!shown(70).contains(TITLE[2]) && shown(70).contains("rs-copyparty\n"));
         i.at = "127.0.0.1:80".parse().unwrap();
-        assert!(render(&i, false, lan, false, true, None).contains("only on this computer"));
+        assert!(render(&i, false, lan, false, None).contains("only on this computer"));
     }
 }
