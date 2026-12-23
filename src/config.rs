@@ -86,6 +86,8 @@ pub struct Settings {
     pub auth: AuthConfig,
     /// Where state files (shares.json) live; None = memory only.
     pub state: Option<PathBuf>,
+    /// Things in the config worth a second look. Not mistakes: the server starts.
+    pub warnings: Vec<String>,
 }
 
 fn display_name(root: &Path) -> String {
@@ -121,6 +123,7 @@ pub fn quick(path: &Path) -> anyhow::Result<Settings> {
         groups: Groups::new(),
         auth: AuthConfig::default(),
         state: None,
+        warnings: Vec::new(),
     })
 }
 
@@ -155,12 +158,18 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
         .iter()
         .map(|(k, v)| (k.clone(), Secret::from_config(v)))
         .collect();
-    for (name, secret) in &users {
-        if matches!(secret, Secret::Plain(_)) {
-            tracing::warn!(
-                "user {name} has a plain-text password; `rs-copyparty --hash-password` makes a hash"
-            );
-        }
+    let mut warnings = Vec::new();
+    let mut plain: Vec<_> = users
+        .iter()
+        .filter(|(_, s)| matches!(s, Secret::Plain(_)))
+        .map(|(n, _)| n.as_str())
+        .collect();
+    plain.sort();
+    if !plain.is_empty() {
+        warnings.push(format!(
+            "plain-text passwords in the config: {}. `rs-copyparty --hash-password` makes a hash to use instead",
+            plain.join(", ")
+        ));
     }
     let known_users = || {
         let mut v: Vec<_> = users.keys().cloned().collect();
@@ -235,7 +244,9 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
             grants.push(Grant { perms, who: parsed });
         }
         if grants.is_empty() {
-            tracing::warn!("{label} has no access rules, so nobody can open it");
+            warnings.push(format!(
+                "{label} has no access rules, so nobody can open it"
+            ));
         }
         volumes.push(Volume {
             name: v.name.clone().unwrap_or_else(|| {
@@ -270,9 +281,9 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
 
     let vfs = Vfs::new(volumes);
     for (url, other, outer) in vfs.also_reached() {
-        tracing::warn!(
+        warnings.push(format!(
             "the folder of volume /{url} can also be opened as /{other}, with the access rules of volume /{outer}. To lock it, use url = \"/{other}\""
-        );
+        ));
     }
 
     let d = AuthConfig::default();
@@ -298,6 +309,7 @@ pub fn parse(text: &str, base: &Path) -> anyhow::Result<Settings> {
             proxies,
         },
         state: None,
+        warnings,
     })
 }
 

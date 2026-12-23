@@ -196,7 +196,7 @@ fn move_across_then(
     if look(&hidden).ok().as_ref() != Some(&before) {
         // Put it back first: only then is it safe to drop the copy.
         std::fs::rename(&hidden, from).inspect_err(|e| {
-            tracing::error!(original = %hidden.display(), copy = %dest.display(), error = %e, "changed while moving, and the original can't be put back: both are kept")
+            tracing::error!(original = %crate::log::path(&hidden), copy = %crate::log::path(&dest), error = %e, "changed while moving, and the original can't be put back: both are kept")
         })?;
         let _ = remove(&dest);
         return Err(ApiError::BadRequest(format!(
@@ -204,7 +204,7 @@ fn move_across_then(
         )));
     }
     if let Err(e) = remove(&hidden) {
-        tracing::warn!(path = %hidden.display(), error = %e, "moved, but the hidden original can't be removed yet; trying again later");
+        tracing::warn!(path = %crate::log::path(&hidden), error = %e, "moved, but the hidden original can't be removed yet; trying again later");
         // Under this name the janitor keeps trying.
         let _ = std::fs::rename(&hidden, from.with_file_name(&part));
     }

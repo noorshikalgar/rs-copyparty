@@ -11,6 +11,7 @@ services:
     environment:
       # Remove this line to share /data read-only with everyone (no accounts).
       RCP_CONFIG: /config/rs-copyparty.toml
+      # TZ: Europe/Berlin        # your time zone, for the times in the log
       # RUST_LOG: info
     volumes:
       - /srv/share:/data            # the folder to share (change the left side)

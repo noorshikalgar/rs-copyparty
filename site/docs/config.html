@@ -328,7 +328,8 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
 
     <h2 id="mistakes">It doesn't start<a class="anchor" href="#mistakes" aria-label="Link to this section">#</a></h2>
     <p>A mistake in the config stops the server, so a typo can't open a folder to the wrong people. The message names the place. With Docker, read it with <code>docker logs rs-copyparty</code>.</p>
-    <pre class="code" aria-label="Error">Error: config /config/rs-copyparty.toml
+    <pre class="code" aria-label="Error">rs-copyparty 0.1.1 can't start.
+Error: config /config/rs-copyparty.toml
 
 Caused by:
     [[volume]] url "/music" access read: "nora" is not a user (users: alex, sam). Use "*" for everyone.</pre>

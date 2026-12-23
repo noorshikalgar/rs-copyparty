@@ -2,6 +2,18 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-23 (log: intro and clean lines)
+- `src/log.rs`: intro, then `date time  LEVEL  message  key=value`. Printed only once the port is ours, so a failed start shows just the error.
+- Intro: owner's pick of the mockups is the name on top (figlet, font Slant) and the app logo beside the info (chafa). Both are stored as text, no tool runs at start.
+- Two logos: braille on a terminal; half blocks in `docker logs` and files, because browser fonts without braille put the info lines out of line.
+- A narrow terminal gets no logo, a very narrow one just the name in plain text.
+- Own formatter: local time, no module names, no `Some(…)`, no Windows path prefix. Use `log::path`, `log::who`, `log::short`, `log::until` in log calls.
+- Control characters in values are escaped: a file name with a line break or colour code can't fake a line.
+- A share's id is its link, so only the first 4 characters are logged. Before this the whole link was in the log.
+- Colours only on a terminal. The intro ignores `RUST_LOG`; config warnings are collected in `Settings::warnings` and shown after it.
+- The server ignored Docker's stop signal and was killed. Now it stops at once, or after 2 s when downloads are open.
+- Image: `tzdata` for `TZ`, build arg `RCP_BUILD` = commit.
+
 ## 2026-12-23 (locked folders: security fix)
 - Lock one folder = give it its own `[[volume]]` at the place where it already is. Asked by the owner; testing it found four ways around it, all in 0.1.0:
   a zip of the parent naming the folder (`/api/zip?dir=media&n=Private`, enough with `read`); renaming a parent folder over WebDAV (needs `move`);

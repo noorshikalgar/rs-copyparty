@@ -90,7 +90,7 @@ pub fn start(roots: Vec<std::path::PathBuf>) {
                 for r in &roots {
                     let (t, p) = sweep(r, now_ms());
                     if t + p > 0 {
-                        tracing::info!(volume = %r.display(), trash = t, parts = p, "cleaned up old trash and unfinished uploads");
+                        tracing::info!(volume = %crate::log::path(r), trash = t, parts = p, "cleaned up old trash and unfinished uploads");
                     }
                 }
                 std::thread::sleep(Duration::from_secs(6 * 3600));

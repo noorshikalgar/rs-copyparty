@@ -72,7 +72,7 @@ impl Default for Thumbs {
         let dir = match std::fs::create_dir_all(&dir) {
             Ok(()) => Some(dir),
             Err(e) => {
-                tracing::warn!(dir = %dir.display(), error = %e, "thumbnail cache off: folder can't be made");
+                tracing::warn!(dir = %crate::log::path(&dir), error = %e, "thumbnail cache off: folder can't be made");
                 None
             }
         };
@@ -161,7 +161,7 @@ pub async fn thumb(
     let size = q.s;
     if let Some(ff) = ff {
         let out = ffmpeg_frame(&ff, &abs, size).await.map_err(|e| {
-            tracing::debug!(file = %abs.display(), error = %e, "no video thumbnail");
+            tracing::debug!(file = %crate::log::path(&abs), error = %e, "no video thumbnail");
             ApiError::BadRequest("No picture could be taken from this file.".into())
         })?;
         if let Some(c) = cached {
@@ -175,7 +175,7 @@ pub async fn thumb(
     }
     let bytes = blocking(move || {
         let out = make(&abs, size).map_err(|e| {
-            tracing::debug!(file = %abs.display(), error = %e, "no thumbnail");
+            tracing::debug!(file = %crate::log::path(&abs), error = %e, "no thumbnail");
             ApiError::BadRequest("This image can’t be read.".into())
         })?;
         if let Some(c) = cached {

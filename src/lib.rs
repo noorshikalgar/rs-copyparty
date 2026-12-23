@@ -7,6 +7,7 @@ pub mod config;
 mod dav;
 pub mod error;
 mod janitor;
+pub mod log;
 pub(crate) mod ops;
 pub mod paths;
 pub mod proxy;

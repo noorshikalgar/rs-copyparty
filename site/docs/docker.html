@@ -21,7 +21,7 @@
       <a href="guide.html">Using it</a>
       <a href="config.html">Configuration</a>
       <a href="docker.html" aria-current="page">Docker &amp; Portainer</a>
-      <div class="toc" aria-label="On this page"><a href="#pull-the-image">Pull the image</a><a href="#run">Run</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#three-kinds-of-users">Three kinds of users</a><a href="#files-on-disk">Files on disk</a><a href="#openmediavault">OpenMediaVault and other NAS</a><a href="#read-only-mounts">Read-only mounts</a><a href="#build-the-image">Build the image yourself</a><a href="#good-to-know">Good to know</a></div>
+      <div class="toc" aria-label="On this page"><a href="#pull-the-image">Pull the image</a><a href="#run">Run</a><a href="#log">The log</a><a href="#portainer-stack">Portainer stack</a><a href="#config-inside-the-container">Config inside the container</a><a href="#three-kinds-of-users">Three kinds of users</a><a href="#files-on-disk">Files on disk</a><a href="#openmediavault">OpenMediaVault and other NAS</a><a href="#read-only-mounts">Read-only mounts</a><a href="#build-the-image">Build the image yourself</a><a href="#good-to-know">Good to know</a></div>
       <a href="webdav.html">Network drive</a>
       <a href="themes.html">Themes</a>
       <a href="keys.html">Keyboard</a>
@@ -45,6 +45,31 @@
   -e RCP_CONFIG=/config/rs-copyparty.toml \
   ghcr.io/noorshikalgar/rs-copyparty</pre>
     <p>Open <code>http://&lt;host&gt;:3923</code>. If nothing answers, look at <code>docker logs rs-copyparty</code>: a mistake in the config is named there.</p>
+
+    <h2 id="log">The log<a class="anchor" href="#log" aria-label="Link to this section">#</a></h2>
+    <p><code>docker logs rs-copyparty</code> starts with the version and what is shared, so you can see at once if a folder is wrong. Then one line for each event:</p>
+    <pre class="code" aria-label="Log">                                                              __
+     __________      _________  ____  __  ______  ____ ______/ /___  __
+    / ___/ ___/_____/ ___/ __ \/ __ \/ / / / __ \/ __ `/ ___/ __/ / / /
+   / /  (__  )_____/ /__/ /_/ / /_/ / /_/ / /_/ / /_/ / /  / /_/ /_/ /
+  /_/  /____/      \___/\____/ .___/\__, / .___/\__,_/_/   \__/\__, /
+                            /_/    /____/_/                   /____/
+
+    ▄█▀▀▀▀▀▀█▄      Version   0.1.1
+   ▐█        █▌     Open      port 3923 in the container   outside: the port you published
+  ▐█▄▄▄▄▄▄▄▄▄▄█▌    Volumes   /media                      /data/media
+  █▀▀▀▀▀▀▀▀▀▀▀▀█              /public                     /data/public  (no sign-in needed)
+  █▌ ▀ ▀      ▐█    Config    /config/rs-copyparty.toml   2 users
+  ▀█▄▄▄▄▄▄▄▄▄▄█▀
+
+2026-12-23 14:30:01  INFO  ready
+2026-12-23 14:30:05  INFO  signed in  user=alex
+2026-12-23 14:30:12  INFO  uploaded  file="/data/media/Holiday photo.jpg" user=alex</pre>
+    <ul>
+      <li>Times are UTC until you set your time zone: <code>TZ: Europe/Berlin</code> under <code>environment</code>.</li>
+      <li>For problems only, set <code>RUST_LOG: warn</code>. For more detail, <code>RUST_LOG: rs_copyparty=debug</code>.</li>
+      <li>Outside Docker the log has colours on a terminal and is plain in a file. <code>NO_COLOR=1</code> turns them off.</li>
+    </ul>
 
     <h2 id="portainer-stack">Portainer stack<a class="anchor" href="#portainer-stack" aria-label="Link to this section">#</a></h2>
     <p>Stacks → Add stack → paste, change the left side of the volumes, Deploy. The same file works as <code>docker-compose.yml</code>.</p>

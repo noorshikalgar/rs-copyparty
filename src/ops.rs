@@ -104,7 +104,7 @@ pub async fn rename(State(s): State<AppState>, req: Request) -> Result<Json<Rena
             return Err(ApiError::Exists);
         }
         std::fs::rename(&it.abs, &dest)?;
-        tracing::info!(from = %it.abs.display(), to = %name, user = ?user, "renamed");
+        tracing::info!(from = %crate::log::path(&it.abs), to = %name, user = crate::log::who(&user), "renamed");
         Ok(Json(Renamed { name }))
     })
     .await
@@ -200,7 +200,7 @@ fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Ou
     }
     for f in far {
         let name = across::move_across(&f, dest, p)?;
-        tracing::info!(from = %f.display(), to = %dest.join(&name).display(), "moved to another disk");
+        tracing::info!(from = %crate::log::path(&f), to = %crate::log::path(&dest.join(&name)), "moved to another disk");
         names.push(name);
     }
     Ok(names)
@@ -245,7 +245,7 @@ pub async fn delete(State(s): State<AppState>, req: Request) -> Result<Json<Tras
         let mut ids = Vec::new();
         for it in items {
             let id = trash(&it.root, &it.rel, &it.abs)?;
-            tracing::info!(path = %it.abs.display(), user = ?user, "moved to trash");
+            tracing::info!(path = %crate::log::path(&it.abs), user = crate::log::who(&user), "moved to trash");
             ids.push(id);
         }
         Ok(Json(Trashed { ids }))
