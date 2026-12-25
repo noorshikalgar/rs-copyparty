@@ -4,7 +4,7 @@
   // Choices apply at once and are remembered in this browser; there is no Save button.
   import {
     Settings as Gear, X, Check, Copy, TriangleAlert, Monitor, Link2, HardDrive, ShieldCheck, ChevronRight,
-    Palette, FolderOpen, Info,
+    Palette, FolderOpen, Info, MonitorSmartphone,
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { settings, driveHelp } from '../lib/layers.svelte';
@@ -13,6 +13,7 @@
   import { openShares } from '../lib/share.svelte';
   import { themes, BUILTIN, userId, TEMPLATE, type UserTheme } from '../lib/themes.svelte';
   import { copyText } from '../lib/clipboard';
+  import { install, installApp, INSTALL_HINT } from '../lib/install.svelte';
   import { pop, fade } from '../lib/motion';
 
   let { onClose }: { onClose: () => void } = $props();
@@ -191,6 +192,8 @@
           <h3 id="h-about">About</h3>
           <div class="group">
             <div class="row"><div class="txt"><span class="lbl">rs-copyparty</span><span class="hint">Version {app.info?.version ?? '–'}</span></div></div>
+            {#if install.how === 'ready'}<button class="row go" onclick={installApp}><span class="txt"><span class="lbl"><MonitorSmartphone size={15} />Install as an app</span><span class="hint">{INSTALL_HINT.ready}</span></span><ChevronRight size={16} /></button>
+            {:else if install.how !== 'none'}<div class="row"><div class="txt"><span class="lbl"><MonitorSmartphone size={15} />Install as an app</span><span class="hint">{INSTALL_HINT[install.how]}</span></div></div>{/if}
             <div class="row"><div class="txt"><span class="lbl">Inspired by copyparty</span><span class="hint">The Python file server by 9001</span></div><a class="ext" href="https://github.com/9001/copyparty" target="_blank" rel="noreferrer">Visit ↗</a></div>
             <div class="row"><div class="txt"><span class="lbl">Keyboard</span><span class="hint"><kbd>,</kbd> opens this · <kbd>Ctrl K</kbd> runs any action</span></div></div>
           </div>

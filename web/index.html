@@ -6,8 +6,13 @@
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta name="theme-color" content="#050505" />
+    <meta name="apple-mobile-web-app-title" content="Files" />
+    <link rel="manifest" href="/manifest.webmanifest" id="app-manifest" />
     <title>rs-copyparty</title>
     <script>
+      // A shared link is one visit, not an app to install.
+      if (location.pathname.startsWith('/s/')) document.getElementById('app-manifest').remove();
       // Set the theme before first paint so there is no flash.
       try { const t = JSON.parse(localStorage.getItem('rcp.prefs') || '{}').theme; document.documentElement.dataset.theme = ['light', 'dark', 'black', 'graphite'].includes(t) ? t : t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : 'black'; } catch { document.documentElement.dataset.theme = 'black'; }
     </script>

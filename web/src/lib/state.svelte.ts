@@ -33,6 +33,8 @@ class Store {
   rail = $state<Prefs['rail']>(prefs.rail);
   layout = $state<Prefs['layout']>(prefs.layout);
   details = $state<Prefs['details']>(prefs.details);
+  /** Touch: a long press started picking, so a tap adds or removes instead of opening. Ends with the selection. */
+  picking = $state(false);
   /** Keyboard user: show focus rings. Cleared on the next pointer press. */
   kb = $state(false);
 
@@ -203,6 +205,7 @@ export function go(path: string, { push = true, focus }: { push?: boolean; focus
 
 function show(path: string, entries: api.Entry[], perms: api.Perms, focusName?: string) {
   app.sel.clear();
+  app.picking = false;
   if (app.shownPath !== path) app.filter.clear();
   app.entries = entries;
   app.pruneFilter();

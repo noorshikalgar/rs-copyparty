@@ -1,10 +1,11 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter } from '@lucide/svelte';
-import { openShare } from './share.svelte';
-import { isPinned, togglePin } from './pins.svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, MonitorSmartphone } from '@lucide/svelte';
+import { openShare, openShares } from './share.svelte';
+import { install, installApp } from './install.svelte';
+import { isPinned, togglePin, pins } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
-import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
+import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, settings, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import { kind, typeNames } from './format';
@@ -254,6 +255,26 @@ export function toggleLayout() {
 export function toggleView() {
   app.view = app.view === 'list' ? 'grid' : 'list';
   app.savePrefs();
+}
+
+/** Phones: what the sidebar holds on wide screens. */
+export function phoneMenu(x: number, y: number, fromKey = false) {
+  const ro = app.readOnly;
+  const vols = app.info?.volumes ?? [];
+  openMenu(
+    [
+      ...(vols.length > 1 ? vols.map((v): MenuItem => ({ label: v.name, icon: HardDrive, on: app.volume?.url === v.url, run: () => void go(v.url) })) : []),
+      ...(vols.length > 1 ? [{ sep: true }] : []),
+      ...pins.list.map((p): MenuItem => ({ label: p.name, icon: Pin, run: () => void go(p.path) })),
+      ...(pins.list.length ? [{ sep: true }] : []),
+      { label: 'New folder', icon: FolderPlus, disabled: ro, why: ro ? roWhy() : undefined, run: startNewFolder },
+      ...(app.user ? [{ label: 'Your shared links', icon: Link2, run: () => void openShares() }] : []),
+      { label: 'Settings', icon: Settings, run: () => (settings.open = true) },
+      ...(install.how !== 'none' && install.how !== 'insecure' ? [{ label: 'Install as an app', icon: MonitorSmartphone, run: () => void installApp() }] : []),
+      ...(app.info?.accounts ? [app.user ? { label: `Sign out of ${app.user}`, icon: LogOut, run: () => void signOut() } : { label: 'Sign in', icon: LogIn, run: () => openSignIn() }] : []),
+    ],
+    x, y, { fromKey },
+  );
 }
 
 /** T, or the funnel on the Type heading: tick the types to show. Opens under whichever filter control is on screen. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X, Check } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, fileType, typeName, typeNames, ext, sizeText } from '../lib/format';
   import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
@@ -64,11 +64,48 @@
     const r = (e.target as Element).closest('[data-i]') as HTMLElement | null;
     return r ? +r.dataset.i! : -1;
   };
+  // ----- touch: a tap opens, a long press picks -----
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let touch = false;
+  let held = false; // the long press did its work: ignore the click that follows
+  let hold: ReturnType<typeof setTimeout> | undefined;
+  let from = { x: 0, y: 0 };
+  function down(e: PointerEvent) {
+    touch = e.pointerType === 'touch';
+    held = false;
+    clearTimeout(hold);
+    const i = idx(e);
+    if (!touch || i < 0 || app.stale || (e.target as Element).closest('[data-act]')) return;
+    from = { x: e.clientX, y: e.clientY };
+    hold = setTimeout(() => pickHeld(i), 420);
+  }
+  function pickHeld(i: number) {
+    clearTimeout(hold);
+    if (held || app.stale || !app.items[i]) return;
+    held = true;
+    if (!app.picking) app.sel.clear();
+    app.picking = true;
+    app.toggle(i);
+    navigator.vibrate?.(12);
+  }
+  const moved = (e: PointerEvent) => Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10 && clearTimeout(hold);
+  // Picking ends when nothing is picked any more, however that happened.
+  $effect(() => {
+    if (app.picking && !app.sel.size) app.picking = false;
+  });
+  function open(i: number) {
+    const it = app.items[i];
+    if (it.kind === 'dir') go(join(app.path, it.name));
+    else openPreview(i);
+  }
+
   function click(e: MouseEvent) {
     if (app.stale) return;
+    if (held) return void (held = false);
     const act = (e.target as Element).closest('[data-act]') as HTMLElement | null;
     const i = idx(e);
     if (i < 0) {
+      if (app.picking) return; // a slip beside the files must not undo the picking
       if (!e.ctrlKey && !e.metaKey && !e.shiftKey) app.sel.clear();
       return;
     }
@@ -78,22 +115,22 @@
       if (act.dataset.act === 'dl') return downloadTargets();
       return itemMenu(r.right, r.bottom + 4, { alignRight: true, fromKey: e.detail === 0, flipY: r.top - 4 });
     }
+    if (touch && !e.shiftKey && !e.ctrlKey && !e.metaKey) return app.picking ? app.toggle(i) : open(i);
     if (e.shiftKey) app.range(i);
     else if (e.ctrlKey || e.metaKey) app.toggle(i);
     else app.selectOnly(i);
   }
   function dbl(e: MouseEvent) {
-    if (app.stale) return;
+    if (app.stale || touch) return; // a tap has opened it already
     const i = idx(e);
     if (i < 0 || (e.target as Element).closest('[data-act]')) return;
-    const it = app.items[i];
-    if (it.kind === 'dir') go(join(app.path, it.name));
-    else openPreview(i);
+    open(i);
   }
   function ctx(e: MouseEvent) {
     e.preventDefault();
     if (app.stale) return;
     const i = idx(e);
+    if (touch && i >= 0) return pickHeld(i); // Android sends this for a long press
     if (i >= 0) {
       if (!app.sel.has(app.items[i].name)) app.selectOnly(i);
       else app.cur = i;
@@ -165,7 +202,7 @@
 <!-- Keys are handled app-wide (App.svelte), so this grid needs no own key handler. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events -->
 <div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.rootName}"
-  aria-multiselectable="true" aria-busy={app.loading} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
+  aria-multiselectable="true" aria-busy={app.loading} onpointerdown={down} onpointermove={moved} onpointerup={() => clearTimeout(hold)} onpointercancel={() => clearTimeout(hold)} onscroll={() => clearTimeout(hold)} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
   {#if firstLoad && app.slow}
     {#each Array(8) as _, i (i)}<div class="row skel" aria-hidden="true"><span class="b s"></span><span class="b" style:width="{30 + ((i * 17) % 40)}%"></span></div>{/each}
   {:else if err && !stale && app.items.length === 0}
@@ -230,8 +267,8 @@
       {@const s = size(it.size)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
       <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
-        <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
+        draggable={it.kind === 'dir' && !shareId && !coarse} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
+        <span class="ico">{#if app.picking}<span class="tick" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{:else if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
         <span class="type trunc" role="gridcell">{#if it.mount}Volume{:else}{typeName(t)}{#if x && x !== 'PDF'}<u>{x}</u>{/if}{/if}</span>
         <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
@@ -247,8 +284,9 @@
       {@const k = kind(it)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
       <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
+        draggable={it.kind === 'dir' && !shareId && !coarse} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
         <div class="thumb">
+          {#if app.picking}<span class="tick on" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{/if}
           {#if hasThumb(k, it.name, app.info) && !bad.has(join(app.path, it.name))}
             <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
               onerror={() => bad.add(join(app.path, it.name))} />
@@ -292,6 +330,10 @@
   .chip[aria-pressed='true'] span { color: inherit; font-weight: 500; }
   @media (pointer: coarse) { .chip { height: 36px; } }
 
+  .tick { width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid var(--text3); border-radius: 50%; }
+  .tick.yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .tick.on { position: absolute; z-index: 1; right: 8px; top: 8px; width: 22px; height: 22px; background: var(--surface); }
+  .tick.on.yes { background: var(--accent); }
   .banner { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 6px 6px 6px 12px; border-radius: var(--r2); background: rgba(233, 180, 76, 0.1); color: var(--warn); font-size: 12.5px; }
   .banner span { flex: 1; color: var(--text2); }
   .banner b { color: var(--warn); font-weight: 600; }
@@ -302,6 +344,8 @@
   .row:hover { background: var(--hover); }
   .row.sel { background: var(--sel); }
   :global(.kb) .rows:focus .row.cur, :global(.kb) .rows:focus .tile.cur { box-shadow: inset 0 0 0 2px var(--accent); }
+  .rows { -webkit-touch-callout: none; }
+  @media (pointer: coarse) { .row { height: 48px; } .row .acts { opacity: 1; } .row .btn.sm { height: 40px; min-width: 36px; } .row [data-act='dl'] { display: none; } }
   .ico { display: flex; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
   .size, .time { justify-self: end; color: var(--text2); font-size: 12.5px; white-space: nowrap; }

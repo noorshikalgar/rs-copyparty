@@ -81,6 +81,7 @@
           {#if m.check}<span class="box" class:yes={m.check()}>{#if m.check()}<Check size={12} strokeWidth={3} />{/if}</span>{/if}
           {#if m.icon}<m.icon size={16} strokeWidth={1.75} />{/if}
           <span class="grow">{m.label}{#if m.why}<span class="why">{m.why}</span>{/if}</span>
+          {#if m.on}<Check size={16} strokeWidth={2} />{/if}
           {#if m.note}<span class="note">{m.note}</span>{/if}
           {#if m.kbd && !m.disabled}<kbd>{m.kbd}</kbd>{/if}
         </button>
@@ -91,6 +92,8 @@
 
 <style>
   .menu { position: fixed; z-index: 60; min-width: 220px; max-width: 320px; padding: 4px; }
+  .menu { max-height: calc(100dvh - 16px); overflow: auto; }
+  @media (pointer: coarse) { .menu :global(.mi) { min-height: 44px; } }
   .box { width: 16px; height: 16px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--text3); border-radius: var(--r1); }
   .box.yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .note { color: var(--text3); font-size: 12.5px; }

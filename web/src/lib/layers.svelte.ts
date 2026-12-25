@@ -14,6 +14,8 @@ export interface MenuItem {
   sep?: boolean;
   /** A tick box: the menu stays open while ticking. */
   check?: () => boolean;
+  /** Where you are now. */
+  on?: boolean;
   /** Quiet text on the right (a count). */
   note?: string;
 }

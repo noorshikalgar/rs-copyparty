@@ -32,7 +32,13 @@ pub async fn asset(Path(asset): Path<String>) -> Response {
     let Some(file) = Dist::get(&asset) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let mime = mime_guess::from_path(&asset).first_or_octet_stream();
+    let mime = if asset.ends_with(".webmanifest") {
+        "application/manifest+json".to_string()
+    } else {
+        mime_guess::from_path(&asset)
+            .first_or_octet_stream()
+            .to_string()
+    };
     let cache = if asset.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {
@@ -40,7 +46,7 @@ pub async fn asset(Path(asset): Path<String>) -> Response {
     };
     (
         [
-            (header::CONTENT_TYPE, mime.as_ref().to_string()),
+            (header::CONTENT_TYPE, mime),
             (header::CACHE_CONTROL, cache.to_string()),
         ],
         file.data.into_owned(),
