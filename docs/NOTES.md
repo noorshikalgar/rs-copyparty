@@ -2,6 +2,12 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (find duplicates)
+- `POST /api/duplicates {dir}`, a job like a long move. Files come from the search index (so no dot files, only what the person can read). Same size, then the first and last 64 KB, then the whole file. Never a guess.
+- Hard links are one file: removing one frees nothing.
+- One search at a time for the server; the next waits (total 0 = waiting). `DELETE /api/move/{id}` stops it, and so does 10 minutes without anyone asking (closed tab).
+- The page never lets the last copy be ticked. Deleting is the normal `/api/delete`, so rights and trash are the same as everywhere.
+
 ## 2026-12-25 (smaller pictures)
 - `POST /api/pictures {dir, names, size, place}`, in the same jobs as a long move, one picture at a time under the thumbnails' limit. New file beside the original, same date, so it sorts next to it.
 - EXIF is not copied but written new (`exif.rs`): date, camera, exposure; the place only if asked. No orientation: pixels are turned. The colour profile is kept, iPhone photos look dull without it.

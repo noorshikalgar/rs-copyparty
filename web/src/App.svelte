@@ -22,6 +22,8 @@
   import SignIn from './components/SignIn.svelte';
   import NameDialog from './components/NameDialog.svelte';
   import MoveDialog from './components/MoveDialog.svelte';
+  import Duplicates from './components/Duplicates.svelte';
+  import { dupes } from './lib/dupes.svelte';
   import PicturesDialog from './components/PicturesDialog.svelte';
   import Details from './components/Details.svelte';
   import ShareDialog from './components/ShareDialog.svelte';
@@ -88,7 +90,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || picsDlg.open || shareDlg.open || driveHelp.open || settings.open || trash.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || picsDlg.open || dupes.open || shareDlg.open || driveHelp.open || settings.open || trash.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -287,6 +289,7 @@
 <NameDialog onClose={() => list?.focus()} />
 <MoveDialog onClose={() => list?.focus()} />
 <PicturesDialog onClose={() => list?.focus()} />
+<Duplicates onClose={() => list?.focus()} />
 <ShareDialog onClose={() => list?.focus()} />
 <DriveHelp onClose={() => list?.focus()} />
 <Settings onClose={() => list?.focus()} />

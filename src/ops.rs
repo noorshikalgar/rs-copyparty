@@ -129,6 +129,9 @@ pub struct Moved {
     /// Pictures that couldn't be read.
     #[serde(default)]
     pub failed: u64,
+    /// A search for duplicates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<crate::dupes::Found>,
 }
 
 /// The answer for a move, or 202 with an id and how far it is (moves to another disk copy, which takes time).
@@ -139,6 +142,7 @@ pub(crate) fn move_reply(s: across::State) -> Response {
             sizes: m.sizes,
             skipped: m.skipped,
             failed: m.failed,
+            found: m.found,
         })
         .into_response(),
         across::State::Running { id, done, total } => (
@@ -158,6 +162,18 @@ pub async fn mv_state(
     let (parts, _) = req.into_parts();
     let user = identify(&s, &parts)?;
     s.moves.ask(&user, &id).await.map(move_reply)
+}
+
+/// Stop a job that only looks (a search for duplicates). Others carry on.
+pub async fn mv_stop(
+    State(s): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    req: Request,
+) -> Result<StatusCode, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    s.moves.stop(&user, &id)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Response, ApiError> {

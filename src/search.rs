@@ -361,6 +361,50 @@ impl Index {
     }
 
     /// Wait until the first walk is done (tests).
+    pub fn is_ready(&self) -> bool {
+        self.ready.load(Ordering::Acquire)
+    }
+
+    /// Every file this person can read at or under the folder `dir` ("" = everywhere).
+    pub(crate) fn files(
+        &self,
+        s: &AppState,
+        user: Option<&str>,
+        dir: &str,
+    ) -> Vec<crate::dupes::Candidate> {
+        let mut out = Vec::new();
+        for v in &self.vols {
+            let Some((vol, _)) = s.vfs.locate(&v.url).filter(|(vol, _)| vol.url == v.url) else {
+                continue;
+            };
+            let p = vol.access.perms_for(user, &s.auth.groups);
+            if !p.read {
+                continue;
+            }
+            for (rel, it) in v.items.read().expect("lock").iter().filter(|x| !x.1.dir) {
+                let path = if v.url.is_empty() {
+                    rel.clone()
+                } else {
+                    format!("{}/{rel}", v.url)
+                };
+                if !dir.is_empty() && below(dir, &path).is_none() {
+                    continue;
+                }
+                out.push(crate::dupes::Candidate {
+                    copy: crate::dupes::Copy {
+                        path,
+                        modified: it.modified,
+                        can_delete: p.delete,
+                    },
+                    abs: v.root.join(rel),
+                    size: it.size,
+                    added: it.added,
+                });
+            }
+        }
+        out
+    }
+
     pub fn wait_ready(&self) {
         while !self.ready.load(Ordering::Acquire) {
             std::thread::sleep(Duration::from_millis(5));
