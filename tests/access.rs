@@ -931,6 +931,57 @@ async fn zipping_and_unzipping_on_the_server_needs_read_and_write() {
 }
 
 #[tokio::test]
+async fn smaller_pictures_need_read_and_write() {
+    let e = setup("");
+    let sara = Some(("sara", "sara-pw"));
+    // Real picture bytes come from the unit tests; here it is about who may do what.
+    for p in ["share/Photos/a.jpg", "music/cover.jpg", "noor/me.jpg"] {
+        std::fs::write(e.root.join(p), "no picture").unwrap();
+    }
+    let go = async |dir: &str, name: &str, who| {
+        let b = serde_json::json!({"dir": dir, "names": [name], "size": "small"});
+        post_json(&e.app, "/api/pictures", who, b).await
+    };
+    let r = go("Photos", "a.jpg", sara).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert!(r.text().contains("can’t be read"), "{}", r.text());
+    assert_eq!(
+        go("Photos", "a.jpg", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        go("music", "cover.jpg", sara).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        go("private/noor", "me.jpg", sara).await.status,
+        StatusCode::NOT_FOUND
+    );
+    for n in [
+        "../readme.txt",
+        "..",
+        ".secret.jpg",
+        "log.txt",
+        "missing.jpg",
+        "",
+    ] {
+        assert!(go("Photos", n, sara).await.status.is_client_error(), "{n}");
+    }
+    assert_eq!(
+        std::fs::read_dir(e.root.join("share/Photos"))
+            .unwrap()
+            .filter(|x| x
+                .as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".part"))
+            .count(),
+        0
+    );
+}
+
+#[tokio::test]
 async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
     let e = setup("");
     let noor = Some(("noor", "noor-pw"));

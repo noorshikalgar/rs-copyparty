@@ -1,12 +1,12 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen, ImageDown } from '@lucide/svelte';
 import { openShare, openShares } from './share.svelte';
 import { canTrash } from './trash.svelte';
 import { install, installApp } from './install.svelte';
 import { isPinned, togglePin, pins } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged, loadInfo } from './state.svelte';
-import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, settings, trash, type MenuItem } from './layers.svelte';
+import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, picsDlg, settings, trash, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import type { Component } from 'svelte';
@@ -91,7 +91,7 @@ export function tryCopy() {
   if (p.length) Object.assign(moveDlg, { paths: p, copy: true, open: true });
 }
 
-interface JobDone { names: string[]; sizes?: [number, number]; skipped?: number }
+interface JobDone { names: string[]; sizes?: [number, number]; skipped?: number; failed?: number }
 type MoveReply = JobDone | { job: string; done: number; total: number };
 
 interface Trip { copy: boolean; from: string[]; to: string; what: string; where: string; undo: boolean }
@@ -212,6 +212,45 @@ export async function tryUnzip(name?: string) {
     fail(e, w);
   }
 }
+// ----- smaller pictures -----
+export type PicSize = 'small' | 'medium' | 'large' | 'same';
+const ODD = /\.(heic|heif|avif|tiff?|bmp)$/i;
+const canShrink = (name: string) => (/\.(jpe?g|jfif|png|webp|tiff?|bmp)$/i.test(name) || (/\.(heic|heif|avif)$/i.test(name) && !!app.info?.features.includes('thumbs-video')));
+/** The picked items that are pictures we can make a smaller copy of. */
+const pictures = () => (app.info?.features.includes('pictures') && !api.shareId ? app.targets().filter((x) => x.kind === 'file' && canShrink(x.name)).map((x) => x.name) : []);
+export function openPictures() {
+  const names = pictures();
+  if (names.length) Object.assign(picsDlg, { names, convert: names.every((n) => ODD.test(n)), open: true });
+}
+export async function makePictures(names: string[], size: PicSize, place: boolean) {
+  const dir = app.path;
+  const what = names.length === 1 ? names[0] : `${names.length} pictures`;
+  const w = { icon: ImageDown, doing: `Making ${what} smaller`, failed: `No copy of ${what} was made.`, lost: 'The server was restarted, so it stopped. The copies made so far are there.' };
+  try {
+    await watch(await api.post<MoveReply>('/api/pictures', { dir, names, size, place }), w, async (r) => {
+      const [from, to] = r.sizes ?? [0, 0];
+      const one = r.names.length === 1;
+      const sizes = to < from ? `${sizeText(to)}, was ${sizeText(from)}` : sizeText(to);
+      const rest = [
+        r.skipped ? `${r.skipped} ${r.skipped === 1 ? 'was' : 'were'} small already` : '',
+        r.failed ? `${r.failed} couldn’t be read` : '',
+      ].filter(Boolean).join(', ');
+      if (app.path === dir) {
+        await refresh(r.names[0], true);
+        // Picked, so the next step (share, zip, move) is one key away.
+        if (!one) for (const n of r.names) app.sel.add(n);
+      }
+      void loadInfo();
+      toast(`Made ${one ? r.names[0] : `${r.names.length} copies`}: ${sizes}${rest ? `. ${rest}.` : ''}`, {
+        icon: ImageDown, kind: r.failed ? 'warn' : 'ok', ms: rest ? 10000 : 6000,
+        ...(app.path === dir ? {} : { action: { label: 'Show', run: () => void go(dir, { focus: r.names[0] }) } }),
+      });
+    });
+  } catch (e) {
+    fail(e, w);
+  }
+}
+
 /** Z: a zip is unpacked, anything else is zipped. */
 export function zipKey() {
   const t = app.targets();
@@ -420,6 +459,11 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
     const zp = whyPack();
     if (one?.kind === 'file' && isPlainZip(one.name)) items.push({ label: 'Unzip here', icon: PackageOpen, kbd: 'Z', disabled: !!zp, why: zp, run: () => void tryUnzip() });
     else items.push({ label: 'Compress to zip', icon: FileArchive, kbd: 'Z', disabled: !!zp, why: zp, run: () => void tryPack() });
+  }
+  if (pictures().length) {
+    const pp = whyPack();
+    const odd = pictures().every((n) => ODD.test(n));
+    items.push({ label: odd ? 'Convert to JPG…' : one ? 'Make smaller…' : 'Make pictures smaller…', icon: ImageDown, disabled: !!pp, why: pp, run: openPictures });
   }
   const cp = whyCopy();
   items.push({ label: 'Copy to…', icon: CopyIcon, kbd: 'C', disabled: !!cp, why: cp, run: tryCopy });

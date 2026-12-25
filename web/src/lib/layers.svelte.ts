@@ -100,6 +100,8 @@ export const nameDlg = $state({
 export const driveHelp = $state({ open: false });
 export const settings = $state({ open: false });
 export const trash = $state({ open: false });
+/** `convert`: only formats that many devices can't open. */
+export const picsDlg = $state({ open: false, names: [] as string[], convert: false });
 export const moveDlg = $state({ open: false, paths: [] as string[], copy: false });
 export const player = $state({
   track: null as { path: string; name: string } | null,

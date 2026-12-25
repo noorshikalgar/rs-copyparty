@@ -2,6 +2,14 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (smaller pictures)
+- `POST /api/pictures {dir, names, size, place}`, in the same jobs as a long move, one picture at a time under the thumbnails' limit. New file beside the original, same date, so it sorts next to it.
+- EXIF is not copied but written new (`exif.rs`): date, camera, exposure; the place only if asked. No orientation: pixels are turned. The colour profile is kept, iPhone photos look dull without it.
+- HEIC and AVIF: ffmpeg gives a PNG, the rest is the same path. Phones store HEIC as tiles; ffmpeg 8+ joins them (checked with 48 tiles, also in the Docker image). `tests/fixtures/photo.heic` was made with Windows' own encoder.
+- A copy less than a tenth smaller is not made, unless only the format was asked for.
+- 24 MP takes 2 s in a debug build. `image`, `zune-jpeg`, `png` are always optimised (`Cargo.toml`).
+- Tests must not count on `private/noor/diary.md`: an older journey renames it.
+
 ## 2026-12-25 (zip and unzip, dashboard numbers, disk warning)
 - **Zip** (`POST /api/pack`, key Z): takes what a downloaded zip takes (one `pick` + `add` for both). Needs `read` and `write`. Already compressed types are stored, not squeezed again. Progress runs through the same jobs as a long move.
 - **Unzip** (`POST /api/unzip`): own folder; a zip with one folder inside becomes that folder. Every name must pass `valid_name`, so nothing leaves the folder; dot files, links and bad names are left out and counted. Password zips, claims of 500x growth above 10 GB, and too little space are refused before writing. A broken checksum removes everything it wrote.

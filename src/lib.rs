@@ -8,10 +8,12 @@ pub mod config;
 mod dav;
 mod disk;
 pub mod error;
+mod exif;
 mod janitor;
 pub mod log;
 pub(crate) mod ops;
 pub mod paths;
+mod pictures;
 pub mod proxy;
 pub mod search;
 pub mod share;
@@ -56,7 +58,7 @@ use crate::{
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
     "upload", "mkdir", "move", "copy", "delete", "trash", "edit", "zip", "thumbs", "share",
-    "search", "dav", "stats", "pack",
+    "search", "dav", "stats", "pack", "pictures",
 ];
 
 #[derive(Clone)]
@@ -126,6 +128,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/zip", get(zip::zip))
         .route("/api/pack", post(archive::pack))
         .route("/api/unzip", post(archive::unzip))
+        .route("/api/pictures", post(pictures::pictures))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
         .route("/api/themes", get(themes::list))
