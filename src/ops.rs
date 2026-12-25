@@ -123,9 +123,12 @@ pub struct Moved {
     /// Zip and unzip: bytes before and after.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sizes: Option<(u64, u64)>,
-    /// Unzip: entries that were left out.
+    /// Unzip: entries that were left out. Pictures: already small.
     #[serde(default)]
     pub skipped: u64,
+    /// Pictures that couldn't be read.
+    #[serde(default)]
+    pub failed: u64,
 }
 
 /// The answer for a move, or 202 with an id and how far it is (moves to another disk copy, which takes time).
@@ -135,6 +138,7 @@ pub(crate) fn move_reply(s: across::State) -> Response {
             names: m.names,
             sizes: m.sizes,
             skipped: m.skipped,
+            failed: m.failed,
         })
         .into_response(),
         across::State::Running { id, done, total } => (

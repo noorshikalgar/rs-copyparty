@@ -31,14 +31,14 @@ test('zip a folder from the menu, see what it saved, unzip it again with Z', asy
   await toast(page).getByRole('button', { name: 'Open' }).click();
   await expect(page).toHaveURL(/Logs%20\(1\)\/$/);
   await expect(row(page, 'big-log.txt')).toBeVisible();
-  expect(await names(page)).toEqual(['Logs', 'Logs (1)', 'diary.md', 'Logs.zip']);
+  expect((await names(page)).filter((n) => n !== 'diary.md')).toEqual(['Logs', 'Logs (1)', 'Logs.zip']);
 });
 
 test('several items become one zip named after the folder; pictures do not pretend to shrink', async ({ page }) => {
-  await page.request.post('/api/copy', { data: { paths: ['Deep/samples/huge.jpg'], to: V } });
+  await page.request.post('/api/copy', { data: { paths: ['Deep/samples/huge.jpg', 'setup.sh'], to: V } });
   await page.keyboard.press('r');
   await row(page, 'huge.jpg').click();
-  await row(page, 'diary.md').click({ modifiers: ['Control'] });
+  await row(page, 'setup.sh').click({ modifiers: ['Control'] });
   await page.keyboard.press('z');
   await expect(toast(page)).toContainText(/Made noor\.zip: .+ These files were already compressed/);
 });

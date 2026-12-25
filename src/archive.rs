@@ -39,7 +39,7 @@ use crate::{
 const BUF: usize = 256 * 1024;
 const MAX_ITEMS: usize = 500_000;
 
-fn full(e: io::Error) -> ApiError {
+pub(crate) fn full(e: io::Error) -> ApiError {
     match e.kind() {
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => ApiError::NoSpace,
         _ => e.into(),
@@ -182,6 +182,7 @@ fn pack_to(s: &AppState, roots: &[Root], stem: &str, dest: &Path, p: &Progress) 
             names: vec![name],
             sizes: Some((n.all, size)),
             skipped: 0,
+            failed: 0,
         }),
         Err(e) => {
             let _ = remove(&tmp);
@@ -317,6 +318,7 @@ fn unpack(from: &Path, dest: &Path, p: &Progress) -> Outcome {
             names: vec![name],
             sizes: Some((packed, total)),
             skipped,
+            failed: 0,
         }),
         Err(e) => {
             let _ = remove(&tmp);

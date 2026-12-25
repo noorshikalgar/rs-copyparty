@@ -351,6 +351,10 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
             ("/api/save", serde_json::json!({"path": p, "text": "x"})),
             ("/api/unzip", serde_json::json!({"path": p})),
             (
+                "/api/pictures",
+                serde_json::json!({"dir": p.rsplit_once('/').unwrap().0, "names": [p.rsplit_once('/').unwrap().1], "size": "small"}),
+            ),
+            (
                 "/api/copy",
                 serde_json::json!({"paths": [p], "to": "media/Movies"}),
             ),

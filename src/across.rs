@@ -279,8 +279,10 @@ pub struct Made {
     pub names: Vec<String>,
     /// Bytes before and after (zip, unzip).
     pub sizes: Option<(u64, u64)>,
-    /// Entries of a zip that were left out.
+    /// Entries of a zip that were left out; pictures already small.
     pub skipped: u64,
+    /// Pictures that couldn't be read.
+    pub failed: u64,
 }
 
 impl From<Vec<String>> for Made {
@@ -289,6 +291,7 @@ impl From<Vec<String>> for Made {
             names,
             sizes: None,
             skipped: 0,
+            failed: 0,
         }
     }
 }

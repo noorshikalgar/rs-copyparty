@@ -32,7 +32,7 @@ const EXTS: [&str; 9] = [
 
 pub struct Thumbs {
     dir: Option<PathBuf>,
-    gate: Arc<Semaphore>,
+    pub(crate) gate: Arc<Semaphore>,
     /// ffmpeg, if it runs here.
     pub ffmpeg: Option<PathBuf>,
 }
@@ -57,7 +57,7 @@ fn find_ffmpeg() -> Option<PathBuf> {
     ok.then_some(p)
 }
 
-fn ext(name: &str) -> String {
+pub(crate) fn ext(name: &str) -> String {
     name.rsplit_once('.')
         .map(|(_, e)| e.to_ascii_lowercase())
         .unwrap_or_default()
@@ -248,13 +248,18 @@ async fn ffmpeg_frame(
     anyhow::bail!("ffmpeg gave no frame")
 }
 
-fn make(abs: &std::path::Path, size: u32) -> anyhow::Result<Vec<u8>> {
-    let mut r = ImageReader::open(abs)?.with_guessed_format()?;
+/// Bigger pictures than this would take too much memory to open.
+pub(crate) fn limits() -> Limits {
     let mut lim = Limits::default();
     lim.max_image_width = Some(24_000);
     lim.max_image_height = Some(24_000);
     lim.max_alloc = Some(512 * 1024 * 1024);
-    r.limits(lim);
+    lim
+}
+
+fn make(abs: &std::path::Path, size: u32) -> anyhow::Result<Vec<u8>> {
+    let mut r = ImageReader::open(abs)?.with_guessed_format()?;
+    r.limits(limits());
     let mut dec = r.into_decoder()?;
     let orient = dec.orientation()?;
     let mut img = DynamicImage::from_decoder(dec)?;

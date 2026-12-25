@@ -19,7 +19,7 @@
   <nav class="side" aria-label="Docs">
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
-      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#zip">Zip and unzip</a><a href="#disk-warning">Nearly full disk</a><a href="#dashboard">Dashboard</a><a href="#phone">On the phone</a></div>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#zip">Zip and unzip</a><a href="#smaller-pictures">Smaller pictures</a><a href="#disk-warning">Nearly full disk</a><a href="#dashboard">Dashboard</a><a href="#phone">On the phone</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -122,6 +122,14 @@
       <li>The originals stay, and nothing is overwritten: a taken name gets " (1)".</li>
       <li>Both need <code>read</code> and <code>write</code> on the folder. Hidden files and links are left out.</li>
       <li>A zip with a password has to be unpacked on your computer.</li>
+    </ul>
+    <h2 id="smaller-pictures">Smaller pictures, and HEIC to JPG<a class="anchor" href="#smaller-pictures" aria-label="Link to this section">#</a></h2>
+    <p><strong>Make smaller…</strong> in the menu of one or more pictures puts a smaller copy beside each. The originals stay.</p>
+    <ul>
+      <li>Pick 1280, 2048 or 4096 px for the longest side, or the same size as a JPG. For iPhone photos (HEIC) and scans (TIFF) the menu says <strong>Convert to JPG…</strong></li>
+      <li>The copy keeps the date taken, the camera and the colours. It doesn't say where the photo was taken, unless you turn on <strong>Keep the location</strong>.</li>
+      <li>Pictures with see-through parts stay PNG. Moving pictures (GIF) are left alone, and so is a picture that wouldn't get at least a tenth smaller.</li>
+      <li>Needs <code>read</code> and <code>write</code> on the folder. HEIC needs ffmpeg, which is in the Docker image.</li>
     </ul>
     <h2 id="disk-warning">When a disk is nearly full<a class="anchor" href="#disk-warning" aria-label="Link to this section">#</a></h2>
     <p>Below 10 GB free, people who can add or delete files see a bar at the top, and the log gets one line. <strong>Biggest files</strong> in the bar shows what takes the space.</p>

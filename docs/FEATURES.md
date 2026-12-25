@@ -81,7 +81,7 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | Zip and unzip on the server | Done |
 | Numbers for dashboards (Yavka card) | Done |
 | Warn when a disk is nearly full | Done |
-| Shrink and convert pictures (HEIC to JPG, smaller size) | Next. Always a new file beside the original |
+| Shrink and convert pictures (HEIC to JPG, smaller size) | Done. Always a new file beside the original |
 | Find duplicates | Next. The person picks what goes to the trash |
 | Phone photo backup | Next. A button that skips what is already there: web apps can't upload in the background |
 | Quiet films: louder sound in the player | After those |

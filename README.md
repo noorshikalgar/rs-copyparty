@@ -54,6 +54,7 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 | ✂️ **Organise** | New folder, rename, move, copy, drag and drop, and a trash you can open, restore from and empty |
 | 📦 **Download** | A file, or a folder or selection as one streamed zip |
 | 🗜️ **Zip and unzip** | On the server itself, with progress; originals stay and nothing is overwritten |
+| 🖼️ **Smaller pictures** | A smaller copy for chat or mail, and iPhone photos (HEIC) to JPG; the location is left out unless you keep it |
 | 🔗 **Share links** | For a file or folder, with an optional password and expiry; visitors see only that |
 | 🔎 **Search** | Every file you can read, by name, type, size and date, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
 | 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |

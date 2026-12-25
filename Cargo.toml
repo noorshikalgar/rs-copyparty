@@ -47,3 +47,11 @@ tempfile = "3"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# Pictures are far too slow without this, also in tests.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
