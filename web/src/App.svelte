@@ -22,6 +22,8 @@
   import SignIn from './components/SignIn.svelte';
   import NameDialog from './components/NameDialog.svelte';
   import MoveDialog from './components/MoveDialog.svelte';
+  import Backup from './components/Backup.svelte';
+  import { backup } from './lib/backup.svelte';
   import Duplicates from './components/Duplicates.svelte';
   import { dupes } from './lib/dupes.svelte';
   import PicturesDialog from './components/PicturesDialog.svelte';
@@ -90,7 +92,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || picsDlg.open || dupes.open || shareDlg.open || driveHelp.open || settings.open || trash.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || picsDlg.open || dupes.open || backup.open || shareDlg.open || driveHelp.open || settings.open || trash.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -220,8 +222,14 @@
   }
 
   // When a file lands in the folder on screen, show it; when all are done, say so once.
+  let seenAt = 0;
   onUploaded((j) => {
-    if (j.dir === app.path) void refresh(j.name);
+    // Many files at once: reading the whole folder again after each would be slower than the upload.
+    const many = uploads.jobs.length > 20 && uploads.jobs.some((x) => x.state === 'queued');
+    if (j.dir === app.path && (!many || Date.now() - seenAt > 5000)) {
+      seenAt = Date.now();
+      void refresh(j.name);
+    }
     if (!uploads.jobs.some((x) => x.state === 'queued' || x.state === 'hashing' || x.state === 'sending')) {
       const n = uploads.jobs.filter((x) => x.state === 'done').length;
       toast(n === 1 ? `Uploaded ${j.name}` : `${n} files uploaded`, { icon: CircleCheck, kind: 'ok' });
@@ -290,6 +298,7 @@
 <MoveDialog onClose={() => list?.focus()} />
 <PicturesDialog onClose={() => list?.focus()} />
 <Duplicates onClose={() => list?.focus()} />
+<Backup onClose={() => list?.focus()} />
 <ShareDialog onClose={() => list?.focus()} />
 <DriveHelp onClose={() => list?.focus()} />
 <Settings onClose={() => list?.focus()} />

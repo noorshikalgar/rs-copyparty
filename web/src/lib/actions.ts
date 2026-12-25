@@ -1,7 +1,8 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen, ImageDown, Files } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen, ImageDown, ImageUp, Files } from '@lucide/svelte';
 import { openShare, openShares } from './share.svelte';
 import { canTrash } from './trash.svelte';
+import { backup, canBackup } from './backup.svelte';
 import { canFindDupes, findDupes } from './dupes.svelte';
 import { install, installApp } from './install.svelte';
 import { isPinned, togglePin, pins } from './pins.svelte';
@@ -409,6 +410,8 @@ export function phoneMenu(x: number, y: number, fromKey = false) {
       ...pins.list.map((p): MenuItem => ({ label: p.name, icon: Pin, run: () => void go(p.path) })),
       ...(pins.list.length ? [{ sep: true }] : []),
       { label: 'New folder', icon: FolderPlus, disabled: ro, why: ro ? roWhy() : undefined, run: startNewFolder },
+      ...(canBackup() ? [{ label: 'Back up photos', icon: ImageUp, run: () => (backup.open = true) }] : []),
+      ...(canFindDupes() ? [{ label: 'Find duplicates', icon: Files, run: () => findDupes() }] : []),
       ...(app.user ? [{ label: 'Your shared links', icon: Link2, run: () => void openShares() }] : []),
       ...(canTrash() ? [{ label: 'Trash', icon: Trash2, run: () => (trash.open = true) }] : []),
       { label: 'Settings', icon: Settings, run: () => (settings.open = true) },

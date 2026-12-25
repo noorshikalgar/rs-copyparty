@@ -10,6 +10,7 @@ mod disk;
 pub mod dupes;
 pub mod error;
 mod exif;
+pub mod have;
 mod janitor;
 pub mod log;
 pub(crate) mod ops;
@@ -74,6 +75,7 @@ pub const FEATURES: &[&str] = &[
     "pack",
     "pictures",
     "duplicates",
+    "have",
 ];
 
 #[derive(Clone)]
@@ -145,6 +147,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/unzip", post(archive::unzip))
         .route("/api/pictures", post(pictures::pictures))
         .route("/api/duplicates", post(dupes::duplicates))
+        .route("/api/have", post(have::have))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
         .route("/api/themes", get(themes::list))

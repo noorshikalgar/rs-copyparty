@@ -365,6 +365,22 @@ impl Index {
         self.ready.load(Ordering::Acquire)
     }
 
+    /// Every file of one volume, if this person can read it.
+    pub(crate) fn volume(
+        &self,
+        s: &AppState,
+        user: Option<&str>,
+        url: &str,
+    ) -> Vec<crate::dupes::Candidate> {
+        let mut all = self.files(s, user, url);
+        all.retain(|c| {
+            s.vfs
+                .locate(&c.copy.path)
+                .is_some_and(|(vol, _)| vol.url == url)
+        });
+        all
+    }
+
     /// Every file this person can read at or under the folder `dir` ("" = everywhere).
     pub(crate) fn files(
         &self,

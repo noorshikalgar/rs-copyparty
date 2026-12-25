@@ -94,9 +94,24 @@ export async function enqueueEntries(entries: FileSystemEntry[], base: string): 
 
 export const active = () => uploads.jobs.some((j) => j.state === 'queued' || j.state === 'hashing' || j.state === 'sending');
 
+/** Keep a phone's screen on while files are sent: when it goes dark, the browser stops sending. Needs https. */
+let lamp: WakeLockSentinel | null = null;
+async function awake() {
+  if (!running || lamp || document.visibilityState !== 'visible') return;
+  try {
+    lamp = (await navigator.wakeLock?.request('screen')) ?? null;
+    lamp?.addEventListener('release', () => (lamp = null));
+    if (!running) void lamp?.release();
+  } catch {
+    /* battery saver, or not https */
+  }
+}
+document.addEventListener('visibilitychange', () => void awake());
+
 async function pump() {
   if (running) return;
   running = true;
+  void awake();
   try {
     for (;;) {
       const j = uploads.jobs.find((x) => x.state === 'queued');
@@ -105,6 +120,7 @@ async function pump() {
     }
   } finally {
     running = false;
+    void lamp?.release();
   }
 }
 

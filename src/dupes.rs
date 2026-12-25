@@ -132,7 +132,7 @@ fn stopped() -> io::Error {
 }
 
 /// The first and last bytes. For a small file that is all of it.
-fn edges(path: &Path, size: u64) -> io::Result<blake3::Hash> {
+pub(crate) fn edges(path: &Path, size: u64) -> io::Result<blake3::Hash> {
     let mut f = std::fs::File::open(path)?;
     let mut h = blake3::Hasher::new();
     let mut buf = Vec::new();
