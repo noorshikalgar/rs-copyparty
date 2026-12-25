@@ -30,15 +30,15 @@ use crate::{
     vfs::normalize,
 };
 
-struct Item {
+pub(crate) struct Item {
     root: PathBuf,
-    abs: PathBuf,
+    pub(crate) abs: PathBuf,
     /// Path inside the volume.
     rel: String,
 }
 
 /// An existing file or folder at URL path `path`, if the user has the permission `need` picks.
-fn item(
+pub(crate) fn item(
     s: &AppState,
     user: &Option<String>,
     path: &str,
@@ -120,12 +120,23 @@ pub struct MoveBody {
 #[derive(Serialize, Deserialize)]
 pub struct Moved {
     pub names: Vec<String>,
+    /// Zip and unzip: bytes before and after.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<(u64, u64)>,
+    /// Unzip: entries that were left out.
+    #[serde(default)]
+    pub skipped: u64,
 }
 
 /// The answer for a move, or 202 with an id and how far it is (moves to another disk copy, which takes time).
-fn move_reply(s: across::State) -> Response {
+pub(crate) fn move_reply(s: across::State) -> Response {
     match s {
-        across::State::Done(names) => Json(Moved { names }).into_response(),
+        across::State::Done(m) => Json(Moved {
+            names: m.names,
+            sizes: m.sizes,
+            skipped: m.skipped,
+        })
+        .into_response(),
         across::State::Running { id, done, total } => (
             StatusCode::ACCEPTED,
             Json(serde_json::json!({ "job": id, "done": done, "total": total })),
@@ -214,7 +225,7 @@ fn copy_items(
         tracing::info!(from = %crate::log::path(&it.abs), to = %crate::log::path(&dest.join(&name)), user = crate::log::who(user), "copied");
         names.push(name);
     }
-    Ok(names)
+    Ok(names.into())
 }
 
 fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Outcome {
@@ -235,7 +246,7 @@ fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Ou
         }
     }
     if far.is_empty() {
-        return Ok(names);
+        return Ok(names.into());
     }
     let mut total = 0;
     for f in &far {
@@ -251,7 +262,7 @@ fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Ou
         tracing::info!(from = %crate::log::path(&f), to = %crate::log::path(&dest.join(&name)), "moved to another disk");
         names.push(name);
     }
-    Ok(names)
+    Ok(names.into())
 }
 
 #[derive(Deserialize)]

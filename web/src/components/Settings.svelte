@@ -133,6 +133,7 @@
 
     <div class="main">
       <button class="btn sm x" onclick={close} data-tip="Close" data-kbd="Esc" aria-label="Close"><X size={16} /></button>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="body" bind:this={body} onscroll={spy} onwheel={() => (chosen = false)} ontouchmove={() => (chosen = false)} onpointerdown={() => (chosen = false)}>
         <section id="st-appearance" aria-labelledby="h-appearance">
           <h3 id="h-appearance">Appearance</h3>

@@ -1,15 +1,16 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen } from '@lucide/svelte';
 import { openShare, openShares } from './share.svelte';
 import { canTrash } from './trash.svelte';
 import { install, installApp } from './install.svelte';
 import { isPinned, togglePin, pins } from './pins.svelte';
 import * as api from './api';
-import { app, go, refresh, identityChanged } from './state.svelte';
+import { app, go, refresh, identityChanged, loadInfo } from './state.svelte';
 import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, settings, trash, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
-import { kind, typeNames } from './format';
+import type { Component } from 'svelte';
+import { kind, typeNames, sizeText } from './format';
 
 const absUrl = (path: string, dir: boolean) => location.origin + (dir ? api.dirUrl(path) : api.fileUrl(path));
 const roWhy = () => app.writeWhy ?? undefined;
@@ -90,7 +91,8 @@ export function tryCopy() {
   if (p.length) Object.assign(moveDlg, { paths: p, copy: true, open: true });
 }
 
-type MoveReply = { names: string[] } | { job: string; done: number; total: number };
+interface JobDone { names: string[]; sizes?: [number, number]; skipped?: number }
+type MoveReply = JobDone | { job: string; done: number; total: number };
 
 interface Trip { copy: boolean; from: string[]; to: string; what: string; where: string; undo: boolean }
 /** `undo`: offer to take a move back (for drags, which slip). */
@@ -117,11 +119,17 @@ async function moved({ copy, from, to, undo, what, where }: Trip, names: string[
   });
 }
 
-/** A copy, or a move to another disk, can take minutes: show how far it is until the server says it is done. */
+/** A copy, or a move to another disk, can take minutes. */
 async function watchMove(r: MoveReply, t: Trip) {
   const { copy, what, where } = t;
-  const text = () => `${copy ? 'Copying' : 'Moving'} ${what} to ${where}: ${'job' in r && r.total ? Math.floor((r.done / r.total) * 100) : 0}%`;
-  const id = toast(text(), { icon: FolderInput, progress: 0 });
+  await watch(r, { icon: FolderInput, doing: `${copy ? 'Copying' : 'Moving'} ${what} to ${where}`, failed: `Couldn’t ${copy ? 'copy' : 'move'} ${what}.`, lost: `The server was restarted during the ${copy ? 'copy' : 'move'}. Check both folders.` }, (r) => moved(t, r.names));
+}
+
+interface Words { icon: Component<any>; doing: string; failed: string; lost: string }
+/** Show how far a job on the server is, until it says it is done. */
+async function watch(r: MoveReply, w: Words, done: (r: JobDone) => Promise<void>) {
+  const text = () => `${w.doing}: ${'job' in r && r.total ? Math.min(99, Math.floor((r.done / r.total) * 100)) : 0}%`;
+  const id = 'job' in r ? toast(text(), { icon: w.icon, progress: 0 }) : 0;
   try {
     while ('job' in r) {
       const bar = toasts.find((x) => x.id === id);
@@ -135,14 +143,80 @@ async function watchMove(r: MoveReply, t: Trip) {
       });
     }
     dismiss(id);
-    await moved(t, r.names);
+    await done(r);
   } catch (e) {
     dismiss(id);
-    const err = e as api.ApiError;
-    const msg = err.status === 404 ? `The server was restarted during the ${copy ? 'copy' : 'move'}. Check both folders.` : err.message;
-    toast(`Couldn’t ${copy ? 'copy' : 'move'} ${what}. ${msg}`, { icon: FolderInput, kind: 'warn', ms: 12000 });
+    fail(e, w);
     await refresh(undefined, false);
   }
+}
+function fail(e: unknown, w: Words) {
+  const err = e as api.ApiError;
+  toast(`${w.failed} ${err.status === 404 && err.code === 'not_found' ? w.lost : err.message}`, { icon: w.icon, kind: 'warn', ms: 12000 });
+}
+
+// ----- zip and unzip on the server -----
+const canPack = () => !api.shareId && !!app.info?.features.includes('pack');
+/** Both write their result beside the original. */
+function whyPack(): string | undefined {
+  if (!canPack()) return 'Zipping isn’t possible here';
+  if (app.virtual) return 'This folder only holds volumes. Open one first';
+  if (!app.perms.read) return `Your account can’t read files in ${app.volName}`;
+  return app.writeWhy ?? undefined;
+}
+export const isPlainZip = (name: string) => /\.(zip|cbz)$/i.test(name);
+
+/** The new thing: in view if its folder is still open, else one click away. */
+async function landed(dir: string, name: string, folder: boolean, msg: string, note = '') {
+  const here = app.path === dir;
+  if (here) await refresh(name, true);
+  void loadInfo();
+  toast(msg + note, {
+    icon: FileArchive, kind: 'ok', ms: note ? 10000 : 6000,
+    ...(folder || !here ? { action: { label: folder ? 'Open' : 'Show', run: () => void (folder ? go(api.join(dir, name)) : go(dir, { focus: name })) } } : {}),
+  });
+}
+
+export async function tryPack() {
+  const why = whyPack();
+  if (why) return readOnlyToast('nothing was zipped', why);
+  const dir = app.path;
+  const names = app.targets().map((x) => x.name);
+  if (!names.length) return;
+  const what = names.length === 1 ? names[0] : `${names.length} items`;
+  const w = { icon: FileArchive, doing: `Zipping ${what}`, failed: `Couldn’t zip ${what}.`, lost: 'The server was restarted, so it stopped. Try again.' };
+  try {
+    await watch(await api.post<MoveReply>('/api/pack', { dir, names }), w, async (r) => {
+      const [from, to] = r.sizes ?? [0, 0];
+      const small = to < from * 0.95;
+      await landed(dir, r.names[0], false, `Made ${r.names[0]}: ${sizeText(to)}${small ? `, was ${sizeText(from)}` : ''}`, !small && from > 1e6 ? '. These files were already compressed, so it saves no space.' : '');
+    });
+  } catch (e) {
+    fail(e, w);
+  }
+}
+
+export async function tryUnzip(name?: string) {
+  const why = whyPack();
+  if (why) return readOnlyToast('nothing was unzipped', why);
+  const dir = app.path;
+  name ??= app.targets()[0]?.name;
+  if (!name) return;
+  const w = { icon: FileArchive, doing: `Unzipping ${name}`, failed: `Couldn’t unzip ${name}.`, lost: 'The server was restarted, so it stopped. Try again.' };
+  try {
+    await watch(await api.post<MoveReply>('/api/unzip', { path: api.join(dir, name) }), w, async (r) => {
+      const n = r.skipped ?? 0;
+      await landed(dir, r.names[0], true, `Unzipped into ${r.names[0]}`, n ? `. ${n === 1 ? '1 item was' : `${n} items were`} left out: hidden files, links, or names that can’t be used here.` : '');
+    });
+  } catch (e) {
+    fail(e, w);
+  }
+}
+/** Z: a zip is unpacked, anything else is zipped. */
+export function zipKey() {
+  const t = app.targets();
+  if (t.length === 1 && t[0].kind === 'file' && isPlainZip(t[0].name)) void tryUnzip();
+  else void tryPack();
 }
 
 export async function tryDelete() {
@@ -332,7 +406,7 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   const items: MenuItem[] = [];
   if (one?.kind === 'dir') items.push({ label: 'Open', icon: FolderOpen, kbd: 'Enter', run: () => go(api.join(app.path, one.name)) });
   if (one?.kind === 'file') items.push({ label: kind(one) === 'audio' ? 'Play' : 'Preview', icon: kind(one) === 'audio' ? Play : Eye, kbd: 'Space', run: () => openPreview(app.items.indexOf(one)) });
-  items.push({ label: one?.kind === 'file' ? 'Download' : 'Download as zip', icon: one?.kind === 'file' ? Download : FileArchive, kbd: 'D', run: downloadTargets });
+  items.push({ label: one?.kind === 'file' ? 'Download' : 'Download as zip', icon: Download, kbd: 'D', run: downloadTargets });
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });
   if (one && canShare()) items.push({ label: 'Share…', icon: Share2, kbd: 'S', run: () => openShare(api.join(app.path, one.name), one.name, one.kind === 'dir') });
@@ -342,6 +416,11 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   }
   items.push({ sep: true });
   if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv, run: tryRename });
+  if (canPack()) {
+    const zp = whyPack();
+    if (one?.kind === 'file' && isPlainZip(one.name)) items.push({ label: 'Unzip here', icon: PackageOpen, kbd: 'Z', disabled: !!zp, why: zp, run: () => void tryUnzip() });
+    else items.push({ label: 'Compress to zip', icon: FileArchive, kbd: 'Z', disabled: !!zp, why: zp, run: () => void tryPack() });
+  }
   const cp = whyCopy();
   items.push({ label: 'Copy to…', icon: CopyIcon, kbd: 'C', disabled: !!cp, why: cp, run: tryCopy });
   items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv, run: tryMove });

@@ -2,6 +2,7 @@
 
 pub mod access;
 mod across;
+mod archive;
 pub mod auth;
 pub mod config;
 mod dav;
@@ -55,7 +56,7 @@ use crate::{
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
     "upload", "mkdir", "move", "copy", "delete", "trash", "edit", "zip", "thumbs", "share",
-    "search", "dav", "stats",
+    "search", "dav", "stats", "pack",
 ];
 
 #[derive(Clone)]
@@ -123,6 +124,8 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
+        .route("/api/pack", post(archive::pack))
+        .route("/api/unzip", post(archive::unzip))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
         .route("/api/themes", get(themes::list))

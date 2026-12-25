@@ -2,6 +2,15 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (zip and unzip, dashboard numbers, disk warning)
+- **Zip** (`POST /api/pack`, key Z): takes what a downloaded zip takes (one `pick` + `add` for both). Needs `read` and `write`. Already compressed types are stored, not squeezed again. Progress runs through the same jobs as a long move.
+- **Unzip** (`POST /api/unzip`): own folder; a zip with one folder inside becomes that folder. Every name must pass `valid_name`, so nothing leaves the folder; dot files, links and bad names are left out and counted. Password zips, claims of 500x growth above 10 GB, and too little space are refused before writing. A broken checksum removes everything it wrote.
+- Built as `.zip.<id>.part` / `.unzip.<id>.part`, renamed when complete. Zip dates are local time now, also in downloads (were UTC).
+- **Dashboard key** (`/api/stats`): one per user, only its hash is kept in `<state>/stats.json`. It counts what its owner can read and opens nothing.
+- Two volumes on one disk are one disk: told apart by equal free space, because mount names differ inside a container.
+- **Disk warning:** default 10 GB, `<state>/settings.json`. Any volume admin may set it. Sizes are decimal everywhere (1 GB = 1000 MB).
+- Word to PDF: no (image 65 MB to about 450 MB).
+
 ## 2026-12-25 (seven features at once)
 - **Phone:** one tap opens. A long press picks, then taps add and remove, and a bar at the bottom acts on them. The sidebar's things (volumes, pins, trash, settings) are in a menu, because phones have no sidebar.
 - **Install as an app:** manifest and icons only, no service worker: without the server there is nothing to show. Browsers need https for it (iPhone: Share, Add to Home Screen). Share pages have no manifest.

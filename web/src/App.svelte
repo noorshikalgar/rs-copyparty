@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings, trash } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, tryCopy, filterMenu } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, tryCopy, filterMenu, zipKey } from './lib/actions';
   import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -154,6 +154,7 @@
           case 'n': e.preventDefault(); return startNewFolder();
           case 'm': e.preventDefault(); return tryMove();
           case 'c': e.preventDefault(); return tryCopy();
+          case 'z': return zipKey();
         }
     }
     if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) {

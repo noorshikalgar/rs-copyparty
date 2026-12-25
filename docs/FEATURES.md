@@ -75,16 +75,20 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | TFTP | v3 | small own code | low |
 | SMB | v3 | no mature Rust server exists; copyparty's is also marked experimental | **high** |
 
-## Ideas, not decided (owner, 2026-12-25)
-| Idea | View |
+## Ideas (owner, 2026-12-25)
+| Idea | State |
 |---|---|
-| Unzip here / zip here, on the server | Yes, first. Runs like a long move, with progress |
-| Shrink and convert pictures (HEIC to JPG, smaller size) | Yes. Always a new file beside the original |
-| Shrink video | Maybe: heavy for a NAS, needs a queue, one at a time |
-| Numbers for dashboards (Yavka card): free space, files, added today, shared links | Yes, small: one read-only address with its own key, never file names |
-| Split screen: two folders side by side | Yes, as its own step: the app holds one open folder today |
-| Convert documents (Word to PDF) | No: needs LibreOffice, the image gets several times bigger |
-| What fills the disk; find duplicates; phone photo backup; warn when the disk is nearly full | Good next candidates |
+| Zip and unzip on the server | Done |
+| Numbers for dashboards (Yavka card) | Done |
+| Warn when a disk is nearly full | Done |
+| Shrink and convert pictures (HEIC to JPG, smaller size) | Next. Always a new file beside the original |
+| Find duplicates | Next. The person picks what goes to the trash |
+| Phone photo backup | Next. A button that skips what is already there: web apps can't upload in the background |
+| Quiet films: louder sound in the player | After those |
+| Small player in the corner, with a list and "play next" | After those. One player for music and video, never two at once |
+| Split screen: two folders side by side | Last, not now: the app holds one open folder today |
+| Convert documents (Word to PDF) | No (owner): LibreOffice makes the image from 65 MB to about 450 MB |
+| Shrink video, shrink PDF | No: too heavy for a NAS |
 
 ## What "better" means here
 Same power, but: calm UI, every state designed, every option findable, keyboard-first,
