@@ -8,6 +8,7 @@
   import { play, toggleAuto, toggleSide, following, stopPlayer, openTrack, dropFromList, NextUp } from '../lib/playing.svelte';
   import { fileUrl } from '../lib/api';
   import { loudness, sound, toggleLouder } from '../lib/sound.svelte';
+  import PlayList from './PlayList.svelte';
   import { pop } from '../lib/motion';
 
   let audio = $state<HTMLMediaElement>();
@@ -82,11 +83,7 @@
     return { destroy: () => { o.disconnect(); root.removeProperty('--dock'); root.removeProperty('--dock-r'); } };
   }
   let open = $state(false);
-  let ul = $state<HTMLElement>();
-  $effect(() => {
-    void player.track;
-    ul?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  });
+
   function jump(to: number) {
     if (audio && dur) audio.currentTime = Math.max(0, Math.min(dur, to));
   }
@@ -191,17 +188,8 @@
       <div class="list">
         <div class="auto"><span id="pl-auto">Play next automatically</span>
           <button class="switch" role="switch" aria-checked={play.auto} aria-labelledby="pl-auto" onclick={toggleAuto}><i></i></button></div>
-        <ul bind:this={ul} aria-label="Playing list">
-          {#each player.queue as q (q.path)}
-            {@const now = q.path === player.track.path}
-            <li class:now>
-              <button class="pick" onclick={() => pick(q)} aria-current={now || undefined} data-tip={q.name}>
-                {#if now}<Play size={14} />{:else if q.video}<Film size={14} />{:else}<Music size={14} />{/if}<span class="nm">{q.name.replace(/\.[^.]+$/, '')}</span></button>
-              <button class="btn sm rm" onclick={() => dropFromList(q)} data-tip="Take off the list" aria-label="Take {q.name} off the list"><X size={14} /></button>
-            </li>
-          {/each}
-        </ul>
-        <p>To add more: use the menu (⋯) of a song or video in any folder.</p>
+        <PlayList list={player.queue} current={player.track.path} onPick={pick} onOrder={(l) => (player.queue = l)} onRemove={dropFromList} />
+        <p>Drag to change the order. To add more, use the menu (⋯) of a song or video in any folder.</p>
       </div>
     {/if}
   </div>
@@ -237,14 +225,6 @@
   /* The list opens above, so the buttons stay under the pointer. */
   .list { order: -1; margin: -8px -8px 8px -12px; border-bottom: 1px solid var(--line); padding: 8px; }
   .auto { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px 10px; font-size: 13px; }
-  ul { list-style: none; margin: 0; padding: 0; max-height: min(240px, 30vh); overflow: auto; }
-  li { display: flex; align-items: center; border-radius: var(--r2); color: var(--text2); }
-  li:hover { background: var(--hover); }
-  li.now { background: var(--accent-soft); color: var(--text); }
-  .pick { flex: 1; min-width: 0; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13px; text-align: left; cursor: pointer; color: inherit; border-radius: var(--r2); }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .pick :global(svg) { flex: none; color: var(--text3); }
-  .now .pick :global(svg) { color: var(--accent); }
   .list p { margin: 8px 8px 0; font-size: 12.5px; color: var(--text3); }
   .phone { display: none; }
   /* Phones: one slim bar. The rest opens with the list. */
@@ -256,7 +236,6 @@
     video { grid-column: 1; width: 80px; margin: 0; border-radius: var(--r2); }
     .video .t { grid-column: 2; }
     .t .nm { font-size: 13px; }
-    .pick { min-height: 44px; }
     .ctl { display: none; }
     .open .ctl { display: grid; margin: 0; }
     .mid { gap: 24px; }

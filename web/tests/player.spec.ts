@@ -105,7 +105,7 @@ test('the next episode follows after a moment, in full screen too, unless that i
   await expect(v.locator('.next')).toHaveCount(0);
   await expect(v.locator('.title'), 'Escape only said no').toContainText('E02');
 
-  await v.getByRole('button', { name: 'Play next automatically' }).click();
+  await v.getByRole('switch', { name: 'Play next automatically' }).click();
   await end();
   await expect.poll(() => video.evaluate((x: HTMLVideoElement) => x.ended)).toBe(true);
   await page.waitForTimeout(300);
@@ -127,6 +127,66 @@ test('the next episode follows after a moment, in full screen too, unless that i
   await expect.poll(() => small(page).locator('video').evaluate((x: HTMLVideoElement) => x.ended)).toBe(true);
   await expect(small(page)).toContainText('12 of 12');
   await expect(small(page)).not.toContainText('Next in');
+});
+
+test('beside the big video: the list is in sight, a click plays, a drag changes what comes next', async ({ page }) => {
+  await page.goto(S);
+  await row(page, 'E03.1080p.WEB.mp4').dblclick();
+  const v = page.locator('.viewer');
+  const items = v.getByRole('listitem');
+  const names = async () => (await items.locator('.nm').allTextContents()).map((n) => n.match(/E(\d\d)/)![1]).slice(0, 5);
+  await expect(items).toHaveCount(12);
+  await expect(v.locator('[aria-current]')).toContainText('S01E03');
+  // Steps go through the list, not through the subtitles between the episodes.
+  await expect(v.locator('.nav')).toContainText('3 of 12');
+  await v.locator('.nav').getByRole('button', { name: 'Next' }).click();
+  await expect(v.locator('.title')).toContainText('E04.1080p.WEB.mp4');
+  await items.nth(0).getByRole('button', { name: /^Night/ }).click();
+  await expect(v.locator('.title')).toContainText('E01.1080p.WEB.mp4');
+
+  // Episode 5 right after episode 1.
+  const from = (await items.nth(4).boundingBox())!, to = (await items.nth(1).boundingBox())!;
+  await page.mouse.move(from.x + 150, from.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 150, from.y, { steps: 4 });
+  await page.mouse.move(to.x + 150, to.y + 25, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(names).toEqual(['01', '05', '02', '03', '04']);
+  await expect(v.locator('.title'), 'a drag is not a click').toContainText('E01');
+  // Escape puts it back, and the viewer stays.
+  await page.mouse.move(from.x + 150, from.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 150, from.y - 100, { steps: 5 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(names).toEqual(['01', '05', '02', '03', '04']);
+  // The keyboard does the same, and keeps the row.
+  await items.nth(2).getByRole('button', { name: /^Night/ }).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(names).toEqual(['01', '05', '03', '02', '04']);
+  await page.keyboard.press('ArrowUp');
+  await expect(items.nth(2).getByRole('button', { name: /^Night/ })).toBeFocused();
+
+  await items.nth(3).getByRole('button', { name: /off the list/ }).click();
+  await expect(items).toHaveCount(11);
+  await v.locator('video').evaluate((x: HTMLVideoElement) => { x.currentTime = x.duration - 0.2; void x.play(); });
+  await expect(v.locator('.next')).toContainText('S01E05');
+  await page.keyboard.press('n');
+  await expect(v.locator('.title')).toContainText('E05');
+  // The order comes along to the corner and back.
+  await page.keyboard.press('i');
+  await expect(small(page)).toContainText('2 of 11');
+  await small(page).getByRole('button', { name: 'Make big' }).click();
+  await expect.poll(names).toEqual(['01', '05', '03', '04', '06']);
+  // Hidden stays hidden.
+  await v.locator('.nav').getByRole('button', { name: /show or hide the list/ }).click();
+  await expect(items).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(v).toHaveCount(0);
+  await row(page, 'E03.1080p.WEB.mp4').dblclick();
+  await expect(v.getByRole('button', { name: 'Playing list' })).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('l');
+  await expect.poll(names, 'closing ended that order').toEqual(['01', '02', '03', '04', '05']);
 });
 
 test('the list is there with reduced motion too, when the viewer goes away at once', async ({ page }) => {
@@ -152,5 +212,24 @@ test.describe('phone', () => {
     await expect(small(page).getByRole('button', { name: 'Next track' })).toBeVisible();
     await small(page).locator('video').tap();
     await expect(page.locator('.viewer .title')).toContainText('E03');
+    // Upright, the list is under the video. A finger on the handle drags; anywhere else it scrolls.
+    const items = page.locator('.viewer').getByRole('listitem');
+    const pic = (await page.locator('.viewer video').boundingBox())!;
+    expect((await page.locator('.viewer aside').boundingBox())!.y).toBeGreaterThanOrEqual(pic.y + pic.height - 1);
+    const cdp = await page.context().newCDPSession(page);
+    const finger = async (x: number, y: number, by: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (by * i) / 8 }] });
+      await page.waitForTimeout(50);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const first = (await items.nth(0).locator('.grip').boundingBox())!;
+    await finger(first.x + 12, first.y + 20, first.height + 4);
+    await expect(items.nth(1)).toContainText('S01E01');
+    await expect(items.nth(0)).toContainText('S01E02');
+    const text = (await items.nth(2).boundingBox())!;
+    await finger(text.x + 200, text.y + 20, -120);
+    await expect.poll(() => page.locator('.viewer aside ul').evaluate((u) => u.scrollTop)).toBeGreaterThan(20);
+    await expect(items.nth(2)).toContainText('S01E03');
   });
 });

@@ -7,7 +7,7 @@ import { kind } from './format';
 import type { Entry } from './api';
 import { FileX } from '@lucide/svelte';
 
-const AUTO = 'rcp.play-next', SIDE = 'rcp.player-right';
+const AUTO = 'rcp.play-next', SIDE = 'rcp.player-right', LIST = 'rcp.player-list';
 const read = (k: string, d: boolean) => {
   try {
     return (localStorage.getItem(k) ?? (d ? '1' : '0')) === '1';
@@ -22,8 +22,12 @@ const write = (k: string, v: boolean) => {
     /* until the page is closed, then */
   }
 };
-export const play = $state({ auto: read(AUTO, true), right: read(SIDE, true) });
+export const play = $state({ auto: read(AUTO, true), right: read(SIDE, true), list: read(LIST, true) });
+/** The order made in the viewer. Kept apart from the small player's list, which may be waiting, paused, with other files. */
+export const viewer = $state({ list: null as Track[] | null });
 export const toggleAuto = () => write(AUTO, (play.auto = !play.auto));
+/** The list beside the big video. */
+export const showList = (on: boolean) => write(LIST, (play.list = on));
 export const toggleSide = () => write(SIDE, (play.right = !play.right));
 
 export const isMedia = (x: Entry) => kind(x) === 'audio' || kind(x) === 'video';
@@ -34,9 +38,16 @@ export function playSong(x: Entry) {
   player.queue = folder('audio');
   player.track = track(x);
 }
+const inside = (list: Track[] | null, path: string) => !!list?.some((q) => q.path === path);
 /** The list a video in the viewer belongs to: the playing list if it is in it, else its folder. */
 export function videoList(path: string): Track[] {
-  return player.queue.some((q) => q.path === path) ? player.queue : folder('video');
+  if (inside(viewer.list, path)) return viewer.list!;
+  return inside(player.queue, path) ? player.queue : folder('video');
+}
+/** Another order, or one less, while the video at `path` is in the viewer. */
+export function setVideoList(path: string, list: Track[]) {
+  if (viewer.list || !inside(player.queue, path)) viewer.list = list;
+  else player.queue = list;
 }
 /** What follows by itself. Songs go round, as they always did; a list with a video ends at its end. */
 export function following(list: Track[], path: string): Track | null {
@@ -47,6 +58,7 @@ export function following(list: Track[], path: string): Track | null {
 /** From the viewer to the corner. The caller closes the viewer. */
 export function minimise(path: string, name: string, t: number) {
   player.queue = videoList(path);
+  viewer.list = null;
   player.t = t;
   player.track = { path, name, video: true };
 }
@@ -59,7 +71,7 @@ export function stopPlayer() {
 /** Show a video in the viewer, in whatever folder it is. */
 export async function openTrack(t: Track) {
   const dir = parent(t.path);
-  const list = player.queue;
+  const list = player.queue, own = viewer.list;
   if (dir !== app.path) {
     preview.name = null;
     await go(dir);
@@ -69,6 +81,7 @@ export async function openTrack(t: Track) {
   app.selectOnly(i);
   preview.name = t.name;
   player.queue = list;
+  viewer.list = own;
 }
 
 /** What of the selection can still be added to the playing list. */

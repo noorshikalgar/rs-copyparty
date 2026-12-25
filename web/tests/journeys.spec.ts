@@ -173,8 +173,9 @@ test('viewer: video plays in its player, with keys and the subtitles next to it'
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => video.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(5);
   expect(await video.evaluate((x: HTMLVideoElement) => [...x.textTracks].map((t) => t.label))).toEqual(['English']);
+  // The video before it, not the subtitle file in between.
   await page.keyboard.press('Shift+ArrowLeft');
-  await expect(v.locator('.title')).toContainText('walk.en.srt');
+  await expect(v.locator('.title')).toContainText('quiet.mp4');
   await page.keyboard.press('Escape');
   await closed(page);
   await openSample(page, 'old-camera.avi');

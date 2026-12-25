@@ -7,8 +7,9 @@
   import { fileUrl, join } from '../lib/api';
   import { Volume2, ListVideo, PictureInPicture2, X } from '@lucide/svelte';
   import { loudness, sound, toggleLouder } from '../lib/sound.svelte';
-  import { player } from '../lib/layers.svelte';
-  import { play, toggleAuto, videoList, following, minimise, openTrack, NextUp } from '../lib/playing.svelte';
+  import { player, type Track } from '../lib/layers.svelte';
+  import { play, toggleAuto, showList, viewer, videoList, setVideoList, following, minimise, openTrack, NextUp } from '../lib/playing.svelte';
+  import PlayList from '../components/PlayList.svelte';
   import { useView, decode, type ViewFile } from './bar.svelte';
 
   let { file, onFail, onClose }: { file: ViewFile; onFail: () => void; onClose: () => void } = $props();
@@ -22,12 +23,20 @@
   let handedOver = false; // a plain flag: while a component goes away, Svelte shows it state as it was before
   const up = new NextUp();
   const list = $derived(file.path ? videoList(file.path) : []);
+  const pos = $derived(list.findIndex((q) => q.path === file.path));
+  const many = $derived(list.length > 1);
+  // A phone on its side has no room for both: there the list waits until it is asked for.
+  const low = matchMedia('(max-height: 480px)').matches;
+  let lowList = $state(false);
+  const listed = $derived(many && (low ? lowList : play.list));
+  const flipList = () => (low ? (lowList = !lowList) : showList(!play.list));
   const VOL = 'rcp.volume';
 
   // The player's own keys work wherever the focus is in this window, not only inside it.
   function key(e: KeyboardEvent): boolean {
     if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key.toLowerCase() === 'i' && file.path) { small(); return true; }
+    if (e.key.toLowerCase() === 'l' && many) { flipList(); return true; }
     if (!video) return false;
     const onButton = (e.target as Element).closest('button, a');
     switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
@@ -45,7 +54,20 @@
     }
     return false;
   }
-  useView(() => ({ tools, key, ownArrows: true, ownFull: true }));
+  useView(() => ({
+    tools, key, ownArrows: true, ownFull: true,
+    nav: many ? { pos, total: list.length, step: (d) => to(list[(pos + d + list.length) % list.length]), list: flipList } : undefined,
+  }));
+  function to(t: Track) {
+    if (t.path === file.path) return void (video?.paused ? video.play().catch(() => {}) : video?.pause());
+    if (t.video) return void openTrack(t);
+    // A song in the list: that is for the small player.
+    handedOver = true;
+    player.queue = list;
+    viewer.list = null;
+    player.track = t;
+    onClose();
+  }
 
   async function findSubs(file: ViewFile) {
     const base = file.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -80,7 +102,10 @@
       up.cancel();
       cur?.subs.forEach((x) => URL.revokeObjectURL(x.url));
       // Closed, not made small: that list is over.
-      if (!handedOver && !player.track) player.queue = [];
+      if (!handedOver) {
+        viewer.list = null;
+        if (!player.track) player.queue = [];
+      }
       // Stop the download too, not only the picture.
       if (video) {
         video.pause();
@@ -121,13 +146,7 @@
   }
   function ended() {
     const n = play.auto ? following(list, file.path) : null;
-    if (n) up.start(n, (t) => {
-      if (t.video) return void openTrack(t);
-      // A song in the list: that is for the small player.
-      handedOver = true;
-      player.track = t;
-      onClose();
-    });
+    if (n) up.start(n, to);
   }
   $effect(() => {
     if (!video) return;
@@ -150,7 +169,7 @@
 
 {#snippet tools()}
   <button class="btn" onclick={toggleLouder} aria-pressed={sound.louder} aria-label="Louder" data-tip={sound.louder ? 'Back to the sound as it is in the file' : 'For quiet films: lifts speech, keeps loud scenes as they are'} data-kbd="B"><Volume2 size={16} /><span class="txt">Louder</span></button>
-  {#if list.length > 1}<button class="btn" onclick={toggleAuto} aria-pressed={play.auto} aria-label="Play next automatically" data-tip={play.auto ? 'The next video starts by itself' : 'Stops after this video'}><ListVideo size={16} /><span class="txt">Play next</span></button>{/if}
+  {#if many}<button class="btn" onclick={flipList} aria-pressed={listed} aria-label="Playing list" data-tip={listed ? 'Hide the list' : 'Show the list'} data-kbd="L"><ListVideo size={16} /><span class="txt">List</span></button>{/if}
   {#if file.path}<button class="btn" onclick={small} aria-label="Make small" data-tip="Keep watching in the corner while you browse" data-kbd="I"><PictureInPicture2 size={16} /></button>{/if}
 {/snippet}
 
@@ -162,6 +181,7 @@
 }} />
 
 {#if cur}
+<div class="watch" class:listed>
   <video-player bind:this={host} tabindex="-1">
     <video-neutral-skin>
       <!-- svelte-ignore a11y_media_has_caption (added when a subtitle file lies next to the video) -->
@@ -182,9 +202,30 @@
       </div>
     {/if}
   </video-player>
+  {#if listed}
+    <aside aria-label="Playing list">
+      <header><h3>Playing list</h3><span>{pos + 1} of {list.length}</span><button class="btn sm" onclick={flipList} data-tip="Hide the list" data-kbd="L" aria-label="Hide the list"><X size={16} /></button></header>
+      <div class="auto"><span id="vl-auto">Play next automatically</span>
+        <button class="switch" role="switch" aria-checked={play.auto} aria-labelledby="vl-auto" onclick={toggleAuto}><i></i></button></div>
+      <PlayList big {list} current={file.path} onPick={to} onOrder={(l) => setVideoList(file.path, l)} onRemove={(t) => setVideoList(file.path, list.filter((q) => q.path !== t.path))} />
+    </aside>
+  {/if}
+</div>
 {/if}
 
 <style>
+  .watch { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .watch.listed { grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 380px); }
+  aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 8px; border-left: 1px solid var(--line); background: var(--bg); }
+  aside header { display: flex; align-items: center; gap: 8px; padding: 0 0 0 8px; }
+  h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  aside header span { flex: 1; font-size: 12.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
+  .auto { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 12px; font-size: 13px; color: var(--text2); }
+  /* A phone held upright: the video on top, the list under it. */
+  @media (max-width: 760px) and (orientation: portrait) {
+    .watch.listed { grid-template: minmax(220px, 40%) minmax(0, 1fr) / minmax(0, 1fr); }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
   video-player, video-neutral-skin { display: block; width: 100%; height: 100%; }
   video-player {
     background: #000; color: #fff;

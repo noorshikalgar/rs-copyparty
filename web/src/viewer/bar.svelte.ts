@@ -13,6 +13,12 @@ export interface ViewFile {
   modified: number | null;
 }
 
+export interface Nav {
+  pos: number;
+  total: number;
+  step: (d: number) => void;
+  list?: () => void;
+}
 export interface View {
   tools?: Snippet;
   /** Gets keys before the frame does. True = handled. */
@@ -23,6 +29,8 @@ export interface View {
   hold?: (go: () => void) => void;
   /** Being worked on: a refresh of the folder must not touch it. */
   busy?: boolean;
+  /** It goes through something else than the files of the folder (video: the playing list). `list` shows it. */
+  nav?: Nav;
   /** It has a full screen button of its own. */
   ownFull?: boolean;
 }

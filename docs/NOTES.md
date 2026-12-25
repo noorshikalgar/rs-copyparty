@@ -2,6 +2,14 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (playing list beside the video)
+- The user, about the viewer's "2 of 3": "why is there no list? selectable, proper visible, drag to arrange the order". The list was only in the small player.
+- `PlayList.svelte` for both places. Beside the big video it is open from the start (`L`, the List button or the counter hide it, remembered); under the video on an upright phone; closed at first on a phone on its side.
+- In a video, ‹ › and the counter follow the list, not the files between the episodes. Only when it was reached by flipping through photos do they go on through the photos.
+- Drag: the mouse takes the whole row, a finger the handle (the rest scrolls). Alt + up/down does the same. Rows are only shifted while dragging, not moved in the page: a finger would lose the row.
+- An order lasts until the video or the small player is closed. Not saved.
+- "Play next automatically" moved from the bar into the list.
+
 ## 2026-12-25 (small player and playing list)
 - The user's idea, checked against the code first and kept: a video made small in the corner, a list from its folder, "play next automatically", "Add to playing list" from any folder.
 - One player for music and video (`Player.svelte`, `lib/playing.svelte.ts`). The viewer and the small player hand a video over at its second; two sounds never play together.
