@@ -16,7 +16,13 @@
   let box = $state<HTMLDivElement>();
   let full = $state(false);
 
-  const it = $derived(preview.name === null ? null : (app.items.find((x) => x.name === preview.name && x.kind === 'file') ?? null));
+  // While a file is being edited it stays as it was opened, whatever a refresh says: typed text is never lost.
+  let last: (typeof app.items)[number] | null = null;
+  const it = $derived.by(() => {
+    if (preview.name === null) return (last = null);
+    if (bar.view.busy && last?.name === preview.name) return last;
+    return (last = app.items.find((x) => x.name === preview.name && x.kind === 'file') ?? null);
+  });
   const open = $derived(it !== null);
   // Everything ← → steps through: files, not folders, not audio (audio plays in the player).
   const ring = $derived(app.items.filter((x) => x.kind === 'file' && kind(x) !== 'audio').map((x) => x.name));
@@ -26,6 +32,7 @@
 
   function step(d: number) {
     if (ring.length < 2) return;
+    if (bar.view.hold) return bar.view.hold(() => step(d));
     const name = ring[(own.pos + d + ring.length) % ring.length];
     app.selectOnly(app.items.findIndex((x) => x.name === name));
     preview.name = name;
@@ -57,6 +64,7 @@
     else void box?.requestFullscreen().catch(() => {});
   }
   function close() {
+    if (bar.view.hold) return bar.view.hold(close);
     if (document.fullscreenElement) void document.exitFullscreen();
     onClose();
   }
@@ -82,7 +90,7 @@
   }
   // Keep Tab inside. The browser moves the focus itself, also through a player's own buttons; only the ends are joined.
   function trap(e: KeyboardEvent) {
-    const f = [...box!.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex="0"]')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null);
+    const f = [...box!.querySelectorAll<HTMLElement>('button, a[href], input, textarea, [tabindex="0"]')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null);
     const at = document.activeElement;
     if (!f.length) return;
     if (e.shiftKey && (at === f[0] || at === box)) { e.preventDefault(); f.at(-1)!.focus(); }

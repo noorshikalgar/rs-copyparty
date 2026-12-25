@@ -1,6 +1,7 @@
 <script lang="ts">
   // Picks the right view for a file. Each one is loaded only when it is needed, so the app itself stays small.
   import { Download, FileQuestion, ImageOff, VideoOff, FileX, RefreshCw } from '@lucide/svelte';
+  import { untrack } from 'svelte';
   import { sizeText, isZip } from '../lib/format';
   import { download } from '../lib/clipboard';
   import { downloadTargets } from '../lib/actions';
@@ -73,7 +74,7 @@
   {:else if shape === 'zip'}
     {#await import('./ZipView.svelte')}{@render wait()}{:then v}<v.default {file} {onClose} onFail={cantLoad} />{:catch e}{@render say(bad(e))}{/await}
   {:else if shape === 'file'}
-    {#await probe()}{@render wait()}{:then p}
+    {#await untrack(probe)}{@render wait()}{:then p}
       {#if p === 'text'}
         {#await import('./TextView.svelte')}{@render wait()}{:then v}<v.default {file} onFail={cantLoad} />{:catch e}{@render say(bad(e))}{/await}
       {:else}{@render say(none)}{/if}

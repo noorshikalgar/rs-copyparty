@@ -19,6 +19,10 @@ export interface View {
   key?: (e: KeyboardEvent) => boolean;
   /** ← → do something else here (video: seek), so the frame steps with Shift + ← →. */
   ownArrows?: boolean;
+  /** Something here would be lost (unsaved text). It keeps the file open and asks; `go` runs if the answer is to leave. */
+  hold?: (go: () => void) => void;
+  /** Being worked on: a refresh of the folder must not touch it. */
+  busy?: boolean;
   /** It has a full screen button of its own. */
   ownFull?: boolean;
 }
@@ -74,6 +78,15 @@ export function decode(bytes: Uint8Array, whole: boolean): string | null {
     return new TextDecoder('windows-1252').decode(bytes);
   }
 }
+export function isUtf8(bytes: Uint8Array): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** For files with an unknown ending: is it readable text? Stricter than decode, so binaries don't show as rubbish. */
 export function looksText(bytes: Uint8Array): boolean {
   if (!bytes.length) return false;

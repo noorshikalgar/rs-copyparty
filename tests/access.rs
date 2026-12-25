@@ -780,6 +780,76 @@ async fn the_trash_lists_restores_and_empties_only_where_you_may_delete() {
     assert!(!vol.join(".trash").join(id).exists() && vol.join("Trips/Goa/plan.txt").exists());
 }
 
+#[tokio::test]
+async fn editing_text_keeps_the_old_version_and_never_overwrites_someone_elses_work() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    let doc = e.root.join("noor/diary.txt");
+    let save = async |who, path: &str, text: &str, base: Option<&str>| {
+        post_json(
+            &e.app,
+            "/api/save",
+            who,
+            serde_json::json!({ "path": path, "text": text, "base": base }),
+        )
+        .await
+    };
+    let hash = |s: &str| blake3::hash(s.as_bytes()).to_hex().to_string();
+    let p = "private/noor/diary.txt";
+
+    let r = save(noor, p, "day 2\r\n", Some(&hash("dear diary"))).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let r: rs_copyparty::save::Saved = r.json();
+    assert_eq!(r.hash, hash("day 2\r\n"));
+    assert_eq!(std::fs::read(&doc).unwrap(), b"day 2\r\n");
+    let old = vec![("diary.txt".to_string(), "dear diary".to_string())];
+    assert_eq!(trashed(&e.root.join("noor")), old);
+
+    // Saving the same again makes no new version.
+    assert_eq!(
+        save(noor, p, "day 2\r\n", Some(&r.hash)).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(trashed(&e.root.join("noor")), old);
+
+    // Changed on disk meanwhile: refused, until the person says so. Then that version is kept too.
+    std::fs::write(&doc, "from the phone").unwrap();
+    let no = save(noor, p, "day 3", Some(&r.hash)).await;
+    assert_eq!(no.status, StatusCode::CONFLICT);
+    assert!(no.text().contains("\"changed\""));
+    assert_eq!(std::fs::read(&doc).unwrap(), b"from the phone");
+    assert_eq!(save(noor, p, "day 3", None).await.status, StatusCode::OK);
+    assert_eq!(std::fs::read(&doc).unwrap(), b"day 3");
+    assert_eq!(trashed(&e.root.join("noor")).len(), 2);
+
+    // Who may not replace files may not edit them; hidden, missing and folder paths are no way in.
+    let sara = Some(("sara", "sara-pw")); // rw on "/", no delete
+    assert_eq!(
+        save(sara, "readme.txt", "x", None).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        save(None, "readme.txt", "x", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(save(sara, p, "x", None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        save(noor, "private/noor/new.txt", "x", None).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        save(noor, "private/noor", "x", None).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    for bad in ["private/noor/.trash/x", "private/noor/../../x"] {
+        assert!(save(noor, bad, "x", None).await.status.is_client_error());
+    }
+    assert_eq!(
+        std::fs::read(e.root.join("share/readme.txt")).unwrap(),
+        b"hi"
+    );
+}
+
 // ---------- zip ----------
 
 #[tokio::test]

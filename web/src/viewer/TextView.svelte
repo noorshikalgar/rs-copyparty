@@ -1,9 +1,12 @@
 <script lang="ts">
-  // Text, code (highlight.js, BSD-3), Markdown (markdown-it, MIT) and tables (CSV). Read-only.
-  import { WrapText, Code, Hash } from '@lucide/svelte';
-  import { fileUrl } from '../lib/api';
+  // Text, code (highlight.js, BSD-3), Markdown (markdown-it, MIT) and tables (CSV). Whole UTF-8 files can be edited.
+  import { WrapText, Code, Hash, Pencil, Save, Check } from '@lucide/svelte';
+  import { blake3 } from 'hash-wasm';
+  import { app } from '../lib/state.svelte';
+  import { fileUrl, shareId } from '../lib/api';
   import { sizeText } from '../lib/format';
-  import { useView, head, decode, type ViewFile } from './bar.svelte';
+  import { useView, head, decode, isUtf8, type ViewFile } from './bar.svelte';
+  import Editor from './Editor.svelte';
   import { codeLines, markdown, parseCsv } from './text';
 
   let { file, onFail }: { file: ViewFile; onFail: (e: unknown) => void } = $props();
@@ -11,7 +14,7 @@
   const STEP = 1_000_000; // decimal, so the note reads a round "1 MB"
   const MAX_ROWS = 5000;
   let limit = $state(STEP);
-  let got = $state.raw<{ body: string; total: number; read: number } | null>(null);
+  let got = $state.raw<{ body: string; total: number; read: number; bytes: Uint8Array } | null>(null);
   let busy = $state(false);
 
   const shape = $derived(/\.(md|markdown)$/i.test(file.name) ? 'md' : /\.(csv|tsv)$/i.test(file.name) ? 'csv' : 'code');
@@ -27,9 +30,9 @@
       .then(({ bytes, total }) => {
         const body = decode(bytes, bytes.length >= total);
         if (body === null) throw new Error('This isn’t a text file, whatever its name says.');
-        got = { body, total, read: bytes.length };
+        got = { body, total, read: bytes.length, bytes };
       })
-      .catch((e) => e.name !== 'AbortError' && onFail(e))
+      .catch((e) => e.name !== 'AbortError' && !base && onFail(e))
       .finally(() => (busy = false));
     return () => ctl.abort();
   });
@@ -40,18 +43,43 @@
   const html = $derived(got && !plain && shape === 'md' ? markdown(got.body, file.path, fileUrl) : '');
   const table = $derived(got && !plain && shape === 'csv' ? parseCsv(got.body, /\.tsv$/i.test(file.name), MAX_ROWS) : null);
 
+  // ----- editing -----
+  /** Set while editing: the hash of the file as it was opened. */
+  let base = $state('');
+  let editor = $state<ReturnType<typeof Editor>>();
+  const may = $derived(!!file.path && !shareId && !!app.info?.features.includes('edit') && app.perms.write && app.perms.delete);
+  const whyNot = $derived(got && cut ? `Only files up to ${sizeText(STEP)} can be edited here` : got && !isUtf8(got.bytes) ? 'This file uses an older text encoding, so it can’t be edited here' : '');
+  async function edit() {
+    if (!got || whyNot || base) return;
+    base = await blake3(got.bytes);
+  }
+  function saved(text: string) {
+    const bytes = new TextEncoder().encode(text);
+    got = { body: decode(bytes, true) ?? '', total: bytes.length, read: bytes.length, bytes };
+  }
+  const done = () => (base = '');
+  /** The text with the hidden mark some Windows programs put in front; the decoder drops it. */
+  const raw = () => new TextDecoder('utf-8', { ignoreBOM: true }).decode(got!.bytes);
+
   function toggleWrap() {
     wrap = !wrap;
     localStorage.setItem('rcp.wrap', wrap ? '1' : '0');
   }
   function key(e: KeyboardEvent): boolean {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && base) return void editor?.save(), true;
+    if (base) {
+      if (e.key !== 'Escape') return false;
+      editor?.leave(done);
+      return true;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key.toLowerCase() === 'w' && plain) toggleWrap();
     else if (e.key.toLowerCase() === 's' && shape !== 'code') source = !source;
+    else if (e.key.toLowerCase() === 'e' && may) void edit();
     else return false;
     return true;
   }
-  useView(() => ({ tools, key }));
+  useView(() => ({ tools, key, busy: !!base, hold: base ? (go: () => void) => editor?.leave(() => { base = ''; queueMicrotask(go); }) : undefined }));
   let area = $state<HTMLDivElement>();
   // Ready to scroll with the keys at once.
   $effect(() => {
@@ -60,11 +88,20 @@
 </script>
 
 {#snippet tools()}
+  {#if base && editor}
+    <button class="btn primary save" onclick={() => editor?.save()} disabled={!editor.now.dirty || editor.now.busy} data-tip="Save. The version before stays in the trash for 30 days" data-kbd="Ctrl S">{#if editor.now.dirty || editor.now.busy}<Save size={16} />{editor.now.busy ? 'Saving…' : 'Save'}{:else}<Check size={16} />Saved{/if}</button>
+    <button class="btn" onclick={() => editor?.leave(done)} data-tip="Back to reading" data-kbd="Esc">Done</button>
+    <button class="btn" aria-pressed={wrap} onclick={toggleWrap} data-tip={wrap ? 'Long lines break. Click to keep them on one line' : 'Break long lines'} aria-label="Break long lines"><WrapText size={16} /></button>
+  {:else}
+  {#if may && got}<button class="btn" aria-disabled={!!whyNot} onclick={edit} data-tip={whyNot || 'Change this text'} data-kbd={whyNot ? undefined : 'E'}><Pencil size={16} />Edit</button>{/if}
   {#if shape !== 'code'}<button class="btn" aria-pressed={source} onclick={() => (source = !source)} data-tip="Show the text as it is in the file" data-kbd="S"><Code size={16} />Source</button>{/if}
   {#if plain}<button class="btn" aria-pressed={wrap} onclick={toggleWrap} data-tip={wrap ? 'Long lines break. Click to keep them on one line' : 'Break long lines'} data-kbd="W" aria-label="Break long lines"><WrapText size={16} /></button>{/if}
+  {/if}
 {/snippet}
 
-{#if got}
+{#if got && base}
+  <Editor bind:this={editor} path={file.path} name={file.name} body={raw()} {base} {wrap} onSaved={saved} onDone={done} />
+{:else if got}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (so the keyboard can scroll it) -->
   <div bind:this={area} class="text" tabindex="0" role="region" aria-label="Contents of {file.name}">
     {#if !got.body}

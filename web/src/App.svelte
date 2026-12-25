@@ -30,6 +30,7 @@
   import ShareGate from './components/ShareGate.svelte';
   import { shareId } from './lib/api';
   import Trash from './components/Trash.svelte';
+  import { bar } from './viewer/bar.svelte';
   import { visit, shareDlg } from './lib/share.svelte';
   import UploadTray from './components/UploadTray.svelte';
 
@@ -227,6 +228,11 @@
     const pop = () => {
       if (skipPop) return void (skipPop = false);
       if (preview.name !== null) {
+        if (bar.view.hold) {
+          // Back with unsaved text: stay, and ask.
+          history.pushState({ viewer: true }, '');
+          return bar.view.hold(closePreview);
+        }
         preview.name = null;
         list?.focus();
         return;
