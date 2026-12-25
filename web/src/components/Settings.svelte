@@ -4,7 +4,7 @@
   // Choices apply at once and are remembered in this browser; there is no Save button.
   import {
     Settings as Gear, X, Check, Copy, TriangleAlert, Monitor, Link2, HardDrive, ShieldCheck, ChevronRight,
-    Palette, FolderOpen, Info, MonitorSmartphone,
+    Palette, FolderOpen, Info, MonitorSmartphone, Server,
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { settings, driveHelp } from '../lib/layers.svelte';
@@ -14,6 +14,9 @@
   import { themes, BUILTIN, userId, TEMPLATE, type UserTheme } from '../lib/themes.svelte';
   import { copyText } from '../lib/clipboard';
   import { install, installApp, INSTALL_HINT } from '../lib/install.svelte';
+  import { canDash } from '../lib/server.svelte';
+  import DashboardKey from './DashboardKey.svelte';
+  import ServerSettings from './ServerSettings.svelte';
   import { pop, fade } from '../lib/motion';
 
   let { onClose }: { onClose: () => void } = $props();
@@ -45,6 +48,7 @@
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'files', label: 'Files', icon: FolderOpen },
       ...(links ? [{ id: 'links', label: 'Links & drive', icon: Link2 }] : []),
+      ...(app.info?.can_set ? [{ id: 'server', label: 'Server', icon: Server }] : []),
       { id: 'about', label: 'About', icon: Info },
     ] as { id: string; label: string; icon: Component<any> }[],
   );
@@ -52,6 +56,7 @@
   $effect(() => {
     if (!settings.open) return;
     here = 'appearance';
+    chosen = false;
     queueMicrotask(() => box?.querySelector<HTMLElement>('.themes [aria-checked="true"]')?.focus());
   });
   function close() {
@@ -62,13 +67,16 @@
     app[k] = v;
     app.savePrefs();
   }
+  /** Chosen by hand: it stays lit even when the page can't scroll that far. Scrolling yourself lets go. */
+  let chosen = false;
   function jump(id: string) {
     here = id;
+    chosen = true;
     body?.querySelector(`#st-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
   /** Highlight the section whose heading is nearest the top. */
   function spy() {
-    if (!body) return;
+    if (!body || chosen) return;
     const top = body.getBoundingClientRect().top;
     let cur = SECTIONS[0].id;
     for (const s of SECTIONS) {
@@ -120,12 +128,12 @@
       {#each SECTIONS as s (s.id)}
         <button class="nav" aria-current={here === s.id ? 'true' : undefined} onclick={() => jump(s.id)}><s.icon size={16} strokeWidth={1.75} />{s.label}</button>
       {/each}
-      <p class="saved">Saved in this browser</p>
+      <p class="saved">Your view is saved in this browser</p>
     </nav>
 
     <div class="main">
       <button class="btn sm x" onclick={close} data-tip="Close" data-kbd="Esc" aria-label="Close"><X size={16} /></button>
-      <div class="body" bind:this={body} onscroll={spy}>
+      <div class="body" bind:this={body} onscroll={spy} onwheel={() => (chosen = false)} ontouchmove={() => (chosen = false)} onpointerdown={() => (chosen = false)}>
         <section id="st-appearance" aria-labelledby="h-appearance">
           <h3 id="h-appearance">Appearance</h3>
           <span class="lbl" id="st-theme">Theme</span>
@@ -184,7 +192,16 @@
               {#if app.user}<button class="row go" onclick={() => then(() => openShares())}><span class="txt"><span class="lbl"><Link2 size={15} />Your shared links</span><span class="hint">See, copy or remove the links you made</span></span><ChevronRight size={16} /></button>{/if}
               {#if admin}<button class="row go" onclick={() => then(() => openShares(true))}><span class="txt"><span class="lbl"><ShieldCheck size={15} />All shared links on your volumes</span><span class="hint">Links anyone made where you are admin</span></span><ChevronRight size={16} /></button>{/if}
               {#if dav}<button class="row go" onclick={() => then(() => (driveHelp.open = true))}><span class="txt"><span class="lbl"><HardDrive size={15} />Connect as a drive</span><span class="hint">Open these folders in Explorer or Finder</span></span><ChevronRight size={16} /></button>{/if}
+              {#if canDash()}<DashboardKey />{/if}
             </div>
+          </section>
+        {/if}
+
+        {#if app.info?.can_set}
+          <section id="st-server" aria-labelledby="h-server">
+            <h3 id="h-server">Server</h3>
+            <p class="note">For everyone who uses this server.</p>
+            <ServerSettings />
           </section>
         {/if}
 
@@ -224,20 +241,20 @@
   section { display: grid; gap: 12px; padding-bottom: 28px; }
   section + section { padding-top: 4px; }
   h3 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; height: 28px; display: flex; align-items: center; }
-  .lbl { font-size: 13.5px; font-weight: 500; color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
+  .body :global(.lbl) { font-size: 13.5px; font-weight: 500; color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
   .lbl :global(svg) { color: var(--text3); }
-  .hint { font-size: 12.5px; color: var(--text3); }
+  .body :global(.hint) { font-size: 12.5px; color: var(--text3); }
   /* Rows grouped in one rounded box, hairlines between: label + hint left, control right. */
-  .group { border: 1px solid var(--line2); border-radius: var(--r3); overflow: hidden; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 10px 14px; width: 100%; text-align: left; }
-  .row + .row { border-top: 1px solid var(--line); }
-  .txt { display: grid; gap: 2px; min-width: 0; }
+  .body :global(.group) { border: 1px solid var(--line2); border-radius: var(--r3); overflow: hidden; }
+  .body :global(.row) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 10px 14px; width: 100%; text-align: left; }
+  .body :global(.row + .row) { border-top: 1px solid var(--line); }
+  .body :global(.txt) { display: grid; gap: 2px; min-width: 0; }
   /* Switch: the one control for on/off choices. */
-  .switch { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); cursor: pointer; position: relative; transition: background 0.15s; margin-right: 0; }
-  .switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: translate 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-  .switch[aria-checked='true'] { background: var(--accent); }
-  .switch[aria-checked='true'] i { translate: 18px 0; background: var(--on-accent); }
-  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .body :global(.switch) { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); cursor: pointer; position: relative; transition: background 0.15s; margin-right: 0; }
+  .body :global(.switch i) { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: translate 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+  .body :global(.switch[aria-checked='true']) { background: var(--accent); }
+  .body :global(.switch[aria-checked='true'] i) { translate: 18px 0; background: var(--on-accent); }
+  .body :global(.switch:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .go:hover { background: var(--hover); }
   .go > :global(svg) { color: var(--text3); flex: none; }
   .go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -287,5 +304,5 @@
     .body { padding: 16px; }
     .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } .switch, .switch i { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } .body :global(.switch), .body :global(.switch i) { transition: none; } }
 </style>

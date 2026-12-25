@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { HardDrive, Lock, Settings, Pin, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2, Trash2 } from '@lucide/svelte';
+  import { HardDrive, Lock, Settings, Pin, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2, Trash2, TriangleAlert } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import { pins, loadPins, groups, toggleSection, pinMenu, dragged, placePin } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
@@ -12,7 +12,7 @@
   const mini = $derived(app.rail === 'mini');
   const vol = $derived(app.volume);
   const space = $derived(vol && vol.total && vol.free != null ? { free: vol.free, total: vol.total, used: (vol.total - vol.free) / vol.total } : null);
-  const low = $derived(!!space && space.free / space.total < 0.1);
+  const low = $derived(!!vol?.low);
   const roTip = (name: string) =>
     !app.info?.accounts ? `${name} is read-only` : app.user ? `Your account can only view ${name}` : `Read-only for visitors. Sign in if you have more access.`;
 
@@ -200,7 +200,7 @@
         </button>
       {:else}
         <div class="storage" data-tip="{sizeText(space.total - space.free)} used of {sizeText(space.total)} on the disk holding {vol.name}">
-          <div class="row1"><span><b>{sizeText(space.free)}</b> free</span><span>of {sizeText(space.total)}</span></div>
+          <div class="row1"><span class:lowt={low}>{#if low}<TriangleAlert size={13} />{/if}<b>{sizeText(space.free)}</b> free</span><span>of {sizeText(space.total)}</span></div>
           <div class="bar" class:low><i style:width="{Math.round(space.used * 100)}%"></i></div>
         </div>
       {/if}
@@ -217,7 +217,7 @@
       <span>Used</span><span>{sizeText(space.total - space.free)} · {Math.round(space.used * 100)}%</span>
       <span>Disk size</span><span>{sizeText(space.total)}</span>
     </div>
-    {#if low}<div class="warn">Less than 10% left on this disk.</div>{/if}
+    {#if low}<div class="warn">This disk is nearly full.</div>{/if}
   </div>
 {/if}
 
@@ -262,6 +262,8 @@
   .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 8px; }
   .bar > i { display: block; height: 100%; background: var(--text3); border-radius: 2px; }
   .bar.low > i { background: var(--warn); }
+  .lowt { display: inline-flex; align-items: center; gap: 5px; }
+  .lowt :global(svg) { color: var(--warn); }
 
   /* ----- icons only ----- */
   .mini { padding: 12px 8px; align-items: center; }

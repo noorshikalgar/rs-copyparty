@@ -59,14 +59,14 @@ pub struct Shares {
 
 const UNLOCK_TTL: Duration = Duration::from_secs(24 * 3600);
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
 
-fn random_id(bytes: usize) -> String {
+pub(crate) fn random_id(bytes: usize) -> String {
     let mut b = vec![0u8; bytes];
     getrandom::getrandom(&mut b).expect("OS random source");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
@@ -339,6 +339,20 @@ fn admin_of(s: &AppState, user: &str, path: &str) -> bool {
     s.vfs
         .locate(path)
         .is_some_and(|(v, _)| v.access.perms_for(Some(user), &s.auth.groups).admin)
+}
+
+/// Links that work now: `user`'s own, and everyone's on volumes they are an admin of.
+pub(crate) fn count_live(s: &AppState, user: &str) -> u64 {
+    let ids: Vec<String> = s
+        .shares
+        .list
+        .lock()
+        .expect("lock")
+        .iter()
+        .filter(|x| x.owner == user || admin_of(s, user, &x.path))
+        .map(|x| x.id.clone())
+        .collect();
+    ids.iter().filter(|id| live(s, id).is_ok()).count() as u64
 }
 
 #[derive(Deserialize)]

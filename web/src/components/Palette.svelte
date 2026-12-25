@@ -3,7 +3,7 @@
   // On a share page (no server search) it falls back to folders seen so far.
   import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive, ListFilter, Trash2, ChartNoAxesColumnDecreasing, Clock, X } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
-  import type { Component } from 'svelte';
+  import { untrack, type Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette, driveHelp, settings, trash } from '../lib/layers.svelte';
   import { themes, BUILTIN, userId } from '../lib/themes.svelte';
@@ -145,12 +145,14 @@
   const groups = $derived([...new Set(rows.map((r) => r.group))]);
 
   $effect(() => {
-    if (palette.open) {
+    if (!palette.open) return;
+    untrack(() => {
       q = '';
-      f = { ...NONE };
+      f = { ...NONE, sort: palette.start };
+      palette.start = '';
       on = 0;
       queueMicrotask(() => input?.focus());
-    }
+    });
   });
   // New query → back to the top; late server results don't move the highlight.
   $effect(() => {

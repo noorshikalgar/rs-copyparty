@@ -22,6 +22,8 @@ pub enum ApiError {
     GetOnly,
     #[error("Wrong username or password.")]
     BadLogin,
+    #[error("This key isn’t valid. Make a new one in Settings, Links & drive.")]
+    BadKey,
     #[error("Too many failed sign-ins from this device. Try again in {0} min.")]
     Banned(u64),
     #[error("That name can’t be used. Avoid / \\ : * ? \" < > | and a leading dot.")]
@@ -62,6 +64,7 @@ impl ApiError {
             ApiError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             ApiError::GetOnly => (StatusCode::FORBIDDEN, "get_only"),
             ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
+            ApiError::BadKey => (StatusCode::UNAUTHORIZED, "bad_key"),
             ApiError::Banned(_) => (StatusCode::TOO_MANY_REQUESTS, "banned"),
             ApiError::BadName => (StatusCode::BAD_REQUEST, "bad_name"),
             ApiError::Exists => (StatusCode::CONFLICT, "exists"),
