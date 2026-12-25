@@ -982,6 +982,62 @@ async fn smaller_pictures_need_read_and_write() {
 }
 
 #[tokio::test]
+async fn duplicates_are_only_what_you_can_read() {
+    let e = setup("");
+    let sara = Some(("sara", "sara-pw"));
+    let noor = Some(("noor", "noor-pw"));
+    for p in [
+        "share/Photos/film.mkv",
+        "share/readme2.txt",
+        "noor/film.mkv",
+        "music/film.mkv",
+    ] {
+        std::fs::write(e.root.join(p), "the very same bytes").unwrap();
+    }
+    // The watcher needs a moment to see them.
+    for _ in 0..100 {
+        let n = search(&e.app, "film", noor).await.hits.len()
+            + search(&e.app, "readme2", noor).await.hits.len();
+        if n == 4 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let go = async |dir: &str, who| {
+        post_json(
+            &e.app,
+            "/api/duplicates",
+            who,
+            serde_json::json!({"dir": dir}),
+        )
+        .await
+    };
+    let paths = |r: Res| -> Vec<(String, bool)> {
+        let m: rs_copyparty::Moved = r.json();
+        let mut v: Vec<_> = m
+            .found
+            .unwrap()
+            .groups
+            .into_iter()
+            .flat_map(|g| g.files)
+            .map(|f| (f.path, f.can_delete))
+            .collect();
+        v.sort();
+        v
+    };
+    let own = |v: &[(String, bool)]| v.iter().any(|x| x.0 == "private/noor/film.mkv");
+    let a = paths(go("", sara).await);
+    assert_eq!(a.len(), 3, "{a:?}");
+    assert!(!own(&a));
+    assert!(a.contains(&("music/film.mkv".into(), false)));
+    let b = paths(go("", noor).await);
+    assert!(b.len() == 4 && own(&b), "{b:?}");
+    // One folder: nothing beside it counts.
+    assert!(paths(go("Photos", noor).await).is_empty());
+    assert!(paths(go("private/noor", sara).await).is_empty());
+}
+
+#[tokio::test]
 async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
     let e = setup("");
     let noor = Some(("noor", "noor-pw"));

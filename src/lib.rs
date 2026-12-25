@@ -7,6 +7,7 @@ pub mod auth;
 pub mod config;
 mod dav;
 mod disk;
+pub mod dupes;
 pub mod error;
 mod exif;
 mod janitor;
@@ -57,8 +58,22 @@ use crate::{
 
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
-    "upload", "mkdir", "move", "copy", "delete", "trash", "edit", "zip", "thumbs", "share",
-    "search", "dav", "stats", "pack", "pictures",
+    "upload",
+    "mkdir",
+    "move",
+    "copy",
+    "delete",
+    "trash",
+    "edit",
+    "zip",
+    "thumbs",
+    "share",
+    "search",
+    "dav",
+    "stats",
+    "pack",
+    "pictures",
+    "duplicates",
 ];
 
 #[derive(Clone)]
@@ -118,7 +133,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/mkdir", post(mkdir))
         .route("/api/rename", post(ops::rename))
         .route("/api/move", post(ops::mv))
-        .route("/api/move/{id}", get(ops::mv_state))
+        .route("/api/move/{id}", get(ops::mv_state).delete(ops::mv_stop))
         .route("/api/copy", post(ops::copy))
         .route("/api/trash", get(ops::trash_list))
         .route("/api/save", post(save::save))
@@ -129,6 +144,7 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/pack", post(archive::pack))
         .route("/api/unzip", post(archive::unzip))
         .route("/api/pictures", post(pictures::pictures))
+        .route("/api/duplicates", post(dupes::duplicates))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
         .route("/api/themes", get(themes::list))

@@ -181,8 +181,7 @@ fn pack_to(s: &AppState, roots: &[Root], stem: &str, dest: &Path, p: &Progress) 
         Ok((name, size)) => Ok(Made {
             names: vec![name],
             sizes: Some((n.all, size)),
-            skipped: 0,
-            failed: 0,
+            ..Default::default()
         }),
         Err(e) => {
             let _ = remove(&tmp);
@@ -318,7 +317,7 @@ fn unpack(from: &Path, dest: &Path, p: &Progress) -> Outcome {
             names: vec![name],
             sizes: Some((packed, total)),
             skipped,
-            failed: 0,
+            ..Default::default()
         }),
         Err(e) => {
             let _ = remove(&tmp);

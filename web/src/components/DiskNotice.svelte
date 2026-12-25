@@ -3,6 +3,7 @@
   import { TriangleAlert, X } from '@lucide/svelte';
   import { lowDisk, hush } from '../lib/server.svelte';
   import { palette } from '../lib/layers.svelte';
+  import { canFindDupes, findDupes } from '../lib/dupes.svelte';
   import { sizeText } from '../lib/format';
 
   const low = $derived(lowDisk());
@@ -14,6 +15,7 @@
     <TriangleAlert size={16} />
     <span class="t"><b>Disk nearly full.</b> {sizeText(low.free)} left for {names}.</span>
     <button class="btn" onclick={() => Object.assign(palette, { open: true, start: 'size' })}>Biggest files</button>
+    {#if canFindDupes()}<button class="btn wide" onclick={() => findDupes()}>Duplicates</button>{/if}
     <button class="btn sm" onclick={hush} aria-label="Hide until tomorrow" data-tip="Hide until tomorrow"><X size={16} /></button>
   </div>
 {/if}
@@ -23,4 +25,5 @@
   .disk > :global(svg) { flex: none; color: var(--warn); }
   .t { flex: 1; min-width: 0; }
   .btn { flex: none; color: var(--text); }
+  @media (max-width: 560px) { .wide { display: none; } }
 </style>

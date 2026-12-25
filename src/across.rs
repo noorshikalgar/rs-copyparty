@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicU64, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
     },
     time::{Duration, Instant, SystemTime},
 };
@@ -28,7 +28,23 @@ use crate::{error::ApiError, upload::free_name};
 pub struct Progress {
     pub done: AtomicU64,
     pub total: AtomicU64,
+    /// Somebody asked it to stop. Only work that changes nothing looks at this.
+    pub stop: AtomicBool,
+    /// When somebody last asked how far it is.
+    asked: Mutex<Option<Instant>>,
     ended: OnceLock<Instant>,
+}
+
+impl Progress {
+    /// Stopped, or nobody has been watching for a while (the page was closed).
+    pub fn unwanted(&self) -> bool {
+        self.stop.load(Relaxed)
+            || self
+                .asked
+                .lock()
+                .unwrap()
+                .is_some_and(|t| t.elapsed() > Duration::from_secs(600))
+    }
 }
 
 /// What a file or folder holds: path inside it, size and date. Two equal lists = nothing changed.
@@ -274,6 +290,7 @@ fn move_across_then(
 }
 
 /// What a finished job gives.
+#[derive(Default)]
 pub struct Made {
     /// The new names.
     pub names: Vec<String>,
@@ -283,15 +300,15 @@ pub struct Made {
     pub skipped: u64,
     /// Pictures that couldn't be read.
     pub failed: u64,
+    /// A search for duplicates.
+    pub found: Option<crate::dupes::Found>,
 }
 
 impl From<Vec<String>> for Made {
     fn from(names: Vec<String>) -> Made {
         Made {
             names,
-            sizes: None,
-            skipped: 0,
-            failed: 0,
+            ..Default::default()
         }
     }
 }
@@ -349,6 +366,7 @@ impl Jobs {
         getrandom::getrandom(&mut b).expect("OS random source");
         let id: String = b.iter().map(|x| format!("{x:02x}")).collect();
         let state = running(&id, &progress);
+        *progress.asked.lock().unwrap() = Some(Instant::now());
         let mut map = self.0.lock().unwrap();
         // Results nobody came back for.
         map.retain(|_, j| {
@@ -368,6 +386,16 @@ impl Jobs {
         Ok(state)
     }
 
+    pub fn stop(&self, owner: &Option<String>, id: &str) -> Result<(), ApiError> {
+        let map = self.0.lock().unwrap();
+        let j = map
+            .get(id)
+            .filter(|j| &j.owner == owner)
+            .ok_or(ApiError::NotFound)?;
+        j.progress.stop.store(true, Relaxed);
+        Ok(())
+    }
+
     pub async fn ask(&self, owner: &Option<String>, id: &str) -> Result<State, ApiError> {
         let job = {
             let mut map = self.0.lock().unwrap();
@@ -375,6 +403,7 @@ impl Jobs {
                 .get(id)
                 .filter(|j| &j.owner == owner)
                 .ok_or(ApiError::NotFound)?;
+            *j.progress.asked.lock().unwrap() = Some(Instant::now());
             if !j.task.is_finished() {
                 return Ok(running(id, &j.progress));
             }

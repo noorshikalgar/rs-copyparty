@@ -310,6 +310,25 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
         assert!(!s.is_success(), "copy {p}: {s}");
         clean("copy", &b);
     }
+    // Looking for duplicates: the locked file has a twin that mel can read, and still isn't named.
+    let twin = std::fs::read(e.media.join("Private/salary.txt")).unwrap();
+    std::fs::write(e.media.join("twin1.txt"), &twin).unwrap();
+    std::fs::write(e.media.join("twin2.txt"), &twin).unwrap();
+    for dir in ["", "media", "media/Private"] {
+        let (_, b) = call(
+            &e.app,
+            "mel",
+            "POST",
+            "/api/duplicates",
+            &[],
+            &j(serde_json::json!({"dir": dir})),
+        )
+        .await;
+        clean("duplicates", &b);
+    }
+    for t in ["twin1.txt", "twin2.txt"] {
+        std::fs::remove_file(e.media.join(t)).unwrap();
+    }
     // Zipping on the server: the locked folder can't be picked, and is missing from what holds it.
     for (dir, name) in [
         ("media", "Private"),
