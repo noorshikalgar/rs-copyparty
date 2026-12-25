@@ -1,7 +1,7 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, search every volume (server index), or run an action.
   // On a share page (no server search) it falls back to folders seen so far.
-  import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive, ListFilter, Trash2, ChartNoAxesColumnDecreasing, Clock, X, Files } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive, ListFilter, Trash2, ChartNoAxesColumnDecreasing, Clock, X, Files, ImageUp } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import { untrack, type Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
@@ -11,6 +11,7 @@
   import { join, baseName, parent, search, shareId, type SearchResults } from '../lib/api';
   import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout, filterMenu } from '../lib/actions';
   import { canTrash } from '../lib/trash.svelte';
+  import { backup, canBackup, handheld } from '../lib/backup.svelte';
   import { canFindDupes, findDupes } from '../lib/dupes.svelte';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
@@ -91,6 +92,7 @@
   const ACTIONS: { label: string; icon: Component<any>; kbd?: string; run: () => void; when?: () => boolean; stay?: boolean }[] = [
     { label: 'Biggest files', icon: ChartNoAxesColumnDecreasing, run: () => preset({ sort: 'size' }), when: () => everywhere, stay: true },
     { label: 'Newest files', icon: Clock, run: () => preset({ sort: 'new', type: '' }), when: () => everywhere, stay: true },
+    { label: 'Back up photos', icon: ImageUp, run: () => (backup.open = true), when: () => handheld && canBackup() },
     { label: 'Find duplicates', icon: Files, run: () => findDupes(), when: canFindDupes },
     { label: 'Trash', icon: Trash2, run: () => (trash.open = true), when: canTrash },
     { label: 'Toggle grid / list', icon: LayoutGrid, kbd: 'G', run: toggleView },

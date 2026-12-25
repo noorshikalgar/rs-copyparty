@@ -21,6 +21,12 @@
         ? `${failed} ${failed === 1 ? 'upload' : 'uploads'} failed`
         : `${finished} ${finished === 1 ? 'file' : 'files'} uploaded`,
   );
+  /** Thousands of rows would only slow a phone down: what failed, what is going on, and what comes next. */
+  const view = $derived.by(() => {
+    if (jobs.length <= 100) return jobs;
+    const rank = { failed: 0, sending: 1, hashing: 1, queued: 2, done: 3, cancelled: 4 };
+    return [0, 1, 2, 3, 4].flatMap((r) => jobs.filter((j) => rank[j.state] === r)).slice(0, 100);
+  });
   const eta = (s: number) => (s < 60 ? `${Math.max(1, Math.round(s))} s left` : `${Math.round(s / 60)} min left`);
   function line(j: Job) {
     switch (j.state) {
@@ -58,7 +64,7 @@
     <div class="bar" role="progressbar" aria-label="Upload progress" aria-valuenow={Math.round((doneBytes / Math.max(1, bytes)) * 100)}><i style:width="{(doneBytes / Math.max(1, bytes)) * 100}%"></i></div>
     {#if uploads.open}
       <ul>
-        {#each jobs as j (j.id)}
+        {#each view as j (j.id)}
           <li class={j.state}>
             <div class="n trunc">{j.file.name}</div>
             <div class="s trunc">{line(j)}</div>
@@ -70,6 +76,7 @@
             {#if j.state === 'sending' || j.state === 'hashing'}<div class="mini" class:hash={j.state === 'hashing'}><i style:width="{(j.done / Math.max(1, j.file.size)) * 100}%"></i></div>{/if}
           </li>
         {/each}
+        {#if jobs.length > view.length}<li class="rest">and {(jobs.length - view.length).toLocaleString()} more</li>{/if}
       </ul>
     {/if}
   </section>
@@ -90,6 +97,7 @@
   ul { list-style: none; margin: 0; padding: 4px; max-height: 240px; overflow: auto; }
   li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; border-radius: var(--r2); }
   li:hover { background: var(--hover); }
+  .rest { font-size: 12.5px; color: var(--text3); }
   .n { font-size: 13px; }
   .s { font-size: 12.5px; color: var(--text3); grid-column: 1; }
   .failed .s { color: var(--danger); }

@@ -2,6 +2,14 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (phone photo backup)
+- `POST /api/have {dir, files: [{size, edges}]}`: which of these are in this volume already. The phone hashes only the first and last 64 KB of each photo (`edges.worker.ts`, same rule as `dupes::edges`), so thousands take seconds. Names and dates are no use: phones rename photos and change dates when they hand them to a page.
+- Any folder of the volume counts, so photos sorted into albums are not sent again. The rest goes through the normal upload.
+- Needs `read` and `write`. Shown in the phone menu, and in Ctrl K on touch devices.
+- The folder is remembered per person in the browser.
+- While anything uploads, the screen is kept on (Wake Lock, needs https).
+- Upload list: at most 100 rows; with many files the folder is read again every 5 s, not after each.
+
 ## 2026-12-25 (find duplicates)
 - `POST /api/duplicates {dir}`, a job like a long move. Files come from the search index (so no dot files, only what the person can read). Same size, then the first and last 64 KB, then the whole file. Never a guess.
 - Hard links are one file: removing one frees nothing.

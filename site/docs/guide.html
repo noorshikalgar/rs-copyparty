@@ -19,7 +19,7 @@
   <nav class="side" aria-label="Docs">
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
-      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#zip">Zip and unzip</a><a href="#smaller-pictures">Smaller pictures</a><a href="#duplicates">Find duplicates</a><a href="#disk-warning">Nearly full disk</a><a href="#dashboard">Dashboard</a><a href="#phone">On the phone</a></div>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#zip">Zip and unzip</a><a href="#smaller-pictures">Smaller pictures</a><a href="#duplicates">Find duplicates</a><a href="#disk-warning">Nearly full disk</a><a href="#dashboard">Dashboard</a><a href="#phone-backup">Phone backup</a><a href="#phone">On the phone</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -146,6 +146,14 @@
     <p><strong>Settings → Links &amp; drive → Dashboard key</strong> makes a key for free space, number of files, files added today and shared links. It counts only what your account can read, and it opens no files. The key is shown once; making a new one stops the old one.</p>
     <p><a href="https://github.com/noorshikalgar/yavka">Yavka</a> has a card for it (<code>type: rs-copyparty</code>). Anything else can read <code>/api/stats</code> with the key in an <code>X-API-Key</code> header:</p>
     <pre class="code" aria-label="Read the numbers">curl -H "X-API-Key: rcp_..." http://nas:3923/api/stats</pre>
+    <h2 id="phone-backup">Back up photos from a phone<a class="anchor" href="#phone-backup" aria-label="Link to this section">#</a></h2>
+    <ol>
+      <li>Open the folder the photos should go to, for example <code>Photos/Phone</code>.</li>
+      <li>Open the menu (top left) and tap <strong>Back up photos</strong>, then <strong>Choose photos</strong>.</li>
+      <li>Pick all of them. Only the ones the server doesn't have are sent.</li>
+    </ol>
+    <p>Next time the same folder is offered first. Photos you sorted into other folders of the same volume, or renamed, still count as there. A photo you deleted from the server is sent again if you pick it.</p>
+    <p>Keep the page open while it sends. Web pages can't do this in the background: for that, use an app that syncs over <a href="webdav.html">WebDAV</a>.</p>
     <h2 id="phone">On the phone<a class="anchor" href="#phone" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>One tap opens. <strong>Hold</strong> a file to pick it, then tap others to add them. The bar at the bottom downloads, copies, moves or deletes what is picked.</li>

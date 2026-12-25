@@ -1038,6 +1038,67 @@ async fn duplicates_are_only_what_you_can_read() {
 }
 
 #[tokio::test]
+async fn have_tells_what_is_there_only_to_those_who_may_look() {
+    let e = setup("");
+    let sara = Some(("sara", "sara-pw"));
+    let long: Vec<u8> = (0..300_000u32).map(|i| (i % 253) as u8).collect();
+    std::fs::write(e.root.join("share/Photos/sorted.jpg"), &long).unwrap();
+    for _ in 0..100 {
+        if search(&e.app, "sorted", sara).await.hits.len() == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let edge = |b: &[u8]| {
+        let mut x = b[..b.len().min(65_536)].to_vec();
+        if b.len() > 65_536 {
+            x.extend(&b[(b.len() - 65_536).max(65_536)..]);
+        }
+        blake3::hash(&x).to_hex().to_string()
+    };
+    let file = |b: &[u8]| serde_json::json!({"size": b.len(), "edges": edge(b)});
+    let mut other = long.clone();
+    other[0] ^= 1;
+    let ask = async |dir: &str, files: Vec<serde_json::Value>, who| {
+        post_json(
+            &e.app,
+            "/api/have",
+            who,
+            serde_json::json!({"dir": dir, "files": files}),
+        )
+        .await
+    };
+    // Another folder of the same volume counts; the same size with other bytes doesn't.
+    let r = ask("", vec![file(&other), file(&long), file(&long)], sara).await;
+    assert_eq!(
+        r.json::<rs_copyparty::have::Have>().have,
+        [1, 2],
+        "{}",
+        r.text()
+    );
+    // Not for visitors, not where sara can only read or knows nothing; noor's diary stays unknown to her.
+    assert_eq!(
+        ask("", vec![file(&long)], None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        ask("music", vec![file(b"la")], sara).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        ask("private/noor", vec![file(b"dear diary")], sara)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let r = ask("", vec![file(b"dear diary"), file(b"la")], sara).await;
+    assert!(
+        r.json::<rs_copyparty::have::Have>().have.is_empty(),
+        "other volumes are not looked at"
+    );
+}
+
+#[tokio::test]
 async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
     let e = setup("");
     let noor = Some(("noor", "noor-pw"));

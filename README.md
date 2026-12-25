@@ -63,6 +63,7 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 | 📊 **Dashboard numbers** | Free space, files, added today and links for [Yavka](https://github.com/noorshikalgar/yavka) or your own, with a key that opens no files; a warning when a disk is nearly full |
 | 🎨 **Themes** | Black metal, graphite, dark, light, or your own from a small `.toml` file |
 | ⌨️ **Keyboard first** | Most actions have a key |
+| 📸 **Phone photo backup** | Pick all your photos; only the ones the server doesn't have are sent |
 | 📱 **On the phone** | One tap opens, a long press picks several, and it installs like an app |
 
 No database, no cloud, nothing phones home. Dotfiles (`.env`, `.git`, `.trash`, …) are never served or listed.
