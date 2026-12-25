@@ -10,7 +10,7 @@
   import { fade, pop } from '../lib/motion';
   import FileIcon from '../components/FileIcon.svelte';
   import FileView from './FileView.svelte';
-  import { bar } from './bar.svelte';
+  import { bar, type Nav } from './bar.svelte';
 
   let { onClose }: { onClose: () => void } = $props();
   let box = $state<HTMLDivElement>();
@@ -27,13 +27,17 @@
   // Everything ← → steps through: files, not folders, not audio (audio plays in the player).
   const ring = $derived(app.items.filter((x) => x.kind === 'file' && kind(x) !== 'audio').map((x) => x.name));
   const own = $derived({ pos: ring.indexOf(preview.name ?? ''), total: ring.length, step });
-  const nav = $derived(bar.outer?.nav ?? own);
+  // A video that was opened goes on with its list. One that was reached by flipping through the photos goes on with those.
+  let walking = $state(false);
+  $effect(() => { if (!open) walking = false; });
+  const nav: Nav = $derived(bar.outer?.nav ?? (walking ? null : bar.view.nav) ?? own);
   const stepKeys = $derived(bar.view.ownArrows ? ['Shift ←', 'Shift →'] : ['←', '→']);
 
   function step(d: number) {
     if (ring.length < 2) return;
     if (bar.view.hold) return bar.view.hold(() => step(d));
     const name = ring[(own.pos + d + ring.length) % ring.length];
+    walking = true;
     app.selectOnly(app.items.findIndex((x) => x.name === name));
     preview.name = name;
   }
@@ -114,7 +118,8 @@
     {#if nav.total > 1}
       <div class="nav" role="group" aria-label="Files">
         <button class="btn" onclick={() => nav.step(-1)} data-tip="Previous file" data-kbd={stepKeys[0]} aria-label="Previous"><ChevronLeft size={16} /></button>
-        <span class="pos">{nav.pos + 1} of {nav.total}</span>
+        {#if nav.list}<button class="btn pos" onclick={nav.list} data-tip="Show or hide the list" data-kbd="L" aria-label="{nav.pos + 1} of {nav.total}, show or hide the list">{nav.pos + 1} of {nav.total}</button>
+        {:else}<span class="pos">{nav.pos + 1} of {nav.total}</span>{/if}
         <button class="btn" onclick={() => nav.step(1)} data-tip="Next file" data-kbd={stepKeys[1]} aria-label="Next"><ChevronRight size={16} /></button>
       </div>
     {/if}

@@ -104,10 +104,12 @@ export const trash = $state({ open: false });
 export const picsDlg = $state({ open: false, names: [] as string[], convert: false });
 export const moveDlg = $state({ open: false, paths: [] as string[], copy: false });
 export interface Track { path: string; name: string; video?: boolean }
-/** The one player for music and video. `t`: where it is, in seconds. See playing.svelte.ts. */
+/** The one player for music and video. `t`: where it is, in seconds. `still`: it was paused when it was handed over
+ *  between the big and the small player; whoever takes it resets that. See playing.svelte.ts. */
 export const player = $state({
   track: null as Track | null,
   queue: [] as Track[],
   t: 0,
+  still: false,
 });
 export type { Entry };
