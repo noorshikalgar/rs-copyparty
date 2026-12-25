@@ -33,7 +33,8 @@
 
   async function findSubs() {
     const base = file.name.replace(/\.[^.]+$/, '').toLowerCase();
-    const near = file.path ? app.items.filter((x) => x.kind === 'file' && x.size < 5_000_000 && /\.(srt|vtt)$/i.test(x.name) && x.name.toLowerCase().startsWith(base + '.')) : [];
+    // `all`, not `items`: a list filtered to videos must not lose the subtitles.
+    const near = file.path ? app.all.filter((x) => x.kind === 'file' && x.size < 5_000_000 && /\.(srt|vtt)$/i.test(x.name) && x.name.toLowerCase().startsWith(base + '.')) : [];
     const out: { label: string; lang: string; url: string }[] = [];
     for (const s of near) {
       try {

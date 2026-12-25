@@ -53,6 +53,39 @@ export function kind(e: Pick<Entry, 'name' | 'kind'>): FileKind {
   const dot = e.name.lastIndexOf('.');
   return dot > 0 ? (EXT[e.name.slice(dot + 1).toLowerCase()] ?? 'file') : 'file';
 }
+
+/** What the Type column and the filter call a file. Finer than `kind`, which only decides how a file opens. */
+export type FileType = FileKind | 'sub';
+const SUBS = /\.(srt|vtt|ass|ssa|sub|idx|sbv|smi)$/i;
+const OFFICE = /\.(docx?|odt|rtf|pages|xlsx?|xlsm|ods|numbers|pptx?|odp|epub|mobi|azw3)$/i;
+/** Fixed order for menus and sorting: what people look for first. */
+export const TYPES: [FileType, one: string, many: string][] = [
+  ['dir', 'Folder', 'Folders'],
+  ['video', 'Video', 'Videos'],
+  ['sub', 'Subtitles', 'Subtitles'],
+  ['image', 'Image', 'Images'],
+  ['audio', 'Audio', 'Audio'],
+  ['pdf', 'PDF', 'PDFs'],
+  ['doc', 'Document', 'Documents'],
+  ['text', 'Text', 'Text'],
+  ['code', 'Code', 'Code'],
+  ['archive', 'Archive', 'Archives'],
+  ['font', 'Font', 'Fonts'],
+  ['file', 'File', 'Other files'],
+];
+const TYPE = Object.fromEntries(TYPES.map(([t, one, many], order) => [t, { one, many, order }])) as Record<FileType, { one: string; many: string; order: number }>;
+export function fileType(e: Pick<Entry, 'name' | 'kind'>): FileType {
+  if (e.kind === 'dir') return 'dir';
+  return SUBS.test(e.name) ? 'sub' : OFFICE.test(e.name) ? 'doc' : kind(e);
+}
+export const typeName = (t: FileType) => TYPE[t].one;
+export const typeNames = (t: FileType) => TYPE[t].many;
+export const typeOrder = (t: FileType) => TYPE[t].order;
+/** The extension as people write it (MP4), or '' when there is none worth showing. */
+export function ext(e: Pick<Entry, 'name' | 'kind'>): string {
+  const m = e.kind === 'file' && /[^.]\.([a-z0-9]{1,10})$/i.exec(e.name);
+  return m ? m[1].toUpperCase() : '';
+}
 /** Zip files under any name: their contents can be listed. */
 export const isZip = (name: string) => /\.(zip|jar|war|cbz|apk|xpi|whl|epub)$/i.test(name);
 /** Photo formats most browsers can't show; the server sends a big JPEG instead. */

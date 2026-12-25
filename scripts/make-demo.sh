@@ -17,6 +17,13 @@ for t in "01 - Morning Raga:220" "02 - Rain on Tin:330" "03 - Night Train:440"; 
   name=${t%%:*}; hz=${t##*:}; ff -f lavfi -i "sine=frequency=$hz:duration=20" -c:a libmp3lame -b:a 96k "$D/Music/$name.mp3"
 done
 ff -f lavfi -i "testsrc2=s=640x360:d=6" -f lavfi -i "sine=frequency=330:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$D/Videos/eid-2026.mp4"
+# A season the way it is downloaded: many subtitles and leftovers around a few episodes.
+S="$D/Videos/Night Train S01"; mkdir -p "$S/Extras"; printf 'Trailer notes\n' > "$S/Extras/trailer.txt"
+for e in 01 02 03 04 05 06 07 08 09 10 11 12; do
+  b="$S/Night.Train.S01E$e.1080p.WEB"; cp "$D/Videos/eid-2026.mp4" "$b.mp4"; printf 'Night Train, episode %s\n' "$e" > "$b.nfo"
+  for l in en hi ar; do printf '1\n00:00:00,500 --> 00:00:05,000\nEpisode %s (%s)\n' "$e" "$l" > "$b.$l.srt"; done
+done
+cp "$D/Photos/sunset-goa.jpg" "$S/poster.jpg"
 printf '# Notes\n\n- Back up the photo drive on Sunday\n- Share the Eid album with family\n- Try the WebDAV mount on the laptop\n' > "$D/notes.md"
 printf '#!/bin/sh\nset -eu\nrs-copyparty /srv/share --port 3923\n' > "$D/setup.sh"
 python -c "import sys; sys.stdout.reconfigure(newline='\n'); sys.stdout.write(''.join(f'line {i}: the quick brown fox jumps over the lazy dog\n' for i in range(12000)))" > "$D/big-log.txt"

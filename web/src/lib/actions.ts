@@ -1,5 +1,5 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2 } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter } from '@lucide/svelte';
 import { openShare } from './share.svelte';
 import { isPinned, togglePin } from './pins.svelte';
 import * as api from './api';
@@ -7,7 +7,7 @@ import { app, go, refresh, identityChanged } from './state.svelte';
 import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
-import { kind } from './format';
+import { kind, typeNames } from './format';
 
 const absUrl = (path: string, dir: boolean) => location.origin + (dir ? api.dirUrl(path) : api.fileUrl(path));
 const roWhy = () => app.writeWhy ?? undefined;
@@ -190,6 +190,14 @@ export function downloadTargets() {
   toast(`Zipping ${t.length === 1 ? t[0].name : `${t.length} items`}. The download starts right away.`, { icon: Download });
 }
 
+/** The big button on a share page: everything, or only the files a filter shows. */
+export function downloadShown() {
+  if (!app.filter.size) return downloadFolder();
+  app.sel.clear();
+  app.selectAll();
+  downloadTargets();
+}
+
 export function downloadFolder() {
   if (!app.perms.read || app.virtual) return toast('This folder can’t be downloaded as a zip.', { icon: Download, kind: 'warn' });
   download(api.zipUrl(app.path, []));
@@ -246,6 +254,23 @@ export function toggleLayout() {
 export function toggleView() {
   app.view = app.view === 'list' ? 'grid' : 'list';
   app.savePrefs();
+}
+
+/** T, or the funnel on the Type heading: tick the types to show. Opens under whichever filter control is on screen. */
+export function filterMenu(at?: HTMLElement, fromKey = true) {
+  if (app.stale) return;
+  if (app.types.length < 2) return toast(app.types.length ? 'Every file here is the same type.' : 'There are no files here to filter.', { icon: ListFilter });
+  at ??= [...document.querySelectorAll<HTMLElement>('[data-typefilter]')].find((x) => x.offsetParent) ?? document.querySelector<HTMLElement>('.rows')!;
+  const r = at.getBoundingClientRect();
+  const y = at.matches('.rows') ? r.top + 8 : r.bottom + 4;
+  openMenu(
+    [
+      { label: 'All files', note: String(app.fileCount), check: () => !app.filter.size, run: () => app.setFilter([]) },
+      { sep: true },
+      ...app.types.map(([t, n]): MenuItem => ({ label: typeNames(t), note: String(n), check: () => app.filter.has(t), run: () => app.toggleType(t) })),
+    ],
+    r.left, y, { fromKey, flipY: r.top - 4, focusAfter: document.querySelector<HTMLElement>('.rows') },
+  );
 }
 
 /** Right-click or ⋯ on items. Disabled entries say why. */

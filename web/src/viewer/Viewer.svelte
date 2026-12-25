@@ -5,7 +5,7 @@
   import { app } from '../lib/state.svelte';
   import { preview } from '../lib/layers.svelte';
   import { fileUrl, join } from '../lib/api';
-  import { kind, sizeText } from '../lib/format';
+  import { kind, fileType, sizeText } from '../lib/format';
   import { copyLinks, downloadTargets } from '../lib/actions';
   import { fade, pop } from '../lib/motion';
   import FileIcon from '../components/FileIcon.svelte';
@@ -97,7 +97,7 @@
   {@const path = join(app.path, it.name)}
   <div bind:this={box} class="viewer" role="dialog" aria-modal="true" aria-label="Viewing {it.name}" tabindex="-1" onkeydown={key} in:pop={{ scale: 0.985 }} out:fade={{ out: true }}>
     <div class="title">
-      <FileIcon kind={k} />
+      <FileIcon kind={fileType(it)} />
       <span class="t trunc">{it.name}</span>
       <span class="m">{sizeText(it.size)}</span>
     </div>

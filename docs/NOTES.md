@@ -2,6 +2,15 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (Type column and filter)
+- Why: a season folder with 12 episodes among subtitles and leftovers; the owner had to hunt for the MP4s.
+- `fileType()` names a file by its extension only (nothing is read). `kind()` still decides how a file opens; subtitles and office files have their own type.
+- Wide list: Type column with a filter menu (tick several). Phone, narrow list (720 px or less) and grid: chips, one tap = only that type, from 10 files up. Key T. Esc clears the selection first, then the filter.
+- `app.all` = everything, `app.items` = what is shown. Use `all` for lookups that must not depend on the filter: a video's subtitles, Ctrl K.
+- Folders always stay. Hidden files leave the selection; Ctrl A with a filter takes files only, so Delete never touches something unseen.
+- The filter ends when you open another folder, or when its last file is gone.
+- Known: `.ts` counts as Code (TypeScript), also when it is a TV recording.
+
 ## 2026-12-23 (website fits every screen)
 - Checked at 18 widths, 280 to 2560 px: nothing runs off the screen, only the page chips scroll sideways (and the terminal picture below 300 px).
 - Docs: sidebar becomes chips below 1000 px (was 860: the text was squeezed on tablets), with a folding "On this page" above the text.

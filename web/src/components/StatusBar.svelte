@@ -12,8 +12,8 @@
 
 <footer class="status">
   {#if (!app.error && !app.uploadOnly) || app.items.length}
-  <span data-tip={`${app.items.length - files.length} ${app.items.length - files.length === 1 ? 'folder' : 'folders'}, ${files.length} ${files.length === 1 ? 'file' : 'files'}`}><Files size={14} /><b>{app.items.length}</b> {app.items.length === 1 ? 'item' : 'items'}</span>
-  <span class:less={sel.length > 0} data-tip="Total size of the files in this folder (not counting subfolders)"><HardDrive size={14} /><b>{sizeText(bytes)}</b></span>
+  <span data-tip={`${app.items.length - files.length} ${app.items.length - files.length === 1 ? 'folder' : 'folders'}, ${files.length} ${files.length === 1 ? 'file' : 'files'}`}><Files size={14} /><b>{app.items.length}</b> {app.filter.size ? `of ${app.all.length} ` : ''}{app.all.length === 1 ? 'item' : 'items'}</span>
+  <span class:less={sel.length > 0} data-tip={app.filter.size ? 'Total size of the files shown' : 'Total size of the files in this folder (not counting subfolders)'}><HardDrive size={14} /><b>{sizeText(bytes)}</b></span>
   {#if sel.length}<span><b>{sel.length}</b> selected{#if selBytes}&nbsp;·&nbsp;<b>{sizeText(selBytes)}</b>{/if}</span>{/if}
   {/if}
   <span class="grow"></span>

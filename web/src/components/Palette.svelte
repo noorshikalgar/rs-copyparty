@@ -1,15 +1,15 @@
 <script lang="ts">
   // Ctrl K / "/": filter this folder, search every volume (server index), or run an action.
   // On a share page (no server search) it falls back to folders seen so far.
-  import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive } from '@lucide/svelte';
+  import { Search, Folder, LayoutGrid, Settings, Palette, CornerLeftUp, RefreshCw, Link, Monitor, LogIn, LogOut, PanelLeft, LayoutDashboard, Link2, HardDrive, ListFilter } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import type { Component } from 'svelte';
   import { app, go, up, refresh, seenDirs } from '../lib/state.svelte';
   import { palette, driveHelp, settings } from '../lib/layers.svelte';
   import { themes, BUILTIN, userId } from '../lib/themes.svelte';
-  import { kind } from '../lib/format';
+  import { fileType } from '../lib/format';
   import { join, baseName, parent, search, shareId, type SearchResults } from '../lib/api';
-  import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout } from '../lib/actions';
+  import { toggleView, openPreview, copyLinks, openSignIn, signOut, toggleRail, toggleLayout, filterMenu } from '../lib/actions';
   import { pop, fade } from '../lib/motion';
   import FileIcon from './FileIcon.svelte';
 
@@ -50,7 +50,7 @@
     return () => { clearTimeout(t); c.abort(); };
   });
 
-  interface Row { group: string; html: string; sub?: string; icon?: Component<any>; fileKind?: ReturnType<typeof kind>; kbd?: string; score: number; run: () => void }
+  interface Row { group: string; html: string; sub?: string; icon?: Component<any>; fileKind?: ReturnType<typeof fileType>; kbd?: string; score: number; run: () => void }
 
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   // Substring match wins; otherwise in-order letters, with a bonus for runs.
@@ -69,6 +69,7 @@
 
   const ACTIONS: { label: string; icon: Component<any>; kbd?: string; run: () => void; when?: () => boolean }[] = [
     { label: 'Toggle grid / list', icon: LayoutGrid, kbd: 'G', run: toggleView },
+    { label: 'Show only one type of file', icon: ListFilter, kbd: 'T', run: () => filterMenu(), when: () => app.types.length > 1 },
     { label: 'Collapse or expand the sidebar', icon: PanelLeft, kbd: '[', run: toggleRail },
     { label: 'Layout: islands', icon: LayoutDashboard, run: toggleLayout, when: () => app.layout === 'flat' },
     { label: 'Layout: flat', icon: LayoutDashboard, run: toggleLayout, when: () => app.layout === 'islands' },
@@ -86,15 +87,15 @@
   const rows = $derived.by(() => {
     const query = q.trim();
     const out: Row[] = [];
-    app.items.forEach((it, i) => {
+    app.all.forEach((it) => {
       const m = match(query, it.name);
-      if (m) out.push({ group: 'In this folder', html: m.html, fileKind: kind(it), score: m.score, run: () => (it.kind === 'dir' ? go(join(app.path, it.name)) : (app.selectOnly(i), openPreview(i))) });
+      if (m) out.push({ group: 'In this folder', html: m.html, fileKind: fileType(it), score: m.score, run: () => (it.kind === 'dir' ? go(join(app.path, it.name)) : openPreview(app.reveal(it.name))) });
     });
     for (const h of found?.hits ?? []) {
       if (parent(h.path) === app.path) continue; // already under "In this folder"
       const m = match(query, h.name) ?? { score: 0, html: esc(h.name) };
       out.push({
-        group: 'Everywhere', html: m.html, sub: '/' + parent(h.path), fileKind: kind(h), score: m.score,
+        group: 'Everywhere', html: m.html, sub: '/' + parent(h.path), fileKind: fileType(h), score: m.score,
         run: () => (h.kind === 'dir' ? go(h.path) : go(parent(h.path), { focus: h.name })),
       });
     }

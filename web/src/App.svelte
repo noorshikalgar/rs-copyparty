@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, filterMenu } from './lib/actions';
   import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -132,7 +132,7 @@
         return openPreview(app.cur);
       }
       case 'Backspace': e.preventDefault(); return up();
-      case 'Escape': app.sel.clear(); return;
+      case 'Escape': if (app.sel.size) app.sel.clear(); else if (app.filter.size) app.setFilter([]); return;
       case '/': e.preventDefault(); palette.open = true; return;
       case 'Delete': return void tryDelete();
       case 'F2': e.preventDefault(); return tryRename();
@@ -140,6 +140,7 @@
       default:
         switch (lower) {
           case 'g': return toggleView();
+          case 't': e.preventDefault(); return void filterMenu();
           case '[': return toggleRail();
           case 'i': return toggleDetails();
           case 'p': return pinKey();
@@ -305,7 +306,7 @@
   @media (prefers-reduced-motion: reduce) { .app { transition: none; } }
   .sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); }
   .body { flex: 1; display: flex; min-height: 0; }
-  .files { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .files { container: files / inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .files > :global(.rows) { flex: 1; }
   .drop { position: fixed; inset: 8px; border: 2px dashed var(--accent); border-radius: var(--r4); background: var(--accent-soft); display: grid; place-items: center; z-index: 85; pointer-events: none; }
   .drop.ro { border-color: var(--warn); background: rgba(233, 180, 76, 0.08); }

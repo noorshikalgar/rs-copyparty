@@ -2,6 +2,7 @@
   // Grows from the corner nearest the pointer, flips at screen edges.
   // Mouse-opened: nothing highlighted. Keyboard-opened: first item highlighted.
   import { tick } from 'svelte';
+  import { Check } from '@lucide/svelte';
   import { menu, closeMenu } from '../lib/layers.svelte';
   import { pop } from '../lib/motion';
 
@@ -48,7 +49,7 @@
   function run(i: number) {
     const m = menu.items[i];
     if (!m || m.disabled || m.sep) return;
-    closeMenu();
+    if (!m.check) closeMenu();
     m.run?.();
   }
   function key(e: KeyboardEvent) {
@@ -75,10 +76,12 @@
     {#each menu.items as m, i (i)}
       {#if m.sep}<div class="msep" role="separator"></div>
       {:else}
-        <button class="mi" class:two={!!m.why} class:on={on === i} class:danger={m.danger} role="menuitem" disabled={m.disabled} tabindex="-1"
+        <button class="mi" class:two={!!m.why} class:on={on === i} class:danger={m.danger} role={m.check ? 'menuitemcheckbox' : 'menuitem'} aria-checked={m.check?.()} disabled={m.disabled} tabindex="-1"
           onpointermove={() => (on = m.disabled ? -1 : i)} onclick={() => run(i)}>
+          {#if m.check}<span class="box" class:yes={m.check()}>{#if m.check()}<Check size={12} strokeWidth={3} />{/if}</span>{/if}
           {#if m.icon}<m.icon size={16} strokeWidth={1.75} />{/if}
           <span class="grow">{m.label}{#if m.why}<span class="why">{m.why}</span>{/if}</span>
+          {#if m.note}<span class="note">{m.note}</span>{/if}
           {#if m.kbd && !m.disabled}<kbd>{m.kbd}</kbd>{/if}
         </button>
       {/if}
@@ -88,5 +91,8 @@
 
 <style>
   .menu { position: fixed; z-index: 60; min-width: 220px; max-width: 320px; padding: 4px; }
+  .box { width: 16px; height: 16px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--text3); border-radius: var(--r1); }
+  .box.yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .note { color: var(--text3); font-size: 12.5px; }
   .msep { height: 1px; background: var(--line2); margin: 4px 2px; }
 </style>

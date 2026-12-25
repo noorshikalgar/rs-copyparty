@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
-  import { size, ago, exact, kind, sizeText, type FileKind } from '../lib/format';
+  import { size, ago, exact, kind, fileType, typeName, typeNames, ext, sizeText } from '../lib/format';
   import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
   import { dragged } from '../lib/pins.svelte';
 
@@ -14,7 +14,7 @@
     e.dataTransfer!.setData('text/plain', location.origin + dirUrl(path));
   }
   import { SvelteSet } from 'svelte/reactivity';
-  import { itemMenu, bgMenu, openPreview, downloadTargets, pickFiles, openSignIn, signOut } from '../lib/actions';
+  import { itemMenu, bgMenu, openPreview, downloadTargets, pickFiles, openSignIn, signOut, filterMenu } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
 
   let el: HTMLDivElement;
@@ -23,12 +23,13 @@
 
   const SORTS = [
     { key: 'name', label: 'Name' },
+    { key: 'type', label: 'Type' },
     { key: 'size', label: 'Size' },
     { key: 'modified', label: 'Modified' },
   ] as const;
   function sortBy(key: (typeof SORTS)[number]['key']) {
     const keep = app.items[app.cur]?.name;
-    app.sort = app.sort.key === key ? { key, dir: app.sort.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' ? 1 : -1 };
+    app.sort = app.sort.key === key ? { key, dir: app.sort.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' || key === 'type' ? 1 : -1 };
     app.savePrefs();
     const i = keep ? app.items.findIndex((x) => x.name === keep) : -1;
     if (i >= 0) app.cur = app.anchor = i;
@@ -39,6 +40,24 @@
     const i = app.cur;
     if (!app.kb) return;
     queueMicrotask(() => el?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }));
+  });
+
+  // ----- filter by type -----
+  const filtered = $derived(app.filter.size > 0);
+  /** Chips earn their line once the list is long and mixed. A filter that is on always shows. */
+  const chips = $derived(filtered || (app.types.length > 1 && app.fileCount >= 10));
+  const shownFiles = $derived(app.items.filter((x) => x.kind === 'file').length);
+  /** A chip shows only that type; tapping it again brings everything back. */
+  function pick(e: MouseEvent, t: (typeof app.types)[number][0] | null) {
+    const only = t && !(app.filter.size === 1 && app.filter.has(t));
+    app.setFilter(only ? [t] : []);
+    if (e.detail) focus();
+    (e.currentTarget as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  // A new filter is a new list: start at its top.
+  $effect(() => {
+    void [...app.filter];
+    if (el) el.scrollTop = 0;
   });
 
   const idx = (e: Event) => {
@@ -91,18 +110,49 @@
   const firstLoad = $derived(app.shownPath === null);
 </script>
 
-{#if app.view === 'list' && app.items.length > 0}
-  <div class="cols" role="presentation">
-    <span></span>
-    {#each SORTS as s (s.key)}
-      <button class:num={s.key !== 'name'} class:on={app.sort.key === s.key} onclick={() => sortBy(s.key)}
+{#snippet sorter(s: (typeof SORTS)[number])}
+      <button class="{s.key}" class:num={s.key === 'size' || s.key === 'modified'} class:on={app.sort.key === s.key} onclick={() => sortBy(s.key)}
         data-tip={app.sort.key === s.key ? `Sorted by ${s.label.toLowerCase()}, ${app.sort.dir === 1 ? 'ascending' : 'descending'}. Click to reverse.` : `Sort by ${s.label.toLowerCase()}`}>
         {s.label}
         {#if app.sort.key === s.key}{#if app.sort.dir === 1}<ArrowUp size={13} />{:else}<ArrowDown size={13} />{/if}{/if}
       </button>
+{/snippet}
+
+<!-- Where the Type column has no room (phones, narrow windows, the grid), chips do its job: one tap shows one type. -->
+{#if chips && app.items.length > 0}
+  <div class="chips" class:always={app.view === 'grid'} role="group" aria-label="Show only" data-typefilter>
+    <button class="chip" aria-pressed={!filtered} onclick={(e) => pick(e, null)}>All <span>{app.fileCount}</span></button>
+    {#each app.types as [t, n] (t)}
+      <button class="chip" aria-pressed={app.filter.has(t)} onclick={(e) => pick(e, t)}>{typeNames(t)} <span>{n}</span></button>
+    {/each}
+  </div>
+{/if}
+
+{#if app.view === 'list' && app.items.length > 0}
+  <div class="cols" role="presentation">
+    <span></span>
+    {#each SORTS as s (s.key)}
+      {#if s.key === 'type'}
+        <span class="typehead">
+          {@render sorter(s)}
+          {#if app.types.length > 1}
+            <button class="funnel" class:lit={filtered} data-typefilter aria-haspopup="menu" aria-label={filtered ? 'Change which types are shown' : 'Show only some types'}
+              data-tip={filtered ? 'Change which types are shown' : 'Show only some types'} data-kbd="T" onclick={(e) => filterMenu(e.currentTarget, e.detail === 0)}><ListFilter size={14} strokeWidth={2} /></button>
+          {/if}
+        </span>
+      {:else}{@render sorter(s)}{/if}
     {/each}
     <span></span>
   </div>
+  {#if filtered}
+    <div class="only">
+      <span class="say" role="status">Showing <b>{shownFiles}</b> of {app.fileCount} files</span>
+      {#each app.types.filter(([t]) => app.filter.has(t)) as [t] (t)}
+        <button class="tag" onclick={() => { app.toggleType(t); focus(); }} data-tip="Take {typeNames(t).toLowerCase()} out of the filter" aria-label="Take {typeNames(t)} out of the filter">{typeNames(t)}<X size={14} /></button>
+      {/each}
+      <button class="tag clear" onclick={() => { app.setFilter([]); focus(); }} data-tip="Show every file again" data-kbd="Esc">Show all</button>
+    </div>
+  {/if}
 {/if}
 
 {#if stale}
@@ -175,15 +225,17 @@
     </div>
   {:else if app.view === 'list'}
     {#each app.items as it, i (it.name)}
-      {@const k = kind(it)}
+      {@const t = fileType(it)}
+      {@const x = ext(it)}
       {@const s = size(it.size)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
       <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
         draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
-        <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={k} />{/if}</span>
+        <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
+        <span class="type trunc" role="gridcell">{#if it.mount}Volume{:else}{typeName(t)}{#if x && x !== 'PDF'}<u>{x}</u>{/if}{/if}</span>
         <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
-        <span class="time" role="gridcell" data-tip={it.mount ? 'A volume mounted here' : exact(it.modified)}>{it.mount ? 'Volume' : ago(it.modified)}</span>
+        <span class="time" role="gridcell" data-tip={it.mount ? undefined : exact(it.modified)}>{it.mount ? '' : ago(it.modified)}</span>
         <span class="acts">
           {#if it.kind === 'file'}<button class="btn sm" data-act="dl" data-tip="Download" data-kbd="D" aria-label="Download {it.name}" tabindex="-1"><Download size={16} strokeWidth={1.75} /></button>{/if}
           <button class="btn sm" data-act="more" data-tip="More actions" data-kbd="Shift F10" aria-label="More actions for {it.name}" tabindex="-1"><Ellipsis size={16} strokeWidth={1.75} /></button>
@@ -201,7 +253,7 @@
             <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
               onerror={() => bad.add(join(app.path, it.name))} />
             {#if k === 'video'}<span class="play" aria-hidden="true"><Play size={14} fill="currentColor" /></span>{/if}
-          {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={k} size={40} />{/if}
+          {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={fileType(it)} size={40} />{/if}
         </div>
         <div class="name trunc">{it.name}</div>
         <div class="sub">{#if it.mount}Volume{:else}{it.kind === 'dir' ? 'Folder' : sizeText(it.size)} · <span data-tip={exact(it.modified)}>{ago(it.modified)}</span>{/if}</div>
@@ -211,11 +263,34 @@
 </div>
 
 <style>
-  .cols { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px 128px 76px; padding: 0 12px; margin: 8px 8px 0; height: 32px; align-items: center; font-size: 12.5px; color: var(--text3); }
+  .cols { display: grid; grid-template-columns: 28px minmax(0, 1fr) 144px 88px 120px 76px; padding: 0 12px; margin: 8px 8px 0; height: 32px; align-items: center; font-size: 12.5px; color: var(--text3); }
   .cols button { display: flex; align-items: center; gap: 4px; height: 28px; border-radius: var(--r1); padding: 0 4px; margin-left: -4px; width: max-content; }
   .cols button:hover, .cols button.on { color: var(--text2); }
   .cols button:hover { color: var(--text); }
   .cols .num { justify-self: end; margin: 0 -4px 0 0; }
+
+  .typehead { display: flex; align-items: center; gap: 4px; }
+  .cols .funnel { margin: 0; width: 28px; justify-content: center; padding: 0; }
+  .cols .funnel:hover { background: var(--hover); }
+  .cols .funnel.lit { color: var(--accent); background: var(--accent-soft); }
+
+  /* The filter is on: say so where the eye is, so nobody thinks files are gone. */
+  .only { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 8px; padding: 4px 4px 4px 12px; border-radius: var(--r2); background: var(--raise); font-size: 12.5px; color: var(--text2); }
+  .only b { color: var(--text); font-weight: 600; }
+  .say { margin-right: 4px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 10px; border-radius: var(--r2); border: 1px solid var(--line2); color: var(--text); }
+  .tag:hover { background: var(--hover); border-color: var(--text3); }
+  .tag.clear { margin-left: auto; border-color: transparent; padding: 0 10px; color: var(--text2); }
+  .tag.clear:hover { color: var(--text); }
+
+  .chips { display: none; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+  .chips.always { display: flex; flex-wrap: wrap; }
+  .chip { flex: none; height: 32px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line2); color: var(--text2); font-size: 13px; white-space: nowrap; }
+  .chip span { color: var(--text3); margin-left: 4px; }
+  .chip:hover { background: var(--hover); color: var(--text); }
+  .chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
+  .chip[aria-pressed='true'] span { color: inherit; font-weight: 500; }
+  @media (pointer: coarse) { .chip { height: 36px; } }
 
   .banner { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 6px 6px 6px 12px; border-radius: var(--r2); background: rgba(233, 180, 76, 0.1); color: var(--warn); font-size: 12.5px; }
   .banner span { flex: 1; color: var(--text2); }
@@ -223,13 +298,15 @@
 
   .rows.waiting { opacity: 0.6; transition: opacity 120ms; }
   .rows { overflow: auto; padding: 0 8px 96px; outline: none; position: relative; min-height: 0; }
-  .row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px 128px 76px; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r2); user-select: none; }
+  .row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 144px 88px 120px 76px; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r2); user-select: none; }
   .row:hover { background: var(--hover); }
   .row.sel { background: var(--sel); }
   :global(.kb) .rows:focus .row.cur, :global(.kb) .rows:focus .tile.cur { box-shadow: inset 0 0 0 2px var(--accent); }
   .ico { display: flex; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
   .size, .time { justify-self: end; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+  .type { color: var(--text2); font-size: 12.5px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .type u { text-decoration: none; color: var(--text3); margin-left: 6px; }
   .size u { text-decoration: none; color: var(--text3); margin-left: 3px; }
   .acts { justify-self: end; display: flex; gap: 2px; opacity: 0; transition: opacity 90ms; }
   .row:hover .acts, .row.sel .acts, :global(.kb) .rows:focus .row.cur .acts { opacity: 1; }
@@ -239,10 +316,17 @@
   .skel { animation: breathe 1.2s ease-in-out infinite alternate; }
   @keyframes breathe { from { opacity: 0.5; } to { opacity: 1; } }
 
+  /* Not enough room for the Type column (phone, tablet, details panel open): the chips take over. */
+  @container files (max-width: 720px) {
+    .cols, .row { grid-template-columns: 28px minmax(0, 1fr) 88px 120px 76px; }
+    .typehead, .row .type, .only { display: none; }
+    .chips, .chips.always { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+  }
   /* Phones: the name gets the room. Dates and the download button step aside (both stay in the menu and details). */
   @media (max-width: 560px) {
     .cols, .row { grid-template-columns: 28px minmax(0, 1fr) 72px 36px; }
-    .cols > button:nth-of-type(3), .row .time, .row [data-act='dl'] { display: none; }
+    .cols .modified, .row .time, .row [data-act='dl'] { display: none; }
   }
   .rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 8px; padding: 16px 16px 96px; align-content: start; }
   .tile { border-radius: var(--r3); padding: 6px; user-select: none; min-width: 0; }
