@@ -15,6 +15,9 @@
   type Trouble = { icon: typeof FileX; title: string; text: string; retry?: boolean };
   let trouble = $state.raw<Trouble | null>(null);
   let tries = $state(0);
+  // The next video may be fine.
+  const at = $derived(file.url);
+  $effect(() => { void at; untrack(() => (trouble = null)); });
   const ext = $derived(file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '');
 
   /** An unknown ending says nothing: look at the first bytes. */
@@ -58,7 +61,7 @@
     <ImageView {file} {onStep} {onClose} onFail={() => (trouble = { icon: ImageOff, title: 'This image can’t be shown', text: 'Your browser doesn’t know this format, or the file is damaged.' })} />
   {:else if shape === 'video'}
     {#await import('./VideoView.svelte')}{@render wait()}{:then v}
-      <v.default {file} onFail={() => (trouble = { icon: VideoOff, title: 'This video can’t play in the browser', text: `Browsers play MP4 and WebM best${ext && !/^(mp4|webm|m4v)$/.test(ext) ? `, and this one is .${ext}` : ', but this one uses a format yours doesn’t know'}. Download it to watch it in a video player.` })} />
+      <v.default {file} {onClose} onFail={() => (trouble = { icon: VideoOff, title: 'This video can’t play in the browser', text: `Browsers play MP4 and WebM best${ext && !/^(mp4|webm|m4v)$/.test(ext) ? `, and this one is .${ext}` : ', but this one uses a format yours doesn’t know'}. Download it to watch it in a video player.` })} />
     {:catch e}{@render say(bad(e))}{/await}
   {:else if shape === 'audio'}
     <!-- svelte-ignore a11y_media_has_caption -->

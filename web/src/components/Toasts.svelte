@@ -49,6 +49,7 @@
 
 <style>
   .toasts { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 65; pointer-events: none; }
+  @media (max-width: 760px) { .toasts { bottom: calc(52px + var(--dock, 0px)); } }
   /* The list of uploads sits at the bottom too: make room on narrow screens. */
   @media (max-width: 1080px) { .up { bottom: auto; top: 64px; } }
   .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; min-width: 300px; max-width: min(560px, calc(100vw - 32px)); position: relative; overflow: hidden; }

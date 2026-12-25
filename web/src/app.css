@@ -134,3 +134,11 @@ svg.lucide { flex: none; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--text3); }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* One option, on or off. */
+.switch { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); cursor: pointer; position: relative; transition: background 0.15s; margin-right: 0; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: translate 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.switch[aria-checked='true'] { background: var(--accent); }
+.switch[aria-checked='true'] i { translate: 18px 0; background: var(--on-accent); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch i { transition: none; } }

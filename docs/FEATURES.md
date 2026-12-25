@@ -84,8 +84,8 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | Shrink and convert pictures (HEIC to JPG, smaller size) | Done. Always a new file beside the original |
 | Find duplicates | Done. The person picks what goes to the trash |
 | Phone photo backup | Done. A button that skips what is already there: web apps can't upload in the background |
-| Quiet films: louder sound in the player | After those |
-| Small player in the corner, with a list and "play next" | After those. One player for music and video, never two at once |
+| Quiet films: louder sound in the player | Done. One switch, `B` |
+| Small player in the corner, with a list and "play next" | Done. One player for music and video, never two at once |
 | Split screen: two folders side by side | Last, not now: the app holds one open folder today |
 | Convert documents (Word to PDF) | No (owner): LibreOffice makes the image from 65 MB to about 450 MB |
 | Shrink video, shrink PDF | No: too heavy for a NAS |

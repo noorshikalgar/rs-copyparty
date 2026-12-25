@@ -103,8 +103,11 @@ export const trash = $state({ open: false });
 /** `convert`: only formats that many devices can't open. */
 export const picsDlg = $state({ open: false, names: [] as string[], convert: false });
 export const moveDlg = $state({ open: false, paths: [] as string[], copy: false });
+export interface Track { path: string; name: string; video?: boolean }
+/** The one player for music and video. `t`: where it is, in seconds. See playing.svelte.ts. */
 export const player = $state({
-  track: null as { path: string; name: string } | null,
-  queue: [] as { path: string; name: string }[],
+  track: null as Track | null,
+  queue: [] as Track[],
+  t: 0,
 });
 export type { Entry };

@@ -437,6 +437,8 @@
     .cols .modified, .row .time, .row [data-act='dl'] { display: none; }
   }
   .rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 8px; padding: 16px 16px 96px; align-content: start; }
+  /* Phones: the last files can be scrolled out from under the small player. */
+  @media (max-width: 760px) { .rows, .rows.grid { padding-bottom: calc(64px + min(var(--dock, 32px), 120px)); } }
   .tile { border-radius: var(--r3); padding: 6px; user-select: none; min-width: 0; }
   .tile:hover { background: var(--hover); }
   .tile.sel { background: var(--sel); }
