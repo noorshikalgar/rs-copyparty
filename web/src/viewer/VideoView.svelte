@@ -19,6 +19,8 @@
   /** What is playing, with its subtitles. Both change together, and the player itself stays. */
   let cur = $state.raw<{ file: ViewFile; subs: Sub[] } | null>(null);
   let startAt = 0;
+  let still = $state(false);
+  let begun = false; // about to start, it says it is paused: that only counts once it has played
   let gone = false;
   let handedOver = false; // a plain flag: while a component goes away, Svelte shows it state as it was before
   const up = new NextUp();
@@ -121,6 +123,9 @@
   });
   async function load(f: ViewFile) {
     up.cancel();
+    still = player.still;
+    begun = false;
+    player.still = false;
     if (f.path && player.track?.path === f.path) {
       // It was in the small player: go on from there.
       startAt = player.t;
@@ -135,13 +140,31 @@
   function ready() {
     if (!video) return;
     if (!video.videoWidth && /\.(mkv|avi|wmv|mpe?g|3gp|mov)$/i.test(file.name)) return onFail();
+    rename();
     if (startAt && startAt < video.duration - 1) video.currentTime = startAt;
     startAt = 0;
   }
+  /** The player's own button at the seek line opens a window of the browser's. Ours is meant: same list, same page.
+   *  Its button, its menu and its key all end up in these two calls. A video inside a zip has no small player. */
+  function ownSmall(v: HTMLVideoElement) {
+    if (!file.path) return void (v.disablePictureInPicture = true);
+    v.requestPictureInPicture = () => { small(); return new Promise(() => {}); };
+    const w = v as HTMLVideoElement & { webkitSetPresentationMode?: (m: string) => void };
+    const real = w.webkitSetPresentationMode?.bind(v);
+    if (real) w.webkitSetPresentationMode = (m) => (m === 'picture-in-picture' ? small() : real(m));
+  }
+  function rename() {
+    const skin = host?.querySelector('video-neutral-skin')?.shadowRoot;
+    for (const b of skin?.querySelectorAll<HTMLElement & { label: string }>('media-pip-button') ?? []) {
+      if (b.getAttribute('role') === 'button') b.label = 'Make small';
+      else b.style.display = 'none'; // the right-click menu would still call it picture-in-picture
+    }
+  }
   function small() {
+    if (handedOver) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     handedOver = true;
-    minimise(file.path, file.name, !video ? startAt : video.ended ? 0 : video.currentTime);
+    minimise(file.path, file.name, !video ? startAt : video.ended ? 0 : video.currentTime, begun && video ? video.paused : still);
     onClose();
   }
   function ended() {
@@ -185,8 +208,8 @@
   <video-player bind:this={host} tabindex="-1">
     <video-neutral-skin>
       <!-- svelte-ignore a11y_media_has_caption (added when a subtitle file lies next to the video) -->
-      <video bind:this={video} use:loudness src={cur.file.url} autoplay playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
-        onloadedmetadata={ready} onended={ended} onplay={() => up.cancel()} onseeking={() => up.cancel()}>
+      <video bind:this={video} use:loudness use:ownSmall src={cur.file.url} autoplay={!still} playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
+        onloadedmetadata={ready} onended={ended} onplay={() => { begun = true; up.cancel(); }} onseeking={() => up.cancel()}>
         {#each cur.subs as s (s.url)}<track kind="subtitles" src={s.url} srclang={s.lang} label={s.label} />{/each}
       </video>
     </video-neutral-skin>

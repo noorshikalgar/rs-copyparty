@@ -13,7 +13,7 @@ test('a video goes to the corner, keeps its second, and comes back big', async (
   const big = page.locator('.viewer video');
   await expect.poll(() => big.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(0.1);
   await big.evaluate((x: HTMLVideoElement) => { x.pause(); x.currentTime = 2.5; });
-  await page.locator('.viewer').getByRole('button', { name: 'Make small' }).click();
+  await page.locator('.viewer .tools').getByRole('button', { name: 'Make small' }).click();
   await expect(page.locator('.viewer')).toHaveCount(0);
   await expect(small(page)).toContainText('Night.Train.S01E03');
   await expect(small(page)).toContainText('3 of 12');
@@ -29,6 +29,7 @@ test('a video goes to the corner, keeps its second, and comes back big', async (
   await expect(page.locator('.viewer .title')).toContainText('E03');
   await expect(small(page)).toHaveCount(0);
   await expect.poll(() => big.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(0.9);
+  await page.keyboard.press('Space');
   await expect.poll(() => sounds(page)).toBe(1);
   await page.keyboard.press('i');
   await expect(small(page)).toBeVisible();
@@ -36,10 +37,39 @@ test('a video goes to the corner, keeps its second, and comes back big', async (
   await expect(small(page), 'a reload ends it').toHaveCount(0);
 });
 
+test('paused stays paused, from big to small and back; the button at the seek line is ours', async ({ page }) => {
+  await page.goto(S);
+  await row(page, 'E03.1080p.WEB.mp4').dblclick();
+  const big = page.locator('.viewer video');
+  const state = (l: typeof big) => l.evaluate((x: HTMLVideoElement) => [x.paused, x.readyState > 1 && Math.round(x.currentTime)]);
+  await expect.poll(() => big.evaluate((x: HTMLVideoElement) => x.currentTime)).toBeGreaterThan(0.1);
+  await page.keyboard.press('Space');
+  await big.evaluate((x: HTMLVideoElement) => { x.currentTime = 3; });
+  await page.locator('.viewer video-player').hover();
+  await page.locator('.viewer video-player').getByRole('button', { name: 'Make small' }).click();
+  await expect(page.locator('.viewer')).toHaveCount(0);
+  expect(await page.evaluate(() => document.pictureInPictureElement)).toBeNull();
+  const little = small(page).locator('video');
+  await expect.poll(() => state(little)).toEqual([true, 3]);
+  await page.waitForTimeout(600);
+  expect(await state(little)).toEqual([true, 3]);
+  await expect(small(page).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await small(page).getByRole('button', { name: 'Make big' }).click();
+  await expect.poll(() => state(big)).toEqual([true, 3]);
+  await page.waitForTimeout(600);
+  expect(await state(big)).toEqual([true, 3]);
+  // Another one is a new start.
+  await page.locator('.viewer').getByRole('listitem').nth(4).getByRole('button', { name: /^Night/ }).click();
+  await expect.poll(() => big.evaluate((x: HTMLVideoElement) => !x.paused && x.currentTime > 0.1)).toBe(true);
+  // Playing stays playing.
+  await page.keyboard.press('i');
+  await expect.poll(() => little.evaluate((x: HTMLVideoElement) => !x.paused && x.currentTime > 0.1)).toBe(true);
+});
+
 test('files from other folders join the list; a song replaces the video, never both', async ({ page }) => {
   await page.goto(S);
   await row(page, 'E12.1080p.WEB.mp4').dblclick();
-  await page.locator('.viewer').getByRole('button', { name: 'Make small' }).click();
+  await page.locator('.viewer .tools').getByRole('button', { name: 'Make small' }).click();
   await small(page).locator('video').evaluate((x: HTMLVideoElement) => { x.loop = true; });
   await small(page).getByRole('button', { name: 'Playing list' }).click();
   await expect(small(page).getByRole('listitem')).toHaveCount(12);
@@ -193,7 +223,7 @@ test('the list is there with reduced motion too, when the viewer goes away at on
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(S);
   await row(page, 'E03.1080p.WEB.mp4').dblclick();
-  await page.locator('.viewer').getByRole('button', { name: 'Make small' }).click();
+  await page.locator('.viewer .tools').getByRole('button', { name: 'Make small' }).click();
   await expect(page.locator('.viewer')).toHaveCount(0);
   await expect(small(page)).toContainText('3 of 12');
 });
@@ -203,7 +233,7 @@ test.describe('phone', () => {
   test('a slim bar; the list opens on a tap', async ({ page }) => {
     await page.goto(S);
     await row(page, 'E03.1080p.WEB.mp4').tap();
-    await page.locator('.viewer').getByRole('button', { name: 'Make small' }).tap();
+    await page.locator('.viewer .tools').getByRole('button', { name: 'Make small' }).tap();
     const box = (await small(page).boundingBox())!;
     expect(box.height).toBeLessThan(110);
     expect(box.x + box.width).toBeLessThanOrEqual(375);

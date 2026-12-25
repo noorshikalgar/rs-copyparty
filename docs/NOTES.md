@@ -9,6 +9,8 @@ Decisions and findings, newest first. Keep it short.
 - Drag: the mouse takes the whole row, a finger the handle (the rest scrolls). Alt + up/down does the same. Rows are only shifted while dragging, not moved in the page: a finger would lose the row.
 - An order lasts until the video or the small player is closed. Not saved.
 - "Play next automatically" moved from the bar into the list.
+- A paused video stays paused when it goes small or big (`player.still`).
+- The button at the seek line (the browser's picture-in-picture) now opens our small player: the user saw no use in the browser's. The button in the bar stays, because Firefox has none at the seek line.
 
 ## 2026-12-25 (small player and playing list)
 - The user's idea, checked against the code first and kept: a video made small in the corner, a list from its folder, "play next automatically", "Add to playing list" from any folder.

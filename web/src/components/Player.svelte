@@ -60,12 +60,23 @@
     else player.track = t;
   }
   function expand() {
-    if (player.track) void openTrack(player.track);
+    if (!player.track) return;
+    player.still = paused();
+    void openTrack(player.track);
   }
   // From the viewer it comes with the second it was at.
   let startAt = 0;
+  let still = $state(false);
+  /** A video that is about to start says it is paused, so that only counts once it has played. */
+  let begun = false;
+  const paused = () => (begun && audio ? audio.paused : still);
   $effect.pre(() => {
-    if (player.track) untrack(() => (startAt = player.t));
+    if (player.track) untrack(() => {
+      startAt = player.t;
+      still = player.still;
+      begun = false;
+      player.still = false;
+    });
   });
   function ready() {
     if (!audio) return;
@@ -143,9 +154,9 @@
   <div class="player card" class:right={play.right} class:video class:open use:dock role="region" aria-label={video ? 'Video player' : 'Audio player'} in:pop={{ y: 12, scale: 1 }} out:pop={{ out: true, y: 12, scale: 1 }}>
     {#if video}
       <!-- svelte-ignore a11y_media_has_caption (subtitles are in the big view) -->
-      <video bind:this={audio} use:loudness src={fileUrl(player.track.path)} autoplay playsinline bind:currentTime={player.t} bind:duration={dur}
+      <video bind:this={audio} use:loudness src={fileUrl(player.track.path)} autoplay={!still} playsinline bind:currentTime={player.t} bind:duration={dur}
         onclick={() => (matchMedia('(max-width: 760px)').matches ? expand() : toggle())} ondblclick={expand} onloadedmetadata={ready}
-        onplay={() => { playing = true; up.cancel(); }} onpause={() => (playing = false)} onended={ended} onerror={failed}></video>
+        onplay={() => { playing = begun = true; up.cancel(); }} onpause={() => (playing = false)} onended={ended} onerror={failed}></video>
     {:else}
       <audio bind:this={audio} use:loudness src={fileUrl(player.track.path)} autoplay bind:currentTime={player.t} bind:duration={dur}
         onplay={() => (playing = true)} onpause={() => (playing = false)} onended={ended} onerror={failed}></audio>

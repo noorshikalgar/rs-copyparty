@@ -56,16 +56,18 @@ export function following(list: Track[], path: string): Track | null {
   return list[i + 1] ?? (list.some((q) => q.video) ? null : list[0]);
 }
 /** From the viewer to the corner. The caller closes the viewer. */
-export function minimise(path: string, name: string, t: number) {
+export function minimise(path: string, name: string, t: number, still: boolean) {
   player.queue = videoList(path);
   viewer.list = null;
   player.t = t;
+  player.still = still;
   player.track = { path, name, video: true };
 }
 export function stopPlayer() {
   player.track = null;
   player.queue = [];
   player.t = 0;
+  player.still = false;
 }
 
 /** Show a video in the viewer, in whatever folder it is. */
