@@ -127,7 +127,8 @@
       <button class="btn" onclick={close} data-tip="Close" data-kbd="Esc" aria-label="Close"><X size={16} /></button>
     </div>
     <div class="stage">
-      {#key path}<FileView file={{ name: it.name, size: it.size, url: fileUrl(path), kind: k, path, modified: it.modified }} onStep={nav.step} onClose={close} />{/key}
+      <!-- From one video to the next the player stays, so full screen stays too. -->
+      {#key k === 'video' ? k : path}<FileView file={{ name: it.name, size: it.size, url: fileUrl(path), kind: k, path, modified: it.modified }} onStep={nav.step} onClose={close} />{/key}
     </div>
   </div>
 {/if}
@@ -145,6 +146,7 @@
   .acts { grid-area: acts; }
   .foot:has(.nav, .btn) + .acts, .tools:not(:empty) + .nav { border-left: 1px solid var(--line2); height: 20px; align-self: center; }
   .stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--line); overflow: hidden; }
+  @media (max-width: 760px) { .tools :global(.txt) { display: none; } }
   .tools :global(.btn[aria-pressed='true']) { background: var(--accent-soft); color: var(--text); }
   /* Phones: the file's own buttons and the steps move to the bottom, where the thumb is. */
   @media (max-width: 760px) {

@@ -83,7 +83,7 @@
 {/if}
 
 <style>
-  .tray { position: fixed; right: 16px; bottom: 52px; width: min(360px, calc(100vw - 32px)); z-index: 60; overflow: hidden; transform-origin: right bottom; }
+  .tray { position: fixed; right: 16px; bottom: calc(52px + var(--dock-r, 0px)); width: min(360px, calc(100vw - 32px)); z-index: 60; overflow: hidden; transform-origin: right bottom; }
   header { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; }
   .st { color: var(--accent); display: flex; }
   .st.ok { color: var(--ok); }
@@ -105,5 +105,6 @@
   .ok { color: var(--ok); display: flex; padding: 0 7px; }
   .mini { grid-column: 1 / -1; margin-top: 6px; border-radius: 2px; overflow: hidden; }
   .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 760px) { .tray { bottom: calc(52px + var(--dock, 0px)); } }
   @media (prefers-reduced-motion: reduce) { .bar i, .mini i { transition: none; } }
 </style>

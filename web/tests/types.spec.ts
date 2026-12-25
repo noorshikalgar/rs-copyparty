@@ -91,7 +91,7 @@ test('the column sorts, and stays sorted after a reload', async ({ page }) => {
   await page.goto('/Deep/samples/');
   await page.locator('.cols button', { hasText: 'Type' }).click();
   const names = await page.locator('.rows .row .name').allTextContents();
-  expect(names.slice(0, 4)).toEqual(['old-camera.avi', 'broken.mp4', 'walk.mp4', 'walk.en.srt']);
+  expect(names.slice(0, 5)).toEqual(['old-camera.avi', 'broken.mp4', 'quiet.mp4', 'walk.mp4', 'walk.en.srt']);
   await page.reload();
   await expect(rows(page).first()).toContainText('old-camera.avi');
 });

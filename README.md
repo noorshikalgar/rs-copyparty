@@ -58,7 +58,8 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 | 👯 **Find duplicates** | Files with the same content, the biggest first; you pick what goes to the trash and one copy always stays |
 | 🔗 **Share links** | For a file or folder, with an optional password and expiry; visitors see only that |
 | 🔎 **Search** | Every file you can read, by name, type, size and date, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
-| 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |
+| 🎵 **Music and series** | Keeps playing in a corner while you browse, with a playing list and the next episode by itself; media keys and lock screen work |
+| 🔊 **Quiet films** | One switch lifts the speech and leaves loud scenes as they are |
 | 💽 **Network drive** | WebDAV at `/dav/` for Explorer, Finder and Linux file managers |
 | 📊 **Dashboard numbers** | Free space, files, added today and links for [Yavka](https://github.com/noorshikalgar/yavka) or your own, with a key that opens no files; a warning when a disk is nearly full |
 | 🎨 **Themes** | Black metal, graphite, dark, light, or your own from a small `.toml` file |

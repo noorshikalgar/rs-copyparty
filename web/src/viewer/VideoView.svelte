@@ -2,20 +2,33 @@
   // Video.js 10 (Apache-2.0) in our colours. Subtitles lying next to the video ("film.srt", "film.en.vtt") come along.
   import '@videojs/html/video/player';
   import '@videojs/html/video/neutral-skin';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { app } from '../lib/state.svelte';
   import { fileUrl, join } from '../lib/api';
+  import { Volume2, ListVideo, PictureInPicture2, X } from '@lucide/svelte';
+  import { loudness, sound, toggleLouder } from '../lib/sound.svelte';
+  import { player } from '../lib/layers.svelte';
+  import { play, toggleAuto, videoList, following, minimise, openTrack, NextUp } from '../lib/playing.svelte';
   import { useView, decode, type ViewFile } from './bar.svelte';
 
-  let { file, onFail }: { file: ViewFile; onFail: () => void } = $props();
+  let { file, onFail, onClose }: { file: ViewFile; onFail: () => void; onClose: () => void } = $props();
   let video = $state<HTMLVideoElement>();
   let host = $state<HTMLElement>();
-  let subs = $state.raw<{ label: string; lang: string; url: string }[] | null>(null);
+  type Sub = { label: string; lang: string; url: string };
+  /** What is playing, with its subtitles. Both change together, and the player itself stays. */
+  let cur = $state.raw<{ file: ViewFile; subs: Sub[] } | null>(null);
+  let startAt = 0;
+  let gone = false;
+  let handedOver = false; // a plain flag: while a component goes away, Svelte shows it state as it was before
+  const up = new NextUp();
+  const list = $derived(file.path ? videoList(file.path) : []);
   const VOL = 'rcp.volume';
 
   // The player's own keys work wherever the focus is in this window, not only inside it.
   function key(e: KeyboardEvent): boolean {
-    if (!video || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key.toLowerCase() === 'i' && file.path) { small(); return true; }
+    if (!video) return false;
     const onButton = (e.target as Element).closest('button, a');
     switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
       case ' ': if (onButton) return false; // falls through
@@ -25,17 +38,20 @@
       case 'ArrowUp': video.muted = false; video.volume = Math.min(1, video.volume + 0.1); return true;
       case 'ArrowDown': video.volume = Math.max(0, video.volume - 0.1); return true;
       case 'f': if (document.fullscreenElement) void document.exitFullscreen(); else void host?.requestFullscreen().catch(() => {}); return true;
+      case 'b': toggleLouder(); return true;
+      case 'n': if (!up.track) return false; up.now(); return true;
+      case 'Escape': if (!up.track) return false; up.cancel(); return true;
       case 'm': video.muted = !video.muted; return true;
     }
     return false;
   }
-  useView(() => ({ key, ownArrows: true, ownFull: true }));
+  useView(() => ({ tools, key, ownArrows: true, ownFull: true }));
 
-  async function findSubs() {
+  async function findSubs(file: ViewFile) {
     const base = file.name.replace(/\.[^.]+$/, '').toLowerCase();
     // `all`, not `items`: a list filtered to videos must not lose the subtitles.
     const near = file.path ? app.all.filter((x) => x.kind === 'file' && x.size < 5_000_000 && /\.(srt|vtt)$/i.test(x.name) && x.name.toLowerCase().startsWith(base + '.')) : [];
-    const out: { label: string; lang: string; url: string }[] = [];
+    const out: Sub[] = [];
     for (const s of near) {
       try {
         const r = await fetch(fileUrl(join(app.path, s.name)));
@@ -59,13 +75,12 @@
   }
 
   onMount(() => {
-    // Two sounds at once help nobody: music in the player pauses.
-    document.querySelector<HTMLAudioElement>('.player audio')?.pause();
-    let gone = false;
-    void findSubs().then((s) => (gone ? s.forEach((x) => URL.revokeObjectURL(x.url)) : (subs = s)));
     return () => {
       gone = true;
-      subs?.forEach((x) => URL.revokeObjectURL(x.url));
+      up.cancel();
+      cur?.subs.forEach((x) => URL.revokeObjectURL(x.url));
+      // Closed, not made small: that list is over.
+      if (!handedOver && !player.track) player.queue = [];
       // Stop the download too, not only the picture.
       if (video) {
         video.pause();
@@ -74,6 +89,46 @@
       }
     };
   });
+  const url = $derived(file.url); // a refresh of the folder gives a new `file` with the same address
+  $effect(() => {
+    void url;
+    untrack(() => void load(file));
+  });
+  async function load(f: ViewFile) {
+    up.cancel();
+    if (f.path && player.track?.path === f.path) {
+      // It was in the small player: go on from there.
+      startAt = player.t;
+      player.track = null;
+    } else if (player.track) document.querySelector<HTMLMediaElement>('.player :is(audio, video)')?.pause(); // two sounds help nobody
+    const subs = await findSubs(f);
+    if (gone || f.url !== url) return subs.forEach((x) => URL.revokeObjectURL(x.url));
+    const old = cur;
+    cur = { file: f, subs };
+    old?.subs.forEach((x) => URL.revokeObjectURL(x.url));
+  }
+  function ready() {
+    if (!video) return;
+    if (!video.videoWidth && /\.(mkv|avi|wmv|mpe?g|3gp|mov)$/i.test(file.name)) return onFail();
+    if (startAt && startAt < video.duration - 1) video.currentTime = startAt;
+    startAt = 0;
+  }
+  function small() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    handedOver = true;
+    minimise(file.path, file.name, !video ? startAt : video.ended ? 0 : video.currentTime);
+    onClose();
+  }
+  function ended() {
+    const n = play.auto ? following(list, file.path) : null;
+    if (n) up.start(n, (t) => {
+      if (t.video) return void openTrack(t);
+      // A song in the list: that is for the small player.
+      handedOver = true;
+      player.track = t;
+      onClose();
+    });
+  }
   $effect(() => {
     if (!video) return;
     try {
@@ -93,15 +148,39 @@
   };
 </script>
 
-{#if subs}
-  <video-player bind:this={host}>
+{#snippet tools()}
+  <button class="btn" onclick={toggleLouder} aria-pressed={sound.louder} aria-label="Louder" data-tip={sound.louder ? 'Back to the sound as it is in the file' : 'For quiet films: lifts speech, keeps loud scenes as they are'} data-kbd="B"><Volume2 size={16} /><span class="txt">Louder</span></button>
+  {#if list.length > 1}<button class="btn" onclick={toggleAuto} aria-pressed={play.auto} aria-label="Play next automatically" data-tip={play.auto ? 'The next video starts by itself' : 'Stops after this video'}><ListVideo size={16} /><span class="txt">Play next</span></button>{/if}
+  {#if file.path}<button class="btn" onclick={small} aria-label="Make small" data-tip="Keep watching in the corner while you browse" data-kbd="I"><PictureInPicture2 size={16} /></button>{/if}
+{/snippet}
+
+<!-- Going full screen drops the focus, and with it every key: the player takes it.
+     In full screen the browser keeps Escape for itself: leaving also says no to the next video. -->
+<svelte:document onfullscreenchange={() => {
+  if (!document.fullscreenElement) up.cancel();
+  else if (host && !host.contains(document.activeElement)) host.focus();
+}} />
+
+{#if cur}
+  <video-player bind:this={host} tabindex="-1">
     <video-neutral-skin>
       <!-- svelte-ignore a11y_media_has_caption (added when a subtitle file lies next to the video) -->
-      <video bind:this={video} src={file.url} autoplay playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
-        onloadedmetadata={() => { if (video && !video.videoWidth && /\.(mkv|avi|wmv|mpe?g|3gp|mov)$/i.test(file.name)) onFail(); }}>
-        {#each subs as s (s.url)}<track kind="subtitles" src={s.url} srclang={s.lang} label={s.label} />{/each}
+      <video bind:this={video} use:loudness src={cur.file.url} autoplay playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
+        onloadedmetadata={ready} onended={ended} onplay={() => up.cancel()} onseeking={() => up.cancel()}>
+        {#each cur.subs as s (s.url)}<track kind="subtitles" src={s.url} srclang={s.lang} label={s.label} />{/each}
       </video>
     </video-neutral-skin>
+    {#if up.track}
+      <!-- Inside the player, or full screen would hide it. -->
+      <div class="next" role="status">
+        <span class="when">Next in {up.left} s</span>
+        <b>{up.track.name.replace(/\.[^.]+$/, '')}</b>
+        <div class="two">
+          <button class="btn primary" onclick={() => up.now()} data-kbd="N">Play now</button>
+          <button class="btn" onclick={() => up.cancel()} data-kbd="Esc"><X size={16} />Cancel</button>
+        </div>
+      </div>
+    {/if}
   </video-player>
 {/if}
 
@@ -113,5 +192,10 @@
     --media-border-radius: 0px; --media-border-color: transparent; --media-object-fit: contain;
     --media-controls-before-start: visible; --media-focus-ring-color: transparent;
   }
+  video-player { position: relative; outline: none; }
+  .next { position: absolute; right: 16px; bottom: 88px; width: min(320px, calc(100% - 32px)); z-index: 5; display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--r3); background: var(--panel, var(--bg)); color: var(--text); border: 1px solid var(--line2); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+  .next b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .when { font-size: 12.5px; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .two { display: flex; gap: 8px; margin-top: 8px; }
   video { width: 100%; height: 100%; object-fit: contain; }
 </style>

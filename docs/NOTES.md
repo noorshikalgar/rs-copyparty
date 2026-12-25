@@ -2,6 +2,22 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (small player and playing list)
+- The user's idea, checked against the code first and kept: a video made small in the corner, a list from its folder, "play next automatically", "Add to playing list" from any folder.
+- One player for music and video (`Player.svelte`, `lib/playing.svelte.ts`). The viewer and the small player hand a video over at its second; two sounds never play together.
+- Video to video waits 5 s ("Next in 5 s", cancel with Esc). Song to song goes at once. A list with a video stops at its end; songs go round as before.
+- The viewer keeps its player from one video to the next, so full screen stays. Only a next video in another folder leaves full screen.
+- Right corner by default, music too: on the left the open list covered the names of the files one wants to add. One button moves it, remembered (`rcp.player-right`), play next too (`rcp.play-next`). On phones a slim bar.
+- Not built: saved playlists, going on after a reload.
+- Fixed on the way: going full screen with `F` dropped the focus, so no key worked there.
+- Svelte: while a component is destroyed, state reads as it was *before* the change. Use a plain variable for "why am I closing".
+
+## 2026-12-25 (louder)
+- "Sound in videos is very low, even on full": the player changes nothing, films are mixed that low (speech about -27 LUFS, YouTube -14).
+- One switch, **Louder** (`B`), off by default, remembered: compressor, +9 dB, limiter (`web/src/lib/sound.svelte.ts`). Measured on a made-up film: speech -27.3 to -16 LUFS, a bang -13.6 to -11.7, talk right after the bang as loud as before it.
+- An element's volume is applied before Web Audio sees it, so it is undone in front and put on at the end.
+- While it is off nothing is wired, so nothing can break. Also for music in the small player.
+
 ## 2026-12-25 (phone photo backup)
 - `POST /api/have {dir, files: [{size, edges}]}`: which of these are in this volume already. The phone hashes only the first and last 64 KB of each photo (`edges.worker.ts`, same rule as `dupes::edges`), so thousands take seconds. Names and dates are no use: phones rename photos and change dates when they hand them to a page.
 - Any folder of the volume counts, so photos sorted into albums are not sent again. The rest goes through the normal upload.

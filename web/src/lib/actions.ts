@@ -1,5 +1,5 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen, ImageDown, ImageUp, Files } from '@lucide/svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone, PackageOpen, ImageDown, ImageUp, Files, ListPlus } from '@lucide/svelte';
 import { openShare, openShares } from './share.svelte';
 import { canTrash } from './trash.svelte';
 import { backup, canBackup } from './backup.svelte';
@@ -10,6 +10,7 @@ import * as api from './api';
 import { app, go, refresh, identityChanged, loadInfo } from './state.svelte';
 import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, picsDlg, settings, trash, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
+import { playSong, addable, addToList, stopPlayer } from './playing.svelte';
 import { copyText, download } from './clipboard';
 import type { Component } from 'svelte';
 import { kind, typeNames, sizeText } from './format';
@@ -299,6 +300,7 @@ export async function signOut() {
   } catch {
     return toast('Couldn’t sign out: the server can’t be reached.', { icon: LogOut, kind: 'warn' });
   }
+  stopPlayer();
   await identityChanged();
   toast(who ? `Signed out of ${who}` : 'Signed out', { icon: LogOut, kind: 'ok' });
 }
@@ -317,10 +319,7 @@ export function openPreview(i: number) {
 }
 
 export function playFrom(i: number) {
-  const audio = app.items.filter((x) => kind(x) === 'audio');
-  player.queue = audio.map((x) => ({ path: api.join(app.path, x.name), name: x.name }));
-  const it = app.items[i];
-  player.track = { path: api.join(app.path, it.name), name: it.name };
+  playSong(app.items[i]);
 }
 
 /** One file downloads as itself; a folder or several items as one zip, streamed by the server. */
@@ -449,6 +448,7 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   const items: MenuItem[] = [];
   if (one?.kind === 'dir') items.push({ label: 'Open', icon: FolderOpen, kbd: 'Enter', run: () => go(api.join(app.path, one.name)) });
   if (one?.kind === 'file') items.push({ label: kind(one) === 'audio' ? 'Play' : 'Preview', icon: kind(one) === 'audio' ? Play : Eye, kbd: 'Space', run: () => openPreview(app.items.indexOf(one)) });
+  if (player.track && addable(t).length) items.push({ label: 'Add to playing list', icon: ListPlus, run: () => addToList(t) });
   items.push({ label: one?.kind === 'file' ? 'Download' : 'Download as zip', icon: Download, kbd: 'D', run: downloadTargets });
   items.push({ label: one ? 'Copy link' : `Copy ${t.length} links`, icon: Link, kbd: 'Ctrl C', run: copyLinks });
   items.push({ label: 'Details', icon: Info, kbd: 'I', run: () => { app.details = true; app.savePrefs(); } });

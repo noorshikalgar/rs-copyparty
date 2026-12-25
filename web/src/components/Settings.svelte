@@ -251,11 +251,6 @@
   .body :global(.row + .row) { border-top: 1px solid var(--line); }
   .body :global(.txt) { display: grid; gap: 2px; min-width: 0; }
   /* Switch: the one control for on/off choices. */
-  .body :global(.switch) { flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--line2); cursor: pointer; position: relative; transition: background 0.15s; margin-right: 0; }
-  .body :global(.switch i) { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: translate 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-  .body :global(.switch[aria-checked='true']) { background: var(--accent); }
-  .body :global(.switch[aria-checked='true'] i) { translate: 18px 0; background: var(--on-accent); }
-  .body :global(.switch:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .go:hover { background: var(--hover); }
   .go > :global(svg) { color: var(--text3); flex: none; }
   .go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -305,5 +300,5 @@
     .body { padding: 16px; }
     .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } .body :global(.switch), .body :global(.switch i) { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .body { scroll-behavior: auto; } }
 </style>
