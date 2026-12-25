@@ -98,7 +98,8 @@ export const nameDlg = $state({
 });
 export const driveHelp = $state({ open: false });
 export const settings = $state({ open: false });
-export const moveDlg = $state({ open: false, paths: [] as string[] });
+export const trash = $state({ open: false });
+export const moveDlg = $state({ open: false, paths: [] as string[], copy: false });
 export const player = $state({
   track: null as { path: string; name: string } | null,
   queue: [] as { path: string; name: string }[],

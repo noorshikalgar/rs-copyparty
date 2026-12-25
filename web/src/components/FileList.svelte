@@ -2,17 +2,9 @@
   import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X, Check } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, fileType, typeName, typeNames, ext, sizeText } from '../lib/format';
-  import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
-  import { dragged } from '../lib/pins.svelte';
+  import { thumbUrl, hasThumb, join, parent, baseName, shareId } from '../lib/api';
+  import { drag, dragStart, dragEnd, dragOver, dropOn } from '../lib/drag.svelte';
 
-  /** A folder dragged to the sidebar becomes a pin; dragged elsewhere it carries its link. */
-  function dragDir(e: DragEvent, name: string) {
-    const path = join(app.path, name);
-    dragged.item = { path, name };
-    e.dataTransfer!.effectAllowed = 'linkMove';
-    e.dataTransfer!.setData('text/uri-list', location.origin + dirUrl(path));
-    e.dataTransfer!.setData('text/plain', location.origin + dirUrl(path));
-  }
   import { SvelteSet } from 'svelte/reactivity';
   import { itemMenu, bgMenu, openPreview, downloadTargets, pickFiles, openSignIn, signOut, filterMenu } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
@@ -99,6 +91,10 @@
     else openPreview(i);
   }
 
+  const folderAt = (e: Event) => {
+    const it = app.items[idx(e)];
+    return it?.kind === 'dir' && !app.stale ? join(app.path, it.name) : null;
+  };
   function click(e: MouseEvent) {
     if (app.stale) return;
     if (held) return void (held = false);
@@ -202,7 +198,7 @@
 <!-- Keys are handled app-wide (App.svelte), so this grid needs no own key handler. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events -->
 <div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.rootName}"
-  aria-multiselectable="true" aria-busy={app.loading} onpointerdown={down} onpointermove={moved} onpointerup={() => clearTimeout(hold)} onpointercancel={() => clearTimeout(hold)} onscroll={() => clearTimeout(hold)} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
+  aria-multiselectable="true" aria-busy={app.loading} onpointerdown={down} onpointermove={moved} onpointerup={() => clearTimeout(hold)} onpointercancel={() => clearTimeout(hold)} onscroll={() => clearTimeout(hold)} ondragover={(e) => dragOver(e, folderAt(e))} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, folderAt(e))} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
   {#if firstLoad && app.slow}
     {#each Array(8) as _, i (i)}<div class="row skel" aria-hidden="true"><span class="b s"></span><span class="b" style:width="{30 + ((i * 17) % 40)}%"></span></div>{/each}
   {:else if err && !stale && app.items.length === 0}
@@ -267,7 +263,7 @@
       {@const s = size(it.size)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
       <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId && !coarse} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
+        draggable={!shareId && !coarse && !it.mount} class:drop={it.kind === 'dir' && drag.over === join(app.path, it.name)} ondragstart={(e) => dragStart(e, i)} ondragend={dragEnd}>
         <span class="ico">{#if app.picking}<span class="tick" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{:else if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
         <span class="type trunc" role="gridcell">{#if it.mount}Volume{:else}{typeName(t)}{#if x && x !== 'PDF'}<u>{x}</u>{/if}{/if}</span>
@@ -284,7 +280,7 @@
       {@const k = kind(it)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
       <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId && !coarse} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
+        draggable={!shareId && !coarse && !it.mount} class:drop={it.kind === 'dir' && drag.over === join(app.path, it.name)} ondragstart={(e) => dragStart(e, i)} ondragend={dragEnd}>
         <div class="thumb">
           {#if app.picking}<span class="tick on" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{/if}
           {#if hasThumb(k, it.name, app.info) && !bad.has(join(app.path, it.name))}
@@ -343,6 +339,7 @@
   .row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 144px 88px 120px 76px; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r2); user-select: none; }
   .row:hover { background: var(--hover); }
   .row.sel { background: var(--sel); }
+  .row.drop, .tile.drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   :global(.kb) .rows:focus .row.cur, :global(.kb) .rows:focus .tile.cur { box-shadow: inset 0 0 0 2px var(--accent); }
   .rows { -webkit-touch-callout: none; }
   @media (pointer: coarse) { .row { height: 48px; } .row .acts { opacity: 1; } .row .btn.sm { height: 40px; min-width: 36px; } .row [data-act='dl'] { display: none; } }

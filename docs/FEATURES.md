@@ -81,6 +81,7 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | Unzip here / zip here, on the server | Yes, first. Runs like a long move, with progress |
 | Shrink and convert pictures (HEIC to JPG, smaller size) | Yes. Always a new file beside the original |
 | Shrink video | Maybe: heavy for a NAS, needs a queue, one at a time |
+| Numbers for dashboards (Yavka card): free space, files, added today, shared links | Yes, small: one read-only address with its own key, never file names |
 | Split screen: two folders side by side | Yes, as its own step: the app holds one open folder today |
 | Drag to move, Ctrl-drag to copy, several at once | Yes, together with Copy |
 | Convert documents (Word to PDF) | No: needs LibreOffice, the image gets several times bigger |

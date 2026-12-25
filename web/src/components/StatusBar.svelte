@@ -2,6 +2,7 @@
   import { Files, HardDrive, Lock, CircleCheck, WifiOff, X, Download, Ellipsis } from '@lucide/svelte';
   import { app } from '../lib/state.svelte';
   import { downloadTargets, itemMenu } from '../lib/actions';
+  import { drag } from '../lib/drag.svelte';
   import { sizeText, ago } from '../lib/format';
 
   const files = $derived(app.items.filter((x) => x.kind === 'file'));
@@ -29,6 +30,7 @@
   {#if sel.length}<span><b>{sel.length}</b> selected{#if selBytes}&nbsp;·&nbsp;<b>{sizeText(selBytes)}</b>{/if}</span>{/if}
   {/if}
   <span class="grow"></span>
+  {#if drag.paths.length}<span class="hint">{#if drag.over !== null}{drag.copy ? 'Copy' : 'Move'} to <b>{drag.over.split('/').pop() || app.rootName}</b>{:else}Drop on a folder to move. Hold Ctrl to copy.{/if}</span>{/if}
   {#if offline}
     <span class="st-warn" data-tip="Last updated {ago(app.fetchedAt)}"><WifiOff size={14} />Offline</span>
   {/if}

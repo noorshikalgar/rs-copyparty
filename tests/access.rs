@@ -624,6 +624,162 @@ async fn file_ops_respect_permissions_and_protect_volumes() {
     );
 }
 
+#[tokio::test]
+async fn copying_needs_read_there_and_write_here_and_keeps_the_original() {
+    let e = setup("");
+    let copy = |who: &'static str, from: &'static str, to: &'static str| {
+        let app = e.app.clone();
+        let pw = format!("{who}-pw");
+        async move {
+            post_json(
+                &app,
+                "/api/copy",
+                Some((who, &pw)),
+                serde_json::json!({ "paths": [from], "to": to }),
+            )
+            .await
+        }
+    };
+    // Read-only music into the shared folder: fine, and twice gives a second name.
+    let r = copy("sara", "music/song.mp3", "Photos").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let r: rs_copyparty::Moved = copy("sara", "music/song.mp3", "Photos").await.json();
+    assert_eq!(r.names, ["song (1).mp3"]);
+    assert_eq!(
+        get(&e.app, "/music/song.mp3", Some(("sara", "sara-pw")))
+            .await
+            .body,
+        b"la"
+    );
+    // Into a read-only folder, from a place that can't be read, or a folder that holds volumes.
+    assert_eq!(
+        copy("sara", "readme.txt", "music").await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        copy("sara", "private/noor/diary.txt", "Photos")
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        copy("guest", "music/song.mp3", "Photos").await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        copy("sara", "drop/ticket.pdf", "Photos").await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        copy("noor", "private", "Photos").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        copy("noor", "music", "Photos").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    // A folder can't go inside itself.
+    assert_eq!(
+        copy("sara", "Photos", "Photos").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get(&e.app, "/api/ls?path=Photos", None).await.names(),
+        ["song (1).mp3", "song.mp3"]
+    );
+}
+
+#[tokio::test]
+async fn the_trash_lists_restores_and_empties_only_where_you_may_delete() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    let sara = Some(("sara", "sara-pw"));
+    let vol = e.root.join("noor");
+    std::fs::create_dir_all(vol.join("Trips/Goa")).unwrap();
+    std::fs::write(vol.join("Trips/Goa/plan.txt"), "beach").unwrap();
+    for p in ["Trips/Goa/plan.txt", "Trips", "diary.txt"] {
+        let p = format!("private/noor/{p}");
+        let r = post_json(
+            &e.app,
+            "/api/delete",
+            noor,
+            serde_json::json!({ "paths": [p] }),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    let list =
+        async |who| -> rs_copyparty::TrashList { get(&e.app, "/api/trash", who).await.json() };
+    let act = async |url: &str, who, ids: &[&str]| {
+        post_json(
+            &e.app,
+            url,
+            who,
+            serde_json::json!({ "dir": "private/noor", "ids": ids }),
+        )
+        .await
+        .status
+    };
+    let t = list(noor).await;
+    let at = |n: &str| t.items.iter().find(|i| i.name == n).unwrap();
+    assert_eq!((t.items.len(), t.days), (3, 30));
+    assert_eq!(at("plan.txt").from, "private/noor/Trips/Goa");
+    assert_eq!((at("plan.txt").size, at("plan.txt").replaced), (5, false));
+    assert_eq!(at("diary.txt").from, "private/noor");
+
+    // Others see nothing of it and can't touch it, not even with the right id.
+    assert!(list(sara).await.items.is_empty() && list(None).await.items.is_empty());
+    for url in ["/api/restore", "/api/purge"] {
+        assert_ne!(
+            act(url, sara, &[&at("diary.txt").id]).await,
+            StatusCode::NO_CONTENT
+        );
+        for bad in ["", "..", "../..", ".origin", "a/b"] {
+            assert_eq!(
+                act(url, noor, &[bad]).await,
+                StatusCode::BAD_REQUEST,
+                "{bad}"
+            );
+        }
+    }
+    assert_eq!(list(noor).await.items.len(), 3);
+
+    // The folder it was in is in the trash too: it is made again.
+    assert_eq!(
+        act("/api/restore", noor, &[&at("plan.txt").id]).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        std::fs::read_to_string(vol.join("Trips/Goa/plan.txt")).unwrap(),
+        "beach"
+    );
+    // A new diary was started: the old one comes back beside it.
+    std::fs::write(vol.join("diary.txt"), "new").unwrap();
+    assert!(
+        list(noor)
+            .await
+            .items
+            .iter()
+            .any(|i| i.name == "diary.txt" && i.replaced)
+    );
+    act("/api/restore", noor, &[&at("diary.txt").id]).await;
+    assert_eq!(
+        std::fs::read_to_string(vol.join("diary.txt")).unwrap(),
+        "new"
+    );
+    assert_eq!(
+        std::fs::read_to_string(vol.join("diary (1).txt")).unwrap(),
+        "dear diary"
+    );
+
+    // Gone for good, and asking twice is no error. What is not in the trash stays.
+    let id = &at("Trips").id;
+    assert_eq!(act("/api/purge", noor, &[id]).await, StatusCode::NO_CONTENT);
+    assert_eq!(act("/api/purge", noor, &[id]).await, StatusCode::NO_CONTENT);
+    assert!(list(noor).await.items.is_empty());
+    assert!(!vol.join(".trash").join(id).exists() && vol.join("Trips/Goa/plan.txt").exists());
+}
+
 // ---------- zip ----------
 
 #[tokio::test]
@@ -889,6 +1045,28 @@ async fn search_finds_names_across_volumes_only_where_you_can_read() {
         ["private/noor/diary.txt"]
     );
     assert!(paths(search(&e.app, "noor mp3", noor).await).is_empty());
+
+    // Filters, with and without words. The dates and sizes are those on disk.
+    std::fs::write(e.root.join("noor/big.mp3"), vec![0; 5000]).unwrap();
+    for _ in 0..100 {
+        if !paths(search(&e.app, "big", noor).await).is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let f = async |q: &str, who| paths(search(&e.app, q, who).await);
+    assert_eq!(
+        f("&ext=mp3&sort=size", noor).await,
+        ["private/noor/big.mp3", "music/song.mp3"]
+    );
+    assert_eq!(f("song&ext=mp3", noor).await, ["music/song.mp3"]);
+    assert_eq!(f("&ext=dir", None).await, ["Photos"]);
+    assert_eq!(f("&min=3000", noor).await, ["private/noor/big.mp3"]);
+    assert_eq!(f("&max=2&ext=-mp3", None).await, ["readme.txt"]);
+    assert!(f("&min=3000", None).await.is_empty(), "not your volume");
+    assert!(f("&after=99999999999999", noor).await.is_empty());
+    assert_eq!(f("&sort=size", noor).await[0], "private/noor/big.mp3");
+    assert!(f("", noor).await.is_empty(), "nothing asked, nothing sent");
 
     // The watcher picks up a new file and a removed one.
     std::fs::write(e.root.join("share/Photos/eid-moon.jpg"), "x").unwrap();

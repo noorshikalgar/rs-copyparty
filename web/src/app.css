@@ -96,12 +96,17 @@ svg.lucide { flex: none; }
 .card { background: var(--raise); border: 1px solid var(--line2); border-radius: var(--r3); box-shadow: var(--shadow); }
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 70; }
 
+/* what hangs on the pointer while dragging */
+.drag-badge { position: fixed; top: -200px; left: 0; padding: 6px 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--text); }
+
 /* menu items (menus + palette) */
 .mi {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 8px;
   border-radius: var(--r1); color: var(--text); text-align: left;
 }
 .mi .grow { flex: 1; min-width: 0; }
+/* No keyboard, no key hints. */
+@media (pointer: coarse) { .mi kbd { display: none; } }
 .mi kbd { border: 0; background: none; padding: 0; color: var(--text3); }
 .mi > svg { color: var(--text2); }
 .mi.on { background: var(--hover); }

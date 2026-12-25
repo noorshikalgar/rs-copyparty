@@ -17,7 +17,7 @@ pub mod themes;
 mod thumb;
 mod zip;
 mod zipout;
-pub use ops::{Moved, Renamed, Trashed};
+pub use ops::{Moved, Renamed, TrashList, Trashed};
 mod ui;
 pub mod upload;
 pub mod vfs;
@@ -51,7 +51,7 @@ use crate::{
 
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
-    "upload", "mkdir", "move", "delete", "zip", "thumbs", "share", "search", "dav",
+    "upload", "mkdir", "move", "copy", "delete", "trash", "zip", "thumbs", "share", "search", "dav",
 ];
 
 #[derive(Clone)]
@@ -100,6 +100,9 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/rename", post(ops::rename))
         .route("/api/move", post(ops::mv))
         .route("/api/move/{id}", get(ops::mv_state))
+        .route("/api/copy", post(ops::copy))
+        .route("/api/trash", get(ops::trash_list))
+        .route("/api/purge", post(ops::purge))
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))

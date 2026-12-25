@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import { Lock } from '@lucide/svelte';
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
-  import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings } from './lib/layers.svelte';
+  import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings, trash } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, filterMenu } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, tryCopy, filterMenu } from './lib/actions';
   import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -29,6 +29,7 @@
   import { themes, loadThemes, applyTheme } from './lib/themes.svelte';
   import ShareGate from './components/ShareGate.svelte';
   import { shareId } from './lib/api';
+  import Trash from './components/Trash.svelte';
   import { visit, shareDlg } from './lib/share.svelte';
   import UploadTray from './components/UploadTray.svelte';
 
@@ -84,7 +85,7 @@
   const page = () => Math.max(1, Math.floor((document.querySelector('.rows')?.clientHeight ?? 400) / 36) - 1);
 
   function key(e: KeyboardEvent) {
-    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open || settings.open) return; // those layers handle their own keys
+    if (menu.open || palette.open || preview.name !== null || signin.open || nameDlg.open || moveDlg.open || shareDlg.open || driveHelp.open || settings.open || trash.open) return; // those layers handle their own keys
     const t = e.target as HTMLElement;
     if (t.matches('input, textarea, select, [contenteditable]')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -144,12 +145,13 @@
           case '[': return toggleRail();
           case 'i': return toggleDetails();
           case 'p': return pinKey();
-          case 's': return shareKey();
+          case 's': e.preventDefault(); return shareKey();
           case 'd': return downloadTargets();
           case 'r': return void refresh();
           case 'u': return pickFiles();
           case 'n': e.preventDefault(); return startNewFolder();
-          case 'm': return tryMove();
+          case 'm': e.preventDefault(); return tryMove();
+          case 'c': e.preventDefault(); return tryCopy();
         }
     }
     if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) {
@@ -272,6 +274,7 @@
 <ShareDialog onClose={() => list?.focus()} />
 <DriveHelp onClose={() => list?.focus()} />
 <Settings onClose={() => list?.focus()} />
+<Trash onClose={() => list?.focus()} />
 <UploadTray />
 <Player />
 <Toasts />

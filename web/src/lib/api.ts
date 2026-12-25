@@ -114,7 +114,12 @@ export const zipUrl = (dir: string, names: string[]) =>
 
 export interface Hit { path: string; name: string; kind: Kind; size: number; modified: number | null }
 export interface SearchResults { hits: Hit[]; more: boolean; indexing: boolean }
-export const search = (q: string, signal?: AbortSignal) => json<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, signal);
+export interface SearchFilter { ext?: string; min?: number; max?: number; after?: number; sort?: string }
+export const search = (q: string, signal?: AbortSignal, f: SearchFilter = {}) => {
+  const p = new URLSearchParams({ q });
+  for (const [k, v] of Object.entries(f)) if (v) p.set(k, String(v));
+  return json<SearchResults>(`/api/search?${p}`, signal);
+};
 
 export const post = <T>(url: string, body: unknown) =>
   json<T>(url, undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

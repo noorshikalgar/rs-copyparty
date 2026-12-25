@@ -4,6 +4,7 @@
   import { openMenu, palette } from '../lib/layers.svelte';
   import { pickFiles, startNewFolder, toggleDetails, downloadShown, phoneMenu } from '../lib/actions';
   import { shareId } from '../lib/api';
+  import { drag, dragOver, dropOn } from '../lib/drag.svelte';
   import { visit, untilText } from '../lib/share.svelte';
 
   const parts = $derived(app.path ? app.path.split('/') : []);
@@ -32,7 +33,7 @@
     <span class="trunc">{parts.at(-1) ?? app.rootName}</span>
   </div>
   <nav class="crumbs" aria-label="Folder path">
-    <button class="crumb" class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
+    <button class="crumb" class:drop={drag.over === ''} ondragover={(e) => dragOver(e, '')} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, '')} class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
       <HardDrive size={16} strokeWidth={1.75} />{app.rootName}
     </button>
     {#each shown as c (c.path)}
@@ -42,7 +43,7 @@
         <button class="crumb" onclick={more} data-tip="Show the {hidden.length} folders in between" aria-label="Show the {hidden.length} folders in between"><Ellipsis size={16} /></button>
         <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
       {/if}
-      <button class="crumb trunc" class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
+      <button class="crumb trunc" class:drop={drag.over === c.path} ondragover={(e) => dragOver(e, c.path)} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, c.path)} class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
     {/each}
   </nav>
 
@@ -82,6 +83,7 @@
   .crumb:hover { background: var(--hover); color: var(--text); }
   .crumb.here { color: var(--text); font-weight: 600; cursor: default; flex: 0 1 auto; }
   .crumb.here:hover { background: none; }
+  .crumb.drop, .crumb.here.drop { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .sep { color: var(--text3); display: flex; flex: none; }
   .search { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border: 1px solid var(--line2); border-radius: var(--r2); color: var(--text3); width: 220px; flex: none; }
   .search span { flex: 1; text-align: left; }

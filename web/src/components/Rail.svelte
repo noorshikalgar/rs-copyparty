@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { HardDrive, Lock, Settings, Pin, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2 } from '@lucide/svelte';
+  import { HardDrive, Lock, Settings, Pin, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Folder, ChevronDown, Link2, Trash2 } from '@lucide/svelte';
   import { openShares } from '../lib/share.svelte';
   import { pins, loadPins, groups, toggleSection, pinMenu, dragged, placePin } from '../lib/pins.svelte';
   import { app, go } from '../lib/state.svelte';
   import { sizeText } from '../lib/format';
   import { openSignIn, signOut, toggleRail } from '../lib/actions';
-  import { openMenu, driveHelp, settings } from '../lib/layers.svelte';
+  import { openMenu, driveHelp, settings, trash } from '../lib/layers.svelte';
+  import { canTrash } from '../lib/trash.svelte';
   import { pop } from '../lib/motion';
 
   const mini = $derived(app.rail === 'mini');
@@ -175,6 +176,12 @@
           <span class="ic"><LogIn size={16} strokeWidth={1.75} /></span>{#if !mini}<span class="grow">Sign in</span>{/if}
         </button>
       {/if}
+    {/if}
+    {#if canTrash()}
+      <button class="nav-i" onclick={() => (trash.open = true)} data-tip={mini ? 'Trash' : 'Restore or remove what was deleted'} aria-label={mini ? 'Trash' : undefined}>
+        <span class="ic"><Trash2 size={16} strokeWidth={1.75} /></span>
+        {#if !mini}<span class="grow">Trash</span>{/if}
+      </button>
     {/if}
     <button class="nav-i" onclick={() => (settings.open = true)} data-tip={mini ? 'Settings' : 'Theme, view and links'} data-kbd=","
       aria-label={mini ? 'Settings' : undefined}>

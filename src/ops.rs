@@ -1,6 +1,7 @@
-//! Rename, move, delete (to trash) and restore.
+//! Rename, move, copy, delete (to trash) and restore.
 //!
 //! - Rename and move need `move` on the source; moving into a folder also needs `write` there.
+//! - Copying needs `read` on the source and `write` in the folder it goes to.
 //! - Delete needs `delete`. Nothing is erased: items go to `<volume>/.trash/<id>/<name>` (a dotfolder, so never
 //!   listed or served), with `<id>/.origin` holding where they came from, so Undo can put them back.
 //! - Volume roots and mount points can't be renamed, moved or deleted.
@@ -162,15 +163,62 @@ pub async fn mv(State(s): State<AppState>, req: Request) -> Result<Response, Api
         .map(move_reply)
 }
 
-fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Outcome {
-    for it in &items {
-        if dest.starts_with(&it.abs) {
-            return Err(ApiError::BadRequest(format!(
-                "“{}” can’t go inside itself.",
-                name_of(&it.abs)
-            )));
-        }
+pub async fn copy(State(s): State<AppState>, req: Request) -> Result<Response, ApiError> {
+    let (parts, body) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let b: MoveBody = json_body(body, 1024 * 1024).await?;
+    let dest = writable_dir(&s, &user, &b.to)?;
+    // `item` also refuses folders that hold a volume: what is in there follows other rules.
+    let items = b
+        .paths
+        .iter()
+        .map(|p| item(&s, &user, p, |p| p.read))
+        .collect::<Result<Vec<_>, _>>()?;
+    s.moves
+        .run(user.clone(), Duration::from_secs(1), move |p| {
+            copy_items(items, &dest, p, &user)
+        })
+        .await
+        .map(move_reply)
+}
+
+fn not_inside_itself(items: &[Item], dest: &Path) -> Result<(), ApiError> {
+    match items.iter().find(|it| dest.starts_with(&it.abs)) {
+        Some(it) => Err(ApiError::BadRequest(format!(
+            "“{}” can’t go inside itself.",
+            name_of(&it.abs)
+        ))),
+        None => Ok(()),
     }
+}
+
+fn copy_items(
+    items: Vec<Item>,
+    dest: &Path,
+    p: &across::Progress,
+    user: &Option<String>,
+) -> across::Outcome {
+    not_inside_itself(&items, dest)?;
+    let mut total = 0;
+    for it in &items {
+        total += across::seen_size(&it.abs)?;
+    }
+    p.total.store(total, std::sync::atomic::Ordering::Relaxed);
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    if super::disk_space(&disks, dest).is_some_and(|(free, _)| free < total) {
+        return Err(ApiError::NoSpace);
+    }
+    let mut names = Vec::new();
+    for it in items {
+        let name = across::copy_into(&it.abs, dest, p)?;
+        tracing::info!(from = %crate::log::path(&it.abs), to = %crate::log::path(&dest.join(&name)), user = crate::log::who(user), "copied");
+        names.push(name);
+    }
+    Ok(names)
+}
+
+fn move_items(items: Vec<Item>, dest: &Path, p: &across::Progress) -> across::Outcome {
+    not_inside_itself(&items, dest)?;
     let mut names = Vec::new();
     // On another disk: done after the quick ones, when the sizes are known.
     let mut far = Vec::new();
@@ -271,31 +319,168 @@ pub async fn restore(State(s): State<AppState>, req: Request) -> Result<StatusCo
         return Err(denied(&user));
     }
     let vol = vol.clone();
+    blocking(move || {
+        for id in b.ids {
+            let slot = slot(&vol.root, &id)?;
+            let back = home(&s, &vol, &slot.rel)?;
+            std::fs::rename(&slot.item, &back)?;
+            let _ = std::fs::remove_dir_all(&slot.dir);
+            tracing::info!(path = %crate::log::path(&back), user = crate::log::who(&user), "restored from trash");
+        }
+        Ok(StatusCode::NO_CONTENT)
+    })
+    .await
+}
+
+/// Where a trashed item goes back to. Its folder is made again if it is gone too; a taken name is never overwritten.
+fn home(s: &AppState, vol: &crate::vfs::Volume, rel: &str) -> Result<PathBuf, ApiError> {
+    let rel = normalize(rel).ok_or(ApiError::BadPath)?;
+    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", &rel));
+    // One step at a time, so every folder on the way passes the same checks as any other path.
+    let mut done = String::new();
+    let mut at = s.vfs.resolve(vol, "")?;
+    for part in dir.split('/').filter(|p| !p.is_empty()) {
+        if !done.is_empty() {
+            done.push('/');
+        }
+        done.push_str(part);
+        at = match s.vfs.resolve(vol, &done) {
+            Err(ApiError::NotFound) if !at.join(part).exists() => {
+                std::fs::create_dir(at.join(part))?;
+                s.vfs.resolve(vol, &done)?
+            }
+            r => r?,
+        };
+    }
+    let name = free_name(&at, name, &[]);
+    Ok(at.join(name))
+}
+
+struct Slot {
+    dir: PathBuf,
+    /// Where the item was, inside the volume.
+    rel: String,
+    item: PathBuf,
+}
+
+/// One trashed item. The id is only ever a plain folder name inside `.trash`.
+fn slot(root: &Path, id: &str) -> Result<Slot, ApiError> {
+    if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
+        return Err(ApiError::BadPath);
+    }
+    let dir = root.join(".trash").join(id);
+    let rel = std::fs::read_to_string(dir.join(".origin")).map_err(|_| ApiError::NotFound)?;
+    let item = std::fs::read_dir(&dir)?
+        .filter_map(|e| e.ok())
+        .find(|e| e.file_name() != ".origin")
+        .ok_or(ApiError::NotFound)?
+        .path();
+    Ok(Slot { dir, rel, item })
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct TrashItem {
+    /// URL path of the volume it is in, and its id there: what `restore` and `purge` take.
+    pub vol: String,
+    pub id: String,
+    pub name: String,
+    pub kind: super::Kind,
+    /// URL path of the folder it was in.
+    pub from: String,
+    pub size: u64,
+    /// Unix ms.
+    pub deleted: u64,
+    /// Something with this path exists now: this is an older version of it, or it has been replaced since.
+    pub replaced: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct TrashList {
+    /// Newest first.
+    pub items: Vec<TrashItem>,
+    /// Items are removed for good after this many days.
+    pub days: u64,
+}
+
+/// What is in the trash of every volume the user may delete from.
+pub async fn trash_list(
+    State(s): State<AppState>,
+    req: Request,
+) -> Result<Json<TrashList>, ApiError> {
+    let (parts, _) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    blocking(move || {
+        let mut items = Vec::new();
+        for vol in s.vfs.volumes() {
+            let p = vol.access.perms_for(user.as_deref(), &s.auth.groups);
+            if !p.delete {
+                continue;
+            }
+            let Ok(rd) = std::fs::read_dir(vol.root.join(".trash")) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let id = e.file_name().to_string_lossy().into_owned();
+                let Ok(slot) = slot(&vol.root, &id) else {
+                    continue;
+                };
+                let Ok(m) = std::fs::symlink_metadata(&slot.item) else {
+                    continue;
+                };
+                let (dir, name) = slot.rel.rsplit_once('/').unwrap_or(("", &slot.rel));
+                items.push(TrashItem {
+                    from: [vol.url.as_str(), dir]
+                        .iter()
+                        .filter(|p| !p.is_empty())
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join("/"),
+                    name: name.to_string(),
+                    kind: if m.is_dir() {
+                        super::Kind::Dir
+                    } else {
+                        super::Kind::File
+                    },
+                    size: across::size(&slot.item).unwrap_or(0),
+                    deleted: id
+                        .split('-')
+                        .next()
+                        .and_then(|t| t.parse().ok())
+                        .unwrap_or(0),
+                    replaced: s.vfs.resolve(vol, &slot.rel).is_ok(),
+                    vol: vol.url.clone(),
+                    id,
+                });
+            }
+        }
+        items.sort_by_key(|i| std::cmp::Reverse(i.deleted));
+        Ok(Json(TrashList {
+            items,
+            days: crate::janitor::TRASH_DAYS,
+        }))
+    })
+    .await
+}
+
+/// Remove items from the trash for good. Takes ids, never "everything": only what the person was looking at goes.
+pub async fn purge(State(s): State<AppState>, req: Request) -> Result<StatusCode, ApiError> {
+    let (parts, body) = req.into_parts();
+    let user = identify(&s, &parts)?;
+    let b: RestoreBody = json_body(body, 1024 * 1024).await?;
+    let path = normalize(&b.dir).ok_or(ApiError::BadPath)?;
+    let (vol, _) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
+    if !vol.access.perms_for(user.as_deref(), &s.auth.groups).delete {
+        return Err(denied(&user));
+    }
     let root = vol.root.clone();
     blocking(move || {
         for id in b.ids {
-            if !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
-                return Err(ApiError::BadPath);
-            }
-            let slot = root.join(".trash").join(&id);
-            let rel =
-                std::fs::read_to_string(slot.join(".origin")).map_err(|_| ApiError::NotFound)?;
-            let back = s.vfs.resolve(&vol, &rel).or_else(|e| match e {
-                // The original is gone (that's the point): resolve its folder and rejoin the name.
-                ApiError::NotFound => {
-                    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", &rel));
-                    Ok(s.vfs.resolve(&vol, dir)?.join(name))
-                }
-                e => Err(e),
-            })?;
-            let dir = back.parent().ok_or(ApiError::BadPath)?.to_path_buf();
-            let name = free_name(&dir, &name_of(&back), &[]);
-            let inner = std::fs::read_dir(&slot)?
-                .filter_map(|e| e.ok())
-                .find(|e| e.file_name() != ".origin")
-                .ok_or(ApiError::NotFound)?;
-            std::fs::rename(inner.path(), dir.join(name))?;
-            let _ = std::fs::remove_dir_all(&slot);
+            let slot = match slot(&root, &id) {
+                Err(ApiError::NotFound) => continue, // gone already: that was the wish
+                r => r?,
+            };
+            std::fs::remove_dir_all(&slot.dir)?;
+            tracing::info!(path = %crate::log::path(&root.join(&slot.rel)), user = crate::log::who(&user), "removed from trash for good");
         }
         Ok(StatusCode::NO_CONTENT)
     })

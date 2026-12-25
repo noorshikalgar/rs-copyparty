@@ -80,7 +80,7 @@ test('what is hidden can’t be selected, and search still finds it', async ({ p
   await page.keyboard.press('Control+a');
   await expect(status(page)).toContainText('36 selected'); // the files asked for, not the folder
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox').fill('poster.jpg');
+  await page.getByRole('combobox', { name: 'Search' }).fill('poster.jpg');
   await page.keyboard.press('Enter');
   await expect(page.locator('.viewer .title')).toContainText('poster.jpg');
   await page.keyboard.press('Escape');
