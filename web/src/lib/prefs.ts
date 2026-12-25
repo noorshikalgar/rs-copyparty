@@ -3,7 +3,7 @@
 
 export interface Prefs {
   view: 'list' | 'grid';
-  sort: { key: 'name' | 'size' | 'modified'; dir: 1 | -1 };
+  sort: { key: 'name' | 'type' | 'size' | 'modified'; dir: 1 | -1 };
   /** 'system', a built-in ('dark' | 'light' | 'black' | 'graphite'), or 'user:<id>' for a theme from the server's themes folder. */
   theme: string;
   /** Sidebar: full, or icons only. */

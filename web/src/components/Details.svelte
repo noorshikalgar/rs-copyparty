@@ -2,7 +2,7 @@
   import { X, Download, Link, Eye, FolderOpen, Files } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { thumbUrl, hasThumb, join } from '../lib/api';
-  import { kind, sizeText, exact, ago } from '../lib/format';
+  import { kind, fileType, typeName, ext, sizeText, exact, ago } from '../lib/format';
   import { downloadTargets, copyLinks, openPreview, toggleDetails } from '../lib/actions';
   import FileIcon from './FileIcon.svelte';
 
@@ -11,9 +11,7 @@
   const it = $derived(many ? null : app.items[app.cur] ?? null);
   const k = $derived(it ? kind(it) : 'file');
   const path = $derived(it ? join(app.path, it.name) : '');
-  const ext = $derived(it?.kind === 'file' && it.name.includes('.') ? it.name.split('.').pop()!.toUpperCase() : '');
   let broken = $state('');
-  const KIND = { dir: 'Folder', image: 'Image', audio: 'Audio', video: 'Video', archive: 'Archive', code: 'Code', text: 'Text', pdf: 'PDF', doc: 'Word document', font: 'Font', file: 'File' };
 </script>
 
 <aside class="details" aria-label="Details">
@@ -39,12 +37,12 @@
       <div class="hero" class:img={hasThumb(k, it.name, app.info)}>
         {#if hasThumb(k, it.name, app.info) && broken !== path}
           <img src={thumbUrl(path, 640, it.modified)} alt="Preview of {it.name}" decoding="async" onerror={() => (broken = path)} />
-        {:else}<FileIcon kind={k} size={44} />{/if}
+        {:else}<FileIcon kind={fileType(it)} size={44} />{/if}
       </div>
     {/key}
     <h3>{it.name}</h3>
     <dl>
-      <dt>Kind</dt><dd>{KIND[k]}{ext ? ` · ${ext}` : ''}</dd>
+      <dt>Type</dt><dd>{typeName(fileType(it))}{ext(it) && ext(it) !== 'PDF' ? ` · ${ext(it)}` : ''}</dd>
       {#if it.kind === 'file'}<dt>Size</dt><dd>{sizeText(it.size)} <span class="dim">({it.size.toLocaleString()} bytes)</span></dd>{/if}
       {#if it.modified}<dt>Modified</dt><dd>{exact(it.modified)} <span class="dim">({ago(it.modified)})</span></dd>{/if}
       <dt>Where</dt><dd class="path">/{app.path}</dd>

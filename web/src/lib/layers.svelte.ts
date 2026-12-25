@@ -12,6 +12,10 @@ export interface MenuItem {
   why?: string;
   run?: () => void;
   sep?: boolean;
+  /** A tick box: the menu stays open while ticking. */
+  check?: () => boolean;
+  /** Quiet text on the right (a count). */
+  note?: string;
 }
 
 export const menu = $state({
@@ -32,7 +36,7 @@ export function openMenu(
   items: MenuItem[],
   x: number,
   y: number,
-  opts: { fromKey?: boolean; flipX?: number; flipY?: number; alignRight?: boolean } = {},
+  opts: { focusAfter?: HTMLElement | null; fromKey?: boolean; flipX?: number; flipY?: number; alignRight?: boolean } = {},
 ) {
   Object.assign(menu, {
     open: true,
@@ -43,7 +47,7 @@ export function openMenu(
     flipX: opts.flipX,
     flipY: opts.flipY,
     alignRight: !!opts.alignRight,
-    returnFocus: document.activeElement as HTMLElement | null,
+    returnFocus: opts.focusAfter ?? (document.activeElement as HTMLElement | null),
   });
 }
 export function closeMenu() {

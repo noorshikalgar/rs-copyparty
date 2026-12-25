@@ -1,7 +1,7 @@
 <script lang="ts">
   // What is inside a zip, to look at only: nothing is unpacked on the server and nothing can be changed.
   import { ChevronRight, Lock, FolderOpen, Download, FileArchive } from '@lucide/svelte';
-  import { kind, sizeText, size, ago, exact } from '../lib/format';
+  import { kind, fileType, sizeText, size, ago, exact } from '../lib/format';
   import { download } from '../lib/clipboard';
   import FileIcon from '../components/FileIcon.svelte';
   import FileView from './FileView.svelte';
@@ -124,7 +124,7 @@
             {@const s = size(r.size)}
             <div role="listitem">
               <button class="zr" data-path={r.path} aria-busy={opening === r.path} onclick={() => show(r)}>
-                <FileIcon kind={kind({ name: r.name, kind: r.entry ? 'file' : 'dir' })} />
+                <FileIcon kind={fileType({ name: r.name, kind: r.entry ? 'file' : 'dir' })} />
                 <span class="name trunc">{r.name}{#if r.entry?.locked}<span class="lock" data-tip="Locked with a password"><Lock size={12} aria-label="Locked" /></span>{/if}</span>
                 <span class="r">{#if opening === r.path}Opening…{:else}{s.value} <u>{s.unit}</u>{/if}</span>
                 <span class="r mod" data-tip={r.modified ? exact(r.modified) : undefined}>{r.modified ? ago(r.modified) : ''}</span>

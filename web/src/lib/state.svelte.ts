@@ -1,6 +1,7 @@
 // App state + navigation. One store, plain methods; components read it directly.
 import { SvelteSet } from 'svelte/reactivity';
 import * as api from './api';
+import { fileType, typeOrder, ext, type FileType } from './format';
 import { loadPrefs, savePrefs, type Prefs } from './prefs';
 
 export type SortKey = Prefs['sort']['key'];
@@ -79,7 +80,8 @@ class Store {
     return { label: 'View & upload', tip: 'You can look and upload here, but not rename, move or delete' };
   });
 
-  items = $derived.by(() => {
+  /** Everything in the folder, sorted. `items` is what is on screen: this, minus what the filter hides. */
+  all = $derived.by(() => {
     const { key, dir } = this.sort;
     return [...this.entries].sort(
       (a, b) =>
@@ -87,12 +89,57 @@ class Store {
         dir *
           (key === 'name'
             ? collator.compare(a.name, b.name)
-            : key === 'size'
-              ? a.size - b.size
-              : (a.modified ?? 0) - (b.modified ?? 0)) ||
+            : key === 'type'
+              ? typeOrder(fileType(a)) - typeOrder(fileType(b)) || collator.compare(ext(a), ext(b))
+              : key === 'size'
+                ? a.size - b.size
+                : (a.modified ?? 0) - (b.modified ?? 0)) ||
         collator.compare(a.name, b.name),
     );
   });
+
+  // ----- filter by type -----
+  /** File types to show; empty shows everything. Lives as long as you stay in the folder. */
+  filter = new SvelteSet<FileType>();
+  /** Folders always stay, so a filter never blocks the way. */
+  items = $derived(this.filter.size ? this.all.filter((x) => x.kind === 'dir' || this.filter.has(fileType(x))) : this.all);
+  fileCount = $derived(this.entries.filter((x) => x.kind === 'file').length);
+  /** The file types in this folder and how many of each, in the fixed order. */
+  types = $derived.by(() => {
+    const n = new Map<FileType, number>();
+    for (const x of this.entries) if (x.kind === 'file') n.set(fileType(x), (n.get(fileType(x)) ?? 0) + 1);
+    return [...n].sort((a, b) => typeOrder(a[0]) - typeOrder(b[0]));
+  });
+  setFilter(types: Iterable<FileType>) {
+    const at = this.items[this.cur];
+    this.filter.clear();
+    for (const t of types) this.filter.add(t);
+    // Never keep a hidden file selected: Delete would take something nobody can see.
+    if (this.sel.size) {
+      const shown = new Set(this.items.map((x) => x.name));
+      for (const n of [...this.sel]) if (!shown.has(n)) this.sel.delete(n);
+    }
+    // The cursor stays on a file that is still there. Otherwise it goes to the first file, not to a folder
+    // that only stayed as a way through, so Enter opens what was asked for.
+    const i = at && (at.kind === 'file' || !this.filter.size || this.sel.has(at.name)) ? this.items.indexOf(at) : -1;
+    this.cur = this.anchor = Math.max(0, i >= 0 ? i : this.items.findIndex((x) => x.kind === 'file'));
+  }
+  toggleType(t: FileType) {
+    const f = new Set(this.filter);
+    if (!f.delete(t)) f.add(t);
+    this.setFilter(f.size === this.types.length ? [] : f);
+  }
+  /** Drop types that are no longer in the folder, so a filter can't leave an empty list behind. */
+  pruneFilter() {
+    if (!this.filter.size) return;
+    const here = new Set(this.types.map(([t]) => t));
+    for (const t of [...this.filter]) if (!here.has(t)) this.filter.delete(t);
+  }
+  /** Position of an item on screen; lifts the filter when that hides it. */
+  reveal(name: string): number {
+    if (!this.items.some((x) => x.name === name) && this.all.some((x) => x.name === name)) this.filter.clear();
+    return this.items.findIndex((x) => x.name === name);
+  }
 
   savePrefs() {
     savePrefs({ view: this.view, sort: $state.snapshot(this.sort), theme: this.theme, rail: this.rail, layout: this.layout, details: this.details });
@@ -119,7 +166,8 @@ class Store {
     this.cur = to;
   }
   selectAll() {
-    for (const it of this.items) this.sel.add(it.name);
+    // With a filter on, "all" means the files asked for, not the folders that only stay as a way through.
+    for (const it of this.items) if (!this.filter.size || it.kind === 'file') this.sel.add(it.name);
   }
   /** What an action applies to: the selection, or else the item under the cursor. */
   targets(): api.Entry[] {
@@ -155,11 +203,13 @@ export function go(path: string, { push = true, focus }: { push?: boolean; focus
 
 function show(path: string, entries: api.Entry[], perms: api.Perms, focusName?: string) {
   app.sel.clear();
+  if (app.shownPath !== path) app.filter.clear();
   app.entries = entries;
+  app.pruneFilter();
   app.perms = perms;
   app.shownPath = path;
   app.error = null;
-  const i = focusName ? app.items.findIndex((x) => x.name === focusName) : -1;
+  const i = focusName ? app.reveal(focusName) : -1;
   app.cur = app.anchor = Math.max(0, i);
 }
 
@@ -181,6 +231,7 @@ export async function refresh(focusName?: string, fresh = false) {
       // Quiet refresh: keep the cursor on the same item and drop vanished names from the selection.
       const keep = app.items[app.cur]?.name;
       app.entries = l.entries;
+      app.pruneFilter();
       app.perms = l.perms;
       const names = new Set(l.entries.map((e) => e.name));
       for (const n of [...app.sel]) if (!names.has(n)) app.sel.delete(n);
@@ -196,6 +247,7 @@ export async function refresh(focusName?: string, fresh = false) {
     if (app.shownPath !== path || err.status === 401 || err.status === 403) {
       // An access error replaces the list: never keep showing what this user may no longer see.
       app.entries = [];
+      app.filter.clear();
       app.perms = api.NO_PERMS;
       app.shownPath = path;
       app.sel.clear();

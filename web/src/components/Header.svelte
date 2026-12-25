@@ -2,7 +2,7 @@
   import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight, Download } from '@lucide/svelte';
   import { app, go } from '../lib/state.svelte';
   import { openMenu, palette } from '../lib/layers.svelte';
-  import { pickFiles, startNewFolder, toggleDetails, downloadFolder } from '../lib/actions';
+  import { pickFiles, startNewFolder, toggleDetails, downloadShown } from '../lib/actions';
   import { shareId } from '../lib/api';
   import { visit, untilText } from '../lib/share.svelte';
 
@@ -48,8 +48,8 @@
   {#if shareId}
   <!-- Share page: who shared it and until when, and one way to take it all. -->
   {#if visit.info}<span class="shared" data-tip={visit.info.expires ? `Until ${new Date(visit.info.expires).toLocaleString()}` : undefined}>Shared by {visit.info.owner} · {untilText(visit.info.expires)}</span>{/if}
-  <button class="btn primary" onclick={downloadFolder} data-tip="Download {app.path ? 'this folder' : 'everything'} as one zip" aria-label="Download all">
-    <Download size={16} strokeWidth={1.75} /><span>Download<span class="all">&nbsp;all</span></span>
+  <button class="btn primary" onclick={downloadShown} data-tip={app.filter.size ? 'Download only the files shown' : `Download ${app.path ? 'this folder' : 'everything'} as one zip`} aria-label={app.filter.size ? 'Download the files shown' : 'Download all'}>
+    <Download size={16} strokeWidth={1.75} /><span>Download<span class="all">&nbsp;{app.filter.size ? 'shown' : 'all'}</span></span>
   </button>
   {:else}
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
