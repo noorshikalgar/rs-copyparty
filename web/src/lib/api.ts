@@ -37,6 +37,8 @@ export interface Volume {
   section?: string;
   free: number | null;
   total: number | null;
+  /** The disk is nearly full. */
+  low?: boolean;
 }
 export interface Info {
   version: string;
@@ -46,6 +48,10 @@ export interface Info {
   /** Features this server build has (e.g. "upload"). */
   features: string[];
   volumes: Volume[];
+  /** Warn below this many free bytes; null = off. */
+  disk_warn?: number | null;
+  /** This person may change what applies to the whole server. */
+  can_set?: boolean;
 }
 
 export class ApiError extends Error {

@@ -4,7 +4,7 @@
   import { app, go, up, refresh, loadInfo } from './lib/state.svelte';
   import { menu, palette, preview, signin, nameDlg, moveDlg, driveHelp, settings, trash } from './lib/layers.svelte';
   import { pathFromLocation, join } from './lib/api';
-  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, tryCopy, filterMenu } from './lib/actions';
+  import { itemMenu, openPreview, downloadTargets, copyLinks, toggleView, toggleRail, toggleDetails, pinKey, shareKey, readOnlyToast, pickFiles, startNewFolder, tryDelete, tryRename, tryMove, tryCopy, filterMenu, zipKey } from './lib/actions';
   import { enqueue, enqueueEntries, onUploaded, uploads } from './lib/upload.svelte';
   import { toast, toasts, dismiss } from './lib/layers.svelte';
   import { CircleCheck, Upload as UploadIcon } from '@lucide/svelte';
@@ -26,6 +26,7 @@
   import ShareDialog from './components/ShareDialog.svelte';
   import DriveHelp from './components/DriveHelp.svelte';
   import Settings from './components/Settings.svelte';
+  import DiskNotice from './components/DiskNotice.svelte';
   import { themes, loadThemes, applyTheme } from './lib/themes.svelte';
   import ShareGate from './components/ShareGate.svelte';
   import { shareId } from './lib/api';
@@ -153,6 +154,7 @@
           case 'n': e.preventDefault(); return startNewFolder();
           case 'm': e.preventDefault(); return tryMove();
           case 'c': e.preventDefault(); return tryCopy();
+          case 'z': return zipKey();
         }
     }
     if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) {
@@ -220,6 +222,7 @@
     if (!uploads.jobs.some((x) => x.state === 'queued' || x.state === 'hashing' || x.state === 'sending')) {
       const n = uploads.jobs.filter((x) => x.state === 'done').length;
       toast(n === 1 ? `Uploaded ${j.name}` : `${n} files uploaded`, { icon: CircleCheck, kind: 'ok' });
+      void loadInfo(); // less free space now
     }
   });
 
@@ -243,7 +246,11 @@
     loadInfo();
     go(pathFromLocation(), { push: false }).then(() => list?.focus());
     // Refresh quietly when the tab comes back, so lists aren't stale after a while away.
-    const vis = () => document.visibilityState === 'visible' && Date.now() - app.fetchedAt > 10_000 && refresh();
+    const vis = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - app.fetchedAt < 10_000) return;
+      void refresh();
+      void loadInfo();
+    };
     document.addEventListener('visibilitychange', vis);
     return () => {
       removeEventListener('popstate', pop);
@@ -262,6 +269,7 @@
   {#if !shareId}<Rail />{/if}
   <main class="sheet">
     <Header />
+    <DiskNotice />
     <div class="body">
       <div class="files"><FileList bind:this={list} /></div>
       {#if app.details}<Details />{/if}

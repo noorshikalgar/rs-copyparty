@@ -138,7 +138,7 @@ fn copy_tree(from: &Path, to: &Path, p: &Progress) -> std::io::Result<()> {
     }
 }
 
-fn remove(p: &Path) -> std::io::Result<()> {
+pub(crate) fn remove(p: &Path) -> std::io::Result<()> {
     match std::fs::symlink_metadata(p) {
         Ok(m) if m.is_dir() => std::fs::remove_dir_all(p),
         // A link to a folder needs remove_dir on Windows.
@@ -273,8 +273,27 @@ fn move_across_then(
     Ok(name)
 }
 
-/// What a finished move gives: the new names.
-pub type Outcome = Result<Vec<String>, ApiError>;
+/// What a finished job gives.
+pub struct Made {
+    /// The new names.
+    pub names: Vec<String>,
+    /// Bytes before and after (zip, unzip).
+    pub sizes: Option<(u64, u64)>,
+    /// Entries of a zip that were left out.
+    pub skipped: u64,
+}
+
+impl From<Vec<String>> for Made {
+    fn from(names: Vec<String>) -> Made {
+        Made {
+            names,
+            sizes: None,
+            skipped: 0,
+        }
+    }
+}
+
+pub type Outcome = Result<Made, ApiError>;
 
 struct Job {
     owner: Option<String>,
@@ -288,7 +307,7 @@ pub struct Jobs(Mutex<HashMap<String, Job>>);
 
 pub enum State {
     Running { id: String, done: u64, total: u64 },
-    Done(Vec<String>),
+    Done(Made),
 }
 
 fn joined(r: Result<Outcome, tokio::task::JoinError>) -> Result<State, ApiError> {
@@ -478,7 +497,7 @@ mod tests {
             .run(me.clone(), Duration::from_millis(20), move |p| {
                 p.total.store(9, Relaxed);
                 rx.recv().unwrap();
-                Ok(vec!["a".into()])
+                Ok(vec!["a".to_string()].into())
             })
             .await
             .unwrap();
@@ -497,7 +516,7 @@ mod tests {
                 _ => tokio::time::sleep(Duration::from_millis(5)).await,
             }
         };
-        assert_eq!(names, ["a"]);
+        assert_eq!(names.names, ["a"]);
         assert!(jobs.ask(&me, &id).await.is_err(), "told once");
         let quick = jobs
             .run(me, Duration::from_secs(5), |_| Err(ApiError::NoSpace))

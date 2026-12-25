@@ -2,9 +2,11 @@
 
 pub mod access;
 mod across;
+mod archive;
 pub mod auth;
 pub mod config;
 mod dav;
+mod disk;
 pub mod error;
 mod janitor;
 pub mod log;
@@ -13,6 +15,7 @@ pub mod paths;
 pub mod proxy;
 pub mod search;
 pub mod share;
+pub mod stats;
 pub mod themes;
 mod thumb;
 mod zip;
@@ -53,7 +56,7 @@ use crate::{
 /// Features this build has. The UI only offers what is listed here.
 pub const FEATURES: &[&str] = &[
     "upload", "mkdir", "move", "copy", "delete", "trash", "edit", "zip", "thumbs", "share",
-    "search", "dav",
+    "search", "dav", "stats", "pack",
 ];
 
 #[derive(Clone)]
@@ -65,6 +68,8 @@ pub struct AppState {
     pub thumbs: Arc<thumb::Thumbs>,
     pub shares: Arc<share::Shares>,
     pub index: Arc<search::Index>,
+    pub limit: Arc<disk::Limit>,
+    pub keys: Arc<stats::Keys>,
     /// Where sessions, share links and user themes live (none in zero-config mode).
     pub state: Option<Arc<PathBuf>>,
 }
@@ -80,8 +85,18 @@ pub fn app_with(s: Settings) -> Router {
     }
     let index = search::Index::start(&s.vfs, true, s.state.as_deref());
     janitor::start(s.vfs.volumes().map(|v| v.root.clone()).collect());
+    let limit = Arc::new(disk::Limit::load(s.state.as_deref()));
+    disk::watch(
+        limit.clone(),
+        s.vfs
+            .volumes()
+            .map(|v| (v.name.clone(), v.root.clone()))
+            .collect(),
+    );
     let state = AppState {
         index,
+        limit,
+        keys: Arc::new(stats::Keys::load(s.state.clone())),
         vfs: Arc::new(s.vfs),
         auth: Arc::new(Auth::new(s.users, s.groups, s.auth).with_store(s.state.as_deref())),
         uploads: Arc::new(upload::Uploads::load(s.state.as_deref())),
@@ -109,9 +124,19 @@ pub fn app_with(s: Settings) -> Router {
         .route("/api/delete", post(ops::delete))
         .route("/api/restore", post(ops::restore))
         .route("/api/zip", get(zip::zip))
+        .route("/api/pack", post(archive::pack))
+        .route("/api/unzip", post(archive::unzip))
         .route("/api/thumb", get(thumb::thumb))
         .route("/api/search", get(search::search))
         .route("/api/themes", get(themes::list))
+        .route("/api/settings", post(disk::set))
+        .route("/api/stats", get(stats::stats))
+        .route(
+            "/api/stats/key",
+            get(stats::key)
+                .post(stats::make_key)
+                .delete(stats::drop_key),
+        )
         .route("/dav", any(dav::handle).layer(DefaultBodyLimit::disable()))
         .route("/dav/", any(dav::handle).layer(DefaultBodyLimit::disable()))
         .route(
@@ -219,6 +244,9 @@ pub struct Volume {
     /// Free and total bytes on the disk holding the volume, if the OS says.
     pub free: Option<u64>,
     pub total: Option<u64>,
+    /// Less than `disk_warn` left.
+    #[serde(default)]
+    pub low: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -229,6 +257,12 @@ pub struct Info {
     pub accounts: bool,
     pub features: Vec<String>,
     pub volumes: Vec<Volume>,
+    /// Warn below this many free bytes; null = off.
+    #[serde(default)]
+    pub disk_warn: Option<u64>,
+    /// This person may change it.
+    #[serde(default)]
+    pub can_set: bool,
 }
 
 async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, ApiError> {
@@ -248,6 +282,7 @@ async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, Api
             )
         })
         .collect();
+    let limit = s.limit.clone();
     let volumes = tokio::task::spawn_blocking(move || {
         let disks = sysinfo::Disks::new_with_refreshed_list();
         vols.into_iter()
@@ -260,6 +295,7 @@ async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, Api
                     section,
                     free: space.map(|x| x.0),
                     total: space.map(|x| x.1),
+                    low: space.is_some_and(|x| limit.is_low(x.0)),
                 }
             })
             .collect()
@@ -267,6 +303,8 @@ async fn info(State(s): State<AppState>, req: Request) -> Result<Json<Info>, Api
     .await
     .map_err(|e| ApiError::Io(std::io::Error::other(e)))?;
     Ok(Json(Info {
+        disk_warn: s.limit.get(),
+        can_set: disk::may_set(&s, &user),
         version: env!("CARGO_PKG_VERSION").into(),
         user,
         accounts: s.auth.has_users(),

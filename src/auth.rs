@@ -189,6 +189,10 @@ impl Auth {
         !self.users.is_empty()
     }
 
+    pub fn knows(&self, user: &str) -> bool {
+        self.users.contains_key(user)
+    }
+
     pub fn session_ttl(&self) -> Duration {
         self.cfg.session_ttl
     }

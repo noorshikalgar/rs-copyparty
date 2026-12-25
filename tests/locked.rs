@@ -310,6 +310,38 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
         assert!(!s.is_success(), "copy {p}: {s}");
         clean("copy", &b);
     }
+    // Zipping on the server: the locked folder can't be picked, and is missing from what holds it.
+    for (dir, name) in [
+        ("media", "Private"),
+        ("media", "private"),
+        ("media/Private", "salary.txt"),
+        ("media/Family", "wills"),
+    ] {
+        let (s, b) = call(
+            &e.app,
+            "mel",
+            "POST",
+            "/api/pack",
+            &[],
+            &j(serde_json::json!({"dir": dir, "names": [name]})),
+        )
+        .await;
+        assert!(!s.is_success(), "pack {dir}/{name}: {s}");
+        clean("pack", &b);
+    }
+    let (s, _) = call(
+        &e.app,
+        "mel",
+        "POST",
+        "/api/pack",
+        &[],
+        &j(serde_json::json!({"dir": "media", "names": ["Family"]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let z = std::fs::read(e.media.join("Family.zip")).unwrap();
+    clean("the zip", &String::from_utf8_lossy(&z));
+    std::fs::remove_file(e.media.join("Family.zip")).unwrap();
     for p in [
         "media/Private/salary.txt",
         "media/private/salary.txt",
@@ -317,6 +349,7 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
     ] {
         for (uri, b) in [
             ("/api/save", serde_json::json!({"path": p, "text": "x"})),
+            ("/api/unzip", serde_json::json!({"path": p})),
             (
                 "/api/copy",
                 serde_json::json!({"paths": [p], "to": "media/Movies"}),

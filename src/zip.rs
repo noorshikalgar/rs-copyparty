@@ -14,7 +14,7 @@ use std::{
 use axum::{
     body::Body,
     extract::{RawQuery, Request, State},
-    http::header,
+    http::{header, request::Parts},
     response::Response,
 };
 use tokio::sync::mpsc;
@@ -24,7 +24,7 @@ use super::{AppState, denied, identify, perms_at, share::Grant};
 use crate::{
     error::ApiError,
     vfs::{normalize, same},
-    zipout::{ZipOut, dos_time},
+    zipout::ZipOut,
 };
 
 pub async fn zip(
@@ -44,8 +44,6 @@ pub async fn zip(
         }
     }
     let url = normalize(&dir).ok_or(ApiError::BadPath)?;
-    let (vol, rel) = s.vfs.locate(&url).ok_or(ApiError::NotFound)?;
-    let p = perms_at(&s, &parts, &user, vol, &url);
     // A file share zips only its file, never the folder around it.
     if let Some(only) = parts.extensions.get::<Grant>().and_then(|g| g.only.clone()) {
         names.retain(|n| *n == only);
@@ -53,46 +51,8 @@ pub async fn zip(
             names.push(only);
         }
     }
-    // Same answers as the listing: a zip would list the folder.
-    if !p.read {
-        return Err(if p.get {
-            ApiError::GetOnly
-        } else {
-            denied(&user)
-        });
-    }
-    let base = s.vfs.resolve(vol, &rel)?;
-    if !base.is_dir() {
-        return Err(ApiError::NotADir);
-    }
-    // Pick what goes in: the named items, or the whole folder.
-    let mut roots = Vec::new();
-    if names.is_empty() {
-        roots.push((base.clone(), String::new(), s.vfs.url_of(vol, &base)));
-    } else {
-        for n in &names {
-            if n.is_empty() || n.starts_with('.') || n.contains(['/', '\\']) {
-                return Err(ApiError::BadPath);
-            }
-            // A named item can be a volume of its own, with its own rules. Never through a share link.
-            let path = join(&url, n);
-            let (v, r) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
-            if v.url != vol.url && !perms_at(&s, &parts, &user, v, &path).read {
-                return Err(ApiError::NotFound);
-            }
-            let abs = s.vfs.resolve(v, &r)?;
-            let real = s.vfs.url_of(v, &abs);
-            roots.push((abs, n.clone(), real));
-        }
-    }
-    let file = match (names.len(), names.first()) {
-        (1, Some(n)) => n.clone(),
-        _ => base
-            .file_name()
-            .map(|x| x.to_string_lossy().into_owned())
-            .unwrap_or_else(|| vol.name.clone()),
-    };
-
+    let picked = pick(&s, &parts, &user, &url, &names)?;
+    let (roots, file) = (picked.roots, picked.stem);
     let (tx, rx) = mpsc::channel::<io::Result<Vec<u8>>>(8);
     let vfs = s.clone();
     tokio::task::spawn_blocking(move || {
@@ -102,8 +62,8 @@ pub async fn zip(
         };
         let mut z = ZipOut::new(out);
         let res = (|| {
-            for (abs, name, url) in &roots {
-                add(&vfs, &mut z, abs, name, url)?;
+            for r in &roots {
+                add(&vfs, &mut z, &r.abs, &r.name, &r.url)?;
             }
             z.finish()?.flush()
         })();
@@ -133,11 +93,98 @@ pub async fn zip(
         .expect("valid response"))
 }
 
+/// One thing that goes into a zip: where it is, its name in there, and its real URL path.
+pub(crate) struct Root {
+    pub abs: PathBuf,
+    pub name: String,
+    pub url: String,
+}
+
+pub(crate) struct Picked {
+    pub roots: Vec<Root>,
+    /// What to call the zip, without ".zip".
+    pub stem: String,
+}
+
+/// The named items of the folder `url` (or all of it), if this person may read them.
+pub(crate) fn pick(
+    s: &AppState,
+    parts: &Parts,
+    user: &Option<String>,
+    url: &str,
+    names: &[String],
+) -> Result<Picked, ApiError> {
+    let (vol, rel) = s.vfs.locate(url).ok_or(ApiError::NotFound)?;
+    let p = perms_at(s, parts, user, vol, url);
+    // Same answers as the listing: a zip would list the folder.
+    if !p.read {
+        return Err(if p.get {
+            ApiError::GetOnly
+        } else {
+            denied(user)
+        });
+    }
+    let base = s.vfs.resolve(vol, &rel)?;
+    if !base.is_dir() {
+        return Err(ApiError::NotADir);
+    }
+    // Pick what goes in: the named items, or the whole folder.
+    let mut roots = Vec::new();
+    if names.is_empty() {
+        roots.push(Root {
+            url: s.vfs.url_of(vol, &base),
+            abs: base.clone(),
+            name: String::new(),
+        });
+    } else {
+        for n in names {
+            if n.is_empty() || n.starts_with('.') || n.contains(['/', '\\']) {
+                return Err(ApiError::BadPath);
+            }
+            // A named item can be a volume of its own, with its own rules. Never through a share link.
+            let path = join(url, n);
+            let (v, r) = s.vfs.locate(&path).ok_or(ApiError::NotFound)?;
+            if v.url != vol.url && !perms_at(s, parts, user, v, &path).read {
+                return Err(ApiError::NotFound);
+            }
+            let abs = s.vfs.resolve(v, &r)?;
+            roots.push(Root {
+                url: s.vfs.url_of(v, &abs),
+                abs,
+                name: n.clone(),
+            });
+        }
+    }
+    let stem = match (names.len(), names.first()) {
+        (1, Some(n)) => n.clone(),
+        _ => base
+            .file_name()
+            .map(|x| x.to_string_lossy().into_owned())
+            .unwrap_or_else(|| vol.name.clone()),
+    };
+    Ok(Picked { roots, stem })
+}
+
+/// Where the files go: a zip that is streamed, one on disk, or only a count.
+pub(crate) trait Sink {
+    fn dir(&mut self, name: &str, when: (u16, u16)) -> io::Result<()>;
+    fn file(&mut self, name: &str, when: (u16, u16), len: u64, abs: &Path) -> io::Result<()>;
+}
+
+impl<W: Write> Sink for ZipOut<W> {
+    fn dir(&mut self, name: &str, when: (u16, u16)) -> io::Result<()> {
+        ZipOut::dir(self, name, when)
+    }
+    fn file(&mut self, name: &str, when: (u16, u16), len: u64, abs: &Path) -> io::Result<()> {
+        ZipOut::file(self, name, when, len, std::fs::File::open(abs)?.take(len))
+    }
+}
+
 const CHUNK: usize = 256 * 1024;
 
-fn add<W: Write>(
+pub(crate) fn add<S: Sink>(
     s: &AppState,
-    z: &mut ZipOut<W>,
+    z: &mut S,
     abs: &Path,
     name: &str,
     url: &str,
@@ -152,7 +199,7 @@ fn add<W: Write>(
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    let when = dos_time(secs);
+    let when = crate::archive::local_dos(secs);
     if meta.is_dir() {
         if !name.is_empty() {
             z.dir(&format!("{name}/"), when)?;
@@ -173,12 +220,7 @@ fn add<W: Write>(
             add(s, z, &p, &inner, &join(url, &n))?;
         }
     } else if meta.is_file() {
-        z.file(
-            name,
-            when,
-            meta.len(),
-            std::fs::File::open(abs)?.take(meta.len()),
-        )?;
+        z.file(name, when, meta.len(), abs)?;
     }
     Ok(())
 }

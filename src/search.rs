@@ -35,6 +35,8 @@ struct Item {
     dir: bool,
     size: u64,
     modified: Option<u64>,
+    /// When it got here (Unix ms): uploads and copies keep the date the file was changed, so that says nothing.
+    added: Option<u64>,
 }
 
 struct VolIndex {
@@ -145,16 +147,30 @@ fn item(rel: &str, m: &std::fs::Metadata) -> Item {
         lower: rel.to_lowercase(),
         dir: m.is_dir(),
         size: if m.is_dir() { 0 } else { m.len() },
-        modified: m
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64),
+        modified: ms(m.modified()),
+        added: arrived(m),
     }
 }
 
-/// On disk: volume root → (relative path → (is dir, size, modified ms)).
-type Saved = BTreeMap<String, BTreeMap<String, (bool, u64, Option<u64>)>>;
+fn ms(t: std::io::Result<std::time::SystemTime>) -> Option<u64> {
+    t.ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+}
+
+/// When the file was made on this disk. Disks that don't keep it: when anything about it last changed.
+fn arrived(m: &std::fs::Metadata) -> Option<u64> {
+    let made = ms(m.created()).filter(|t| *t > 0);
+    #[cfg(unix)]
+    let made = made.or_else(|| {
+        use std::os::unix::fs::MetadataExt;
+        u64::try_from(m.ctime()).ok().map(|s| s * 1000)
+    });
+    made
+}
+
+/// On disk: volume root → (relative path → (is dir, size, modified ms, added ms)).
+type Saved = BTreeMap<String, BTreeMap<String, (bool, u64, Option<u64>, Option<u64>)>>;
 
 impl Index {
     fn load_saved(&self) -> bool {
@@ -172,7 +188,7 @@ impl Index {
                 let map = items
                     .iter()
                     .filter(|(k, _)| !v.excluded(k))
-                    .map(|(k, &(dir, size, modified))| {
+                    .map(|(k, &(dir, size, modified, added))| {
                         (
                             k.clone(),
                             Item {
@@ -180,6 +196,7 @@ impl Index {
                                 dir,
                                 size,
                                 modified,
+                                added,
                             },
                         )
                     })
@@ -202,7 +219,7 @@ impl Index {
                     .read()
                     .expect("lock")
                     .iter()
-                    .map(|(k, i)| (k.clone(), (i.dir, i.size, i.modified)))
+                    .map(|(k, i)| (k.clone(), (i.dir, i.size, i.modified, i.added)))
                     .collect();
                 (v.root.display().to_string(), items)
             })
@@ -326,6 +343,21 @@ impl Index {
             }
             Err(e) => tracing::warn!(error = %e, "no file watcher; search updates every 15 min"),
         }
+    }
+
+    /// How many files these volumes hold, and how many of them arrived at or after `since`. None: still counting.
+    pub fn tally(&self, urls: &[&str], since: u64) -> Option<(u64, u64)> {
+        if !self.ready.load(Ordering::Acquire) {
+            return None;
+        }
+        let mut n = (0, 0);
+        for v in self.vols.iter().filter(|v| urls.contains(&v.url.as_str())) {
+            for it in v.items.read().expect("lock").values().filter(|i| !i.dir) {
+                n.0 += 1;
+                n.1 += u64::from(it.added.is_some_and(|t| t >= since));
+            }
+        }
+        Some(n)
     }
 
     /// Wait until the first walk is done (tests).

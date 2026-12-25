@@ -84,7 +84,8 @@ export function dismiss(id: number) {
 // ----- preview / palette / player -----
 /** The open file, by name: the list may be re-sorted or refreshed while it is open. */
 export const preview = $state({ name: null as string | null });
-export const palette = $state({ open: false });
+/** `start`: open it with the biggest files. */
+export const palette = $state({ open: false, start: '' as '' | 'size' });
 /** Sign-in dialog. `reason` says what the user was trying to reach, if anything. */
 export const signin = $state({ open: false, reason: '' });
 /** Name dialog (New folder, Rename): `run` does the work and throws an Error whose message is shown. */

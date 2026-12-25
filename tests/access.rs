@@ -853,6 +853,84 @@ async fn editing_text_keeps_the_old_version_and_never_overwrites_someone_elses_w
 // ---------- zip ----------
 
 #[tokio::test]
+async fn zipping_and_unzipping_on_the_server_needs_read_and_write() {
+    let e = setup("");
+    let noor = Some(("noor", "noor-pw"));
+    let sara = Some(("sara", "sara-pw"));
+    let text = "the same line again and again\n".repeat(20_000);
+    std::fs::write(e.root.join("share/Photos/log.txt"), &text).unwrap();
+    std::fs::write(e.root.join("share/Photos/.secret"), "no").unwrap();
+    let pack = async |dir: &str, names: &[&str], who| {
+        post_json(
+            &e.app,
+            "/api/pack",
+            who,
+            serde_json::json!({"dir": dir, "names": names}),
+        )
+        .await
+    };
+    let unzip = async |path: &str, who| {
+        post_json(&e.app, "/api/unzip", who, serde_json::json!({"path": path})).await
+    };
+
+    // One item is named after itself, several after their folder. Sizes say whether it was worth it.
+    let r = pack("", &["Photos"], sara).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let m: rs_copyparty::Moved = r.json();
+    assert_eq!(m.names, ["Photos.zip"]);
+    let (before, after) = m.sizes.unwrap();
+    assert!(
+        before == text.len() as u64 && after < before / 50,
+        "{after}"
+    );
+    let m: rs_copyparty::Moved = pack("", &["Photos", "readme.txt"], sara).await.json();
+    assert_eq!(m.names, ["share.zip"]);
+    let m: rs_copyparty::Moved = pack("", &["Photos"], sara).await.json();
+    assert_eq!(m.names, ["Photos (1).zip"], "never overwritten");
+
+    // Back again, beside the original, without the dot file.
+    let m: rs_copyparty::Moved = unzip("Photos.zip", sara).await.json();
+    assert_eq!((m.names[0].as_str(), m.skipped), ("Photos (1)", 0));
+    let back = e.root.join("share/Photos (1)");
+    assert_eq!(std::fs::read_to_string(back.join("log.txt")).unwrap(), text);
+    assert!(!back.join(".secret").exists());
+
+    // A volume nobody may see from here is not in the zip; the name of one that can't be read is no way in.
+    let m: rs_copyparty::Moved = pack("", &["music"], sara).await.json();
+    let f = std::fs::File::open(e.root.join("share").join(&m.names[0])).unwrap();
+    let z = zip::ZipArchive::new(f).unwrap();
+    assert!(z.file_names().any(|n| n == "music/song.mp3"));
+    assert!(!z.file_names().any(|n| n.contains("shadowed")));
+
+    // Visitors may look but not write; music is read-only for sara; the private volume does not exist for her.
+    for (dir, name, who) in [
+        ("", "readme.txt", None),
+        ("music", "song.mp3", sara),
+        ("private/noor", "diary.txt", sara),
+        ("", "..", noor),
+        ("", ".secret", noor),
+        ("", "missing", noor),
+    ] {
+        let r = pack(dir, &[name], who).await;
+        assert!(r.status.is_client_error(), "{dir}/{name}: {}", r.status);
+    }
+    assert!(pack("", &[], noor).await.status.is_client_error());
+    assert_eq!(
+        unzip("Photos.zip", None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    for p in ["readme.txt", "Photos", "private/noor", "missing.zip"] {
+        assert!(unzip(p, sara).await.status.is_client_error(), "{p}");
+    }
+    let left: Vec<_> = std::fs::read_dir(e.root.join("share"))
+        .unwrap()
+        .map(|x| x.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".part"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[tokio::test]
 async fn zip_streams_a_folder_without_dotfiles_or_other_volumes() {
     let e = setup("");
     let noor = Some(("noor", "noor-pw"));

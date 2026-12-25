@@ -1,14 +1,23 @@
 <script lang="ts">
   // What is inside a zip, to look at only: nothing is unpacked on the server and nothing can be changed.
-  import { ChevronRight, Lock, FolderOpen, Download, FileArchive } from '@lucide/svelte';
+  import { ChevronRight, Lock, FolderOpen, Download, FileArchive, PackageOpen } from '@lucide/svelte';
   import { kind, fileType, sizeText, size, ago, exact } from '../lib/format';
   import { download } from '../lib/clipboard';
+  import { isPlainZip, tryUnzip } from '../lib/actions';
+  import { app } from '../lib/state.svelte';
+  import { shareId } from '../lib/api';
   import FileIcon from '../components/FileIcon.svelte';
   import FileView from './FileView.svelte';
   import { useOuter, type ViewFile } from './bar.svelte';
   import { listZip, openEntry, rowsIn, ZipError, type ZipEntry, type Row } from './zip';
 
   let { file, onClose, onFail }: { file: ViewFile; onClose: () => void; onFail: (e: unknown) => void } = $props();
+
+  function unzip() {
+    const { name } = file; // gone once the viewer closes
+    onClose();
+    void tryUnzip(name);
+  }
 
   const MAX_ROWS = 2000;
   let all = $state.raw<ZipEntry[] | null>(null);
@@ -108,6 +117,9 @@
         <button class="btn" onclick={() => download(open!.url, open!.row.name)}><Download size={16} />Save this file</button>
       {:else if !open}
         <span class="sum">{files.length.toLocaleString()} {files.length === 1 ? 'file' : 'files'}, {sizeText(sum)} unpacked</span>
+        {#if file.path && isPlainZip(file.name) && !shareId && !app.readOnly && app.perms.read && app.info?.features.includes('pack')}
+          <button class="btn" onclick={unzip}><PackageOpen size={16} />Unzip here</button>
+        {/if}
       {/if}
     </div>
     <div class="in">

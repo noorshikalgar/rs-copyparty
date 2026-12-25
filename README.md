@@ -53,10 +53,12 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 | ⬆️ **Uploads that resume** | Files and whole folders by drag and drop; they carry on after a dropped connection or a restart; same bytes are skipped |
 | ✂️ **Organise** | New folder, rename, move, copy, drag and drop, and a trash you can open, restore from and empty |
 | 📦 **Download** | A file, or a folder or selection as one streamed zip |
+| 🗜️ **Zip and unzip** | On the server itself, with progress; originals stay and nothing is overwritten |
 | 🔗 **Share links** | For a file or folder, with an optional password and expiry; visitors see only that |
 | 🔎 **Search** | Every file you can read, by name, type, size and date, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
 | 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |
 | 💽 **Network drive** | WebDAV at `/dav/` for Explorer, Finder and Linux file managers |
+| 📊 **Dashboard numbers** | Free space, files, added today and links for [Yavka](https://github.com/noorshikalgar/yavka) or your own, with a key that opens no files; a warning when a disk is nearly full |
 | 🎨 **Themes** | Black metal, graphite, dark, light, or your own from a small `.toml` file |
 | ⌨️ **Keyboard first** | Most actions have a key |
 | 📱 **On the phone** | One tap opens, a long press picks several, and it installs like an app |

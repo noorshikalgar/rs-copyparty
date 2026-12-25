@@ -122,7 +122,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
       <tr><td><code>move</code></td><td><code>m</code></td><td>Rename. Move items away, if you also have <code>w</code> where they go</td><td>Seeing, uploading, deleting</td><td>Together with <code>rw</code></td></tr>
       <tr><td><code>delete</code></td><td><code>d</code></td><td>Move items to the trash, restore them, empty the trash. With <code>write</code>: edit text files</td><td>Seeing, renaming</td><td>Together with <code>rw</code> or <code>rwm</code></td></tr>
       <tr><td><code>get</code></td><td><code>g</code></td><td>Open a file by its exact link</td><td>Seeing the folder, zip, search</td><td>Files you hand out by link</td></tr>
-      <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on this volume</td><td>Everything else, even reading</td><td>Together with <code>rwmd</code></td></tr>
+      <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on this volume; set when the server warns about a <a href="guide.html#disk-warning">nearly full disk</a></td><td>Everything else, even reading</td><td>Together with <code>rwmd</code></td></tr>
       <tr><td><code>all</code></td><td><code>A</code></td><td>All of the above</td><td></td><td>Owners</td></tr>
     </table>
     <div class="note"><b>Each permission is separate. None includes another.</b> <code>write</code> doesn't include <code>read</code>, and <code>admin</code> doesn't include anything. Someone with only <code>write</code> can add files but never sees what is inside, not even their own uploads. For normal use give at least <code>rw</code>.</div>

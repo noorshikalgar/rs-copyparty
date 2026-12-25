@@ -19,7 +19,7 @@
   <nav class="side" aria-label="Docs">
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
-      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#phone">On the phone</a></div>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#zip">Zip and unzip</a><a href="#disk-warning">Nearly full disk</a><a href="#dashboard">Dashboard</a><a href="#phone">On the phone</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -98,7 +98,7 @@
       <tr><td>PDF</td><td>Pages, zoom, search with <kbd>Ctrl F</kbd>, and PDFs with a password.</td></tr>
       <tr><td>Text and code</td><td>Colours and line numbers. Long files come in parts, so a big log opens at once.</td></tr>
       <tr><td>Markdown, CSV, Word</td><td>As a page, a table, a document. <kbd>S</kbd> shows the source of Markdown and CSV. Word files (<code>.docx</code>) can look a little different than in Word.</td></tr>
-      <tr><td>Zip</td><td>The list of what is inside, without downloading the zip. Files in it open too, up to 200 MB each. Nothing is unpacked on the server and nothing in the zip can be changed.</td></tr>
+      <tr><td>Zip</td><td>The list of what is inside, without downloading the zip. Files in it open too, up to 200 MB each. Nothing in the zip can be changed; <a href="#zip">Unzip here</a> gives you real files.</td></tr>
       <tr><td>Fonts</td><td>A sample in several sizes.</td></tr>
       <tr><td>Anything else</td><td>Name, size and a Download button. That includes tar, 7z and rar.</td></tr>
     </table>
@@ -114,6 +114,22 @@
     <h2 id="download">Download<a class="anchor" href="#download" aria-label="Link to this section">#</a></h2>
     <p><kbd>D</kbd> downloads the selection: one file as itself, anything more as a single zip that streams as it is made (no waiting, no temp files).</p>
 
+    <h2 id="zip">Zip and unzip on the server<a class="anchor" href="#zip" aria-label="Link to this section">#</a></h2>
+    <p>Nothing goes through your computer, so a big folder doesn't have to come down and go up again.</p>
+    <ul>
+      <li><strong>Compress to zip</strong> in the item menu (<kbd>Z</kbd>) makes a zip beside the items: one item is named after itself, several after their folder. It tells you the size before and after. Photos, videos and music are already compressed, so a zip only bundles them.</li>
+      <li><strong>Unzip here</strong> (<kbd>Z</kbd> on a zip, or the button when it is open) unpacks into a folder of its own.</li>
+      <li>The originals stay, and nothing is overwritten: a taken name gets " (1)".</li>
+      <li>Both need <code>read</code> and <code>write</code> on the folder. Hidden files and links are left out.</li>
+      <li>A zip with a password has to be unpacked on your computer.</li>
+    </ul>
+    <h2 id="disk-warning">When a disk is nearly full<a class="anchor" href="#disk-warning" aria-label="Link to this section">#</a></h2>
+    <p>Below 10 GB free, people who can add or delete files see a bar at the top, and the log gets one line. <strong>Biggest files</strong> in the bar shows what takes the space.</p>
+    <p>Someone with <code>admin</code> on any volume can change the limit or turn the warning off in <strong>Settings → Server</strong>.</p>
+    <h2 id="dashboard">Show it on a dashboard<a class="anchor" href="#dashboard" aria-label="Link to this section">#</a></h2>
+    <p><strong>Settings → Links &amp; drive → Dashboard key</strong> makes a key for free space, number of files, files added today and shared links. It counts only what your account can read, and it opens no files. The key is shown once; making a new one stops the old one.</p>
+    <p><a href="https://github.com/noorshikalgar/yavka">Yavka</a> has a card for it (<code>type: rs-copyparty</code>). Anything else can read <code>/api/stats</code> with the key in an <code>X-API-Key</code> header:</p>
+    <pre class="code" aria-label="Read the numbers">curl -H "X-API-Key: rcp_..." http://nas:3923/api/stats</pre>
     <h2 id="phone">On the phone<a class="anchor" href="#phone" aria-label="Link to this section">#</a></h2>
     <ul>
       <li>One tap opens. <strong>Hold</strong> a file to pick it, then tap others to add them. The bar at the bottom downloads, copies, moves or deletes what is picked.</li>
