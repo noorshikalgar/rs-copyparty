@@ -5,6 +5,8 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/state.svelte';
   import { fileUrl, join } from '../lib/api';
+  import { Volume2 } from '@lucide/svelte';
+  import { loudness, sound, toggleLouder } from '../lib/sound.svelte';
   import { useView, decode, type ViewFile } from './bar.svelte';
 
   let { file, onFail }: { file: ViewFile; onFail: () => void } = $props();
@@ -25,11 +27,12 @@
       case 'ArrowUp': video.muted = false; video.volume = Math.min(1, video.volume + 0.1); return true;
       case 'ArrowDown': video.volume = Math.max(0, video.volume - 0.1); return true;
       case 'f': if (document.fullscreenElement) void document.exitFullscreen(); else void host?.requestFullscreen().catch(() => {}); return true;
+      case 'b': toggleLouder(); return true;
       case 'm': video.muted = !video.muted; return true;
     }
     return false;
   }
-  useView(() => ({ key, ownArrows: true, ownFull: true }));
+  useView(() => ({ tools, key, ownArrows: true, ownFull: true }));
 
   async function findSubs() {
     const base = file.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -93,11 +96,15 @@
   };
 </script>
 
+{#snippet tools()}
+  <button class="btn" onclick={toggleLouder} aria-pressed={sound.louder} data-tip={sound.louder ? 'Back to the sound as it is in the file' : 'For quiet films: lifts speech, keeps loud scenes as they are'} data-kbd="B"><Volume2 size={16} />Louder</button>
+{/snippet}
+
 {#if subs}
   <video-player bind:this={host}>
     <video-neutral-skin>
       <!-- svelte-ignore a11y_media_has_caption (added when a subtitle file lies next to the video) -->
-      <video bind:this={video} src={file.url} autoplay playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
+      <video bind:this={video} use:loudness src={file.url} autoplay playsinline preload="metadata" onerror={onFail} onvolumechange={keepVolume}
         onloadedmetadata={() => { if (video && !video.videoWidth && /\.(mkv|avi|wmv|mpe?g|3gp|mov)$/i.test(file.name)) onFail(); }}>
         {#each subs as s (s.url)}<track kind="subtitles" src={s.url} srclang={s.lang} label={s.label} />{/each}
       </video>

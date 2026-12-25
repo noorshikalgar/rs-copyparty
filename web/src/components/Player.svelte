@@ -4,6 +4,7 @@
   import { Play, Pause, SkipForward, SkipBack, X, Music } from '@lucide/svelte';
   import { player, toast } from '../lib/layers.svelte';
   import { fileUrl } from '../lib/api';
+  import { loudness } from '../lib/sound.svelte';
   import { pop } from '../lib/motion';
 
   let audio = $state<HTMLAudioElement>();
@@ -89,7 +90,7 @@
 
 {#if player.track}
   <div class="player card" role="region" aria-label="Audio player" in:pop={{ y: 12, scale: 1 }} out:pop={{ out: true, y: 12, scale: 1 }}>
-    <audio bind:this={audio} src={fileUrl(player.track.path)} autoplay bind:currentTime={t} bind:duration={dur}
+    <audio bind:this={audio} use:loudness src={fileUrl(player.track.path)} autoplay bind:currentTime={t} bind:duration={dur}
       onplay={() => (playing = true)} onpause={() => (playing = false)} onended={next} onerror={failed}></audio>
     <div class="art"><Music size={16} /></div>
     <div class="t trunc" data-tip={player.track.name}>{title}{#if many}<span class="n">{idx + 1} of {player.queue.length}</span>{/if}</div>

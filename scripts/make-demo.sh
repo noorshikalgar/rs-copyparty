@@ -32,6 +32,8 @@ cp docs/PRD.md "$D/Projects/rs-copyparty/PRD.md"; cp docs/NOTES.md "$D/Projects/
 python scripts/make-samples.py "$D/Deep/samples"
 ff -i "$D/Videos/eid-2026.mp4" -c copy "$D/Deep/samples/walk.mp4"
 printf '1\n00:00:00,500 --> 00:00:05,000\nWalking to the market\n' > "$D/Deep/samples/walk.en.srt"
+# Quiet like the speech in a film.
+ff -i "$D/Videos/eid-2026.mp4" -c:v copy -af volume=-10dB -c:a aac "$D/Deep/samples/quiet.mp4"
 ff -i "$D/Videos/eid-2026.mp4" -t 1 -c:v mpeg4 -c:a mp3 "$D/Deep/samples/old-camera.avi"
 ff -i "$D/Photos/cat-on-sofa.jpg" "$D/Deep/samples/scan.tif"
 ff -f lavfi -i "mandelbrot=s=6000x4000" -frames:v 1 -q:v 3 "$D/Deep/samples/huge.jpg"

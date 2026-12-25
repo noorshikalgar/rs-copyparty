@@ -2,6 +2,12 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (louder)
+- "Sound in videos is very low, even on full": the player changes nothing, films are mixed that low (speech about -27 LUFS, YouTube -14).
+- One switch, **Louder** (`B`), off by default, remembered: compressor, +9 dB, limiter (`web/src/lib/sound.svelte.ts`). Measured on a made-up film: speech -27.3 to -16 LUFS, a bang -13.6 to -11.7, talk right after the bang as loud as before it.
+- An element's volume is applied before Web Audio sees it, so it is undone in front and put on at the end.
+- While it is off nothing is wired, so nothing can break. Also for music in the small player.
+
 ## 2026-12-25 (phone photo backup)
 - `POST /api/have {dir, files: [{size, edges}]}`: which of these are in this volume already. The phone hashes only the first and last 64 KB of each photo (`edges.worker.ts`, same rule as `dupes::edges`), so thousands take seconds. Names and dates are no use: phones rename photos and change dates when they hand them to a page.
 - Any folder of the volume counts, so photos sorted into albums are not sent again. The rest goes through the normal upload.
