@@ -1,25 +1,74 @@
 <script lang="ts">
-  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X } from '@lucide/svelte';
+  import { ArrowUp, ArrowDown, Download, Ellipsis, FolderX, FolderOpen, FolderUp, Upload, WifiOff, RefreshCw, CornerLeftUp, Lock, LogIn, ShieldX, Link2, HardDrive, Play, ListFilter, X, Check } from '@lucide/svelte';
   import { app, go, refresh, up } from '../lib/state.svelte';
   import { size, ago, exact, kind, fileType, typeName, typeNames, ext, sizeText } from '../lib/format';
-  import { thumbUrl, hasThumb, join, parent, baseName, shareId, dirUrl } from '../lib/api';
-  import { dragged } from '../lib/pins.svelte';
+  import { thumbUrl, hasThumb, join, parent, baseName, shareId } from '../lib/api';
+  import { drag, dragStart, dragEnd, dragOver, dropOn } from '../lib/drag.svelte';
 
-  /** A folder dragged to the sidebar becomes a pin; dragged elsewhere it carries its link. */
-  function dragDir(e: DragEvent, name: string) {
-    const path = join(app.path, name);
-    dragged.item = { path, name };
-    e.dataTransfer!.effectAllowed = 'linkMove';
-    e.dataTransfer!.setData('text/uri-list', location.origin + dirUrl(path));
-    e.dataTransfer!.setData('text/plain', location.origin + dirUrl(path));
-  }
+  import { flushSync, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { itemMenu, bgMenu, openPreview, downloadTargets, pickFiles, openSignIn, signOut, filterMenu } from '../lib/actions';
+  import { preview } from '../lib/layers.svelte';
   import FileIcon from './FileIcon.svelte';
 
   let el: HTMLDivElement;
   export const focus = () => el?.focus({ preventScroll: true });
-  export const rowRect = (i: number) => el?.querySelector(`[data-i="${i}"]`)?.getBoundingClientRect();
+  export const rowRect = (i: number) => {
+    reveal(i);
+    flushSync();
+    return el?.querySelector(`[data-i="${i}"]`)?.getBoundingClientRect();
+  };
+
+  // ----- very long lists: only the rows near the window are on the page -----
+  const LONG = 400;
+  const SPARE = 12; // lines above and below, so a fast scroll shows no gap
+  const long = $derived(app.items.length > LONG);
+  let top = $state(0);
+  let height = $state(800);
+  /** Height of one line (with its gap), and how many items stand on it. */
+  let line = $state(36);
+  let across = $state(1);
+  const end = $derived(long ? Math.min(app.items.length, (Math.ceil((top + height) / line) + SPARE) * across) : app.items.length);
+  const first = $derived(long ? Math.max(0, Math.min(Math.floor(top / line), Math.floor(end / across)) - SPARE) * across : 0);
+  const shown = $derived(long ? app.items.slice(first, end) : app.items);
+  const before = $derived((first / across) * line);
+  const after = $derived(Math.ceil((app.items.length - end) / across) * line);
+  const seam = $derived(app.view === 'grid' ? 8 : 0);
+  function measure() {
+    const one = el?.querySelector<HTMLElement>('[data-i]');
+    if (!one) return;
+    const grid = app.view === 'grid';
+    height = el.clientHeight;
+    line = one.offsetHeight + (grid ? 8 : 0) || line;
+    across = grid ? getComputedStyle(el).gridTemplateColumns.split(' ').length : 1;
+  }
+  $effect(() => {
+    void app.view;
+    void long;
+    if (!el) return;
+    measure();
+    const o = new ResizeObserver(measure);
+    o.observe(el);
+    return () => o.disconnect();
+  });
+  /** Scroll so that item `i` can be seen, also when it is not on the page yet. */
+  function reveal(i: number, block: 'nearest' | 'center' = 'nearest') {
+    const at = el?.querySelector(`[data-i="${i}"]`);
+    if (at) return at.scrollIntoView({ block });
+    if (!el || !long) return;
+    const y = (app.view === 'grid' ? 16 : 0) + Math.floor(i / across) * line;
+    el.scrollTop = block === 'center' ? y - (height - line) / 2 : y < el.scrollTop ? y : y + line - height;
+    top = el.scrollTop;
+  }
+  // Another folder starts at its top, or at the item it was opened for (the folder you came from, a search hit).
+  $effect(() => {
+    void app.shownPath;
+    untrack(() => {
+      if (!el) return;
+      el.scrollTop = top = 0;
+      if (app.cur > 0) queueMicrotask(() => reveal(app.cur, 'center'));
+    });
+  });
 
   const SORTS = [
     { key: 'name', label: 'Name' },
@@ -35,11 +84,11 @@
     if (i >= 0) app.cur = app.anchor = i;
   }
 
-  // Keep the cursor row in view when it moves by keyboard.
+  // Keep the cursor row in view when it moves by keyboard, and under an open file (so closing it shows where you are).
   $effect(() => {
     const i = app.cur;
-    if (!app.kb) return;
-    queueMicrotask(() => el?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }));
+    if (!app.kb && preview.name === null) return;
+    queueMicrotask(() => reveal(i));
   });
 
   // ----- filter by type -----
@@ -57,18 +106,62 @@
   // A new filter is a new list: start at its top.
   $effect(() => {
     void [...app.filter];
-    if (el) el.scrollTop = 0;
+    if (el) el.scrollTop = top = 0;
   });
 
   const idx = (e: Event) => {
     const r = (e.target as Element).closest('[data-i]') as HTMLElement | null;
     return r ? +r.dataset.i! : -1;
   };
+  // ----- touch: a tap opens, a long press picks -----
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let touch = false;
+  let held = false; // the long press did its work: ignore the click that follows
+  let hold: ReturnType<typeof setTimeout> | undefined;
+  let from = { x: 0, y: 0 };
+  function down(e: PointerEvent) {
+    touch = e.pointerType === 'touch';
+    held = false;
+    clearTimeout(hold);
+    const i = idx(e);
+    if (!touch || i < 0 || app.stale || (e.target as Element).closest('[data-act]')) return;
+    from = { x: e.clientX, y: e.clientY };
+    hold = setTimeout(() => pickHeld(i), 420);
+  }
+  function pickHeld(i: number) {
+    clearTimeout(hold);
+    if (held || app.stale || !app.items[i]) return;
+    held = true;
+    if (!app.picking) app.sel.clear();
+    app.picking = true;
+    app.toggle(i);
+    navigator.vibrate?.(12);
+  }
+  function moved(e: PointerEvent) {
+    if (drag.paths.length) dragEnd(); // the pointer moves again, so no drag is going on (its row may be gone)
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) clearTimeout(hold);
+  }
+  // Picking ends when nothing is picked any more, however that happened.
+  $effect(() => {
+    if (app.picking && !app.sel.size) app.picking = false;
+  });
+  function open(i: number) {
+    const it = app.items[i];
+    if (it.kind === 'dir') go(join(app.path, it.name));
+    else openPreview(i);
+  }
+
+  const folderAt = (e: Event) => {
+    const it = app.items[idx(e)];
+    return it?.kind === 'dir' && !app.stale ? join(app.path, it.name) : null;
+  };
   function click(e: MouseEvent) {
     if (app.stale) return;
+    if (held) return void (held = false);
     const act = (e.target as Element).closest('[data-act]') as HTMLElement | null;
     const i = idx(e);
     if (i < 0) {
+      if (app.picking) return; // a slip beside the files must not undo the picking
       if (!e.ctrlKey && !e.metaKey && !e.shiftKey) app.sel.clear();
       return;
     }
@@ -78,22 +171,22 @@
       if (act.dataset.act === 'dl') return downloadTargets();
       return itemMenu(r.right, r.bottom + 4, { alignRight: true, fromKey: e.detail === 0, flipY: r.top - 4 });
     }
+    if (touch && !e.shiftKey && !e.ctrlKey && !e.metaKey) return app.picking ? app.toggle(i) : open(i);
     if (e.shiftKey) app.range(i);
     else if (e.ctrlKey || e.metaKey) app.toggle(i);
     else app.selectOnly(i);
   }
   function dbl(e: MouseEvent) {
-    if (app.stale) return;
+    if (app.stale || touch) return; // a tap has opened it already
     const i = idx(e);
     if (i < 0 || (e.target as Element).closest('[data-act]')) return;
-    const it = app.items[i];
-    if (it.kind === 'dir') go(join(app.path, it.name));
-    else openPreview(i);
+    open(i);
   }
   function ctx(e: MouseEvent) {
     e.preventDefault();
     if (app.stale) return;
     const i = idx(e);
+    if (touch && i >= 0) return pickHeld(i); // Android sends this for a long press
     if (i >= 0) {
       if (!app.sel.has(app.items[i].name)) app.selectOnly(i);
       else app.cur = i;
@@ -165,7 +258,7 @@
 <!-- Keys are handled app-wide (App.svelte), so this grid needs no own key handler. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events -->
 <div bind:this={el} class="rows" class:grid={app.view === 'grid'} class:waiting={app.stale && app.slow} tabindex="0" role="grid" aria-label="Files in {baseName(app.path) || app.rootName}"
-  aria-multiselectable="true" aria-busy={app.loading} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
+  aria-multiselectable="true" aria-rowcount={long ? app.items.length : undefined} aria-busy={app.loading} onpointerdown={down} onpointermove={moved} onpointerup={() => clearTimeout(hold)} onpointercancel={() => clearTimeout(hold)} onscroll={() => { clearTimeout(hold); if (long) top = el.scrollTop; }} ondragover={(e) => dragOver(e, folderAt(e))} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, folderAt(e))} onclick={click} ondblclick={dbl} oncontextmenu={ctx}>
   {#if firstLoad && app.slow}
     {#each Array(8) as _, i (i)}<div class="row skel" aria-hidden="true"><span class="b s"></span><span class="b" style:width="{30 + ((i * 17) % 40)}%"></span></div>{/each}
   {:else if err && !stale && app.items.length === 0}
@@ -224,14 +317,16 @@
       {#if app.path}<button class="btn" onclick={up}><CornerLeftUp size={16} />Back to {baseName(parent(app.path)) || app.rootName}</button>{/if}
     </div>
   {:else if app.view === 'list'}
-    {#each app.items as it, i (it.name)}
+    {#if before}<div class="gap" style:height="{before - seam}px"></div>{/if}
+    {#each shown as it, k (it.name)}
+      {@const i = first + k}
       {@const t = fileType(it)}
       {@const x = ext(it)}
       {@const s = size(it.size)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
-      <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
-        <span class="ico">{#if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
+      <div class="row" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-rowindex={long ? i + 1 : undefined} aria-selected={app.sel.has(it.name)}
+        draggable={!shareId && !coarse && !it.mount} class:drop={it.kind === 'dir' && drag.over === join(app.path, it.name)} ondragstart={(e) => dragStart(e, i)} ondragend={dragEnd}>
+        <span class="ico">{#if app.picking}<span class="tick" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{:else if it.mount}<HardDrive size={16} strokeWidth={1.75} class="ic-mount" />{:else}<FileIcon kind={t} />{/if}</span>
         <span class="name trunc" role="gridcell">{it.name}</span>
         <span class="type trunc" role="gridcell">{#if it.mount}Volume{:else}{typeName(t)}{#if x && x !== 'PDF'}<u>{x}</u>{/if}{/if}</span>
         <span class="size" role="gridcell">{#if it.kind === 'file'}{s.value}<u>{s.unit}</u>{/if}</span>
@@ -242,23 +337,28 @@
         </span>
       </div>
     {/each}
+    {#if after}<div class="gap" style:height="{after - seam}px"></div>{/if}
   {:else}
-    {#each app.items as it, i (it.name)}
-      {@const k = kind(it)}
+    {#if before}<div class="gap" style:height="{before - seam}px"></div>{/if}
+    {#each shown as it, k (it.name)}
+      {@const i = first + k}
+      {@const kd = kind(it)}
       <!-- svelte-ignore a11y_interactive_supports_focus (the list owns focus; drag is a pointer extra, P pins by key) -->
-      <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-selected={app.sel.has(it.name)}
-        draggable={it.kind === 'dir' && !shareId} ondragstart={(e) => dragDir(e, it.name)} ondragend={() => (dragged.item = null)}>
+      <div class="tile" class:sel={app.sel.has(it.name)} class:cur={i === app.cur} data-i={i} role="row" aria-rowindex={long ? i + 1 : undefined} aria-selected={app.sel.has(it.name)}
+        draggable={!shareId && !coarse && !it.mount} class:drop={it.kind === 'dir' && drag.over === join(app.path, it.name)} ondragstart={(e) => dragStart(e, i)} ondragend={dragEnd}>
         <div class="thumb">
-          {#if hasThumb(k, it.name, app.info) && !bad.has(join(app.path, it.name))}
+          {#if app.picking}<span class="tick on" class:yes={app.sel.has(it.name)}>{#if app.sel.has(it.name)}<Check size={12} strokeWidth={3} />{/if}</span>{/if}
+          {#if hasThumb(kd, it.name, app.info) && !bad.has(join(app.path, it.name))}
             <img src={thumbUrl(join(app.path, it.name), 320, it.modified)} alt="" loading="lazy" decoding="async" draggable="false"
               onerror={() => bad.add(join(app.path, it.name))} />
-            {#if k === 'video'}<span class="play" aria-hidden="true"><Play size={14} fill="currentColor" /></span>{/if}
+            {#if kd === 'video'}<span class="play" aria-hidden="true"><Play size={14} fill="currentColor" /></span>{/if}
           {:else if it.mount}<HardDrive size={40} strokeWidth={1.25} class="ic-mount" />{:else}<FileIcon kind={fileType(it)} size={40} />{/if}
         </div>
         <div class="name trunc">{it.name}</div>
         <div class="sub">{#if it.mount}Volume{:else}{it.kind === 'dir' ? 'Folder' : sizeText(it.size)} · <span data-tip={exact(it.modified)}>{ago(it.modified)}</span>{/if}</div>
       </div>
     {/each}
+    {#if after}<div class="gap" style:height="{after - seam}px"></div>{/if}
   {/if}
 </div>
 
@@ -292,6 +392,10 @@
   .chip[aria-pressed='true'] span { color: inherit; font-weight: 500; }
   @media (pointer: coarse) { .chip { height: 36px; } }
 
+  .tick { width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid var(--text3); border-radius: 50%; }
+  .tick.yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .tick.on { position: absolute; z-index: 1; right: 8px; top: 8px; width: 22px; height: 22px; background: var(--surface); }
+  .tick.on.yes { background: var(--accent); }
   .banner { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 6px 6px 6px 12px; border-radius: var(--r2); background: rgba(233, 180, 76, 0.1); color: var(--warn); font-size: 12.5px; }
   .banner span { flex: 1; color: var(--text2); }
   .banner b { color: var(--warn); font-weight: 600; }
@@ -301,8 +405,12 @@
   .row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 144px 88px 120px 76px; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r2); user-select: none; }
   .row:hover { background: var(--hover); }
   .row.sel { background: var(--sel); }
+  .row.drop, .tile.drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   :global(.kb) .rows:focus .row.cur, :global(.kb) .rows:focus .tile.cur { box-shadow: inset 0 0 0 2px var(--accent); }
+  .rows { -webkit-touch-callout: none; }
+  @media (pointer: coarse) { .row { height: 48px; } .row .acts { opacity: 1; } .row .btn.sm { height: 40px; min-width: 36px; } .row [data-act='dl'] { display: none; } }
   .ico { display: flex; }
+  .gap { grid-column: 1 / -1; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
   .size, .time { justify-self: end; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
   .type { color: var(--text2); font-size: 12.5px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

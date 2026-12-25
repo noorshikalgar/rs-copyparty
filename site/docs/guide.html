@@ -19,7 +19,7 @@
   <nav class="side" aria-label="Docs">
       <a href="index.html">Getting started</a>
       <a href="guide.html" aria-current="page">Using it</a>
-      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, delete</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#download">Download</a></div>
+      <div class="toc" aria-label="On this page"><a href="#upload">Upload</a><a href="#rename-move-delete">Rename, move, copy</a><a href="#trash">Delete and the trash</a><a href="#share-links">Share links</a><a href="#search-and-actions">Search and actions</a><a href="#pins-and-sections">Pins and sections</a><a href="#music-photos-video">Music, photos, video</a><a href="#open-files">Open files</a><a href="#edit-text">Edit a text file</a><a href="#download">Download</a><a href="#phone">On the phone</a></div>
       <a href="config.html">Configuration</a>
       <a href="docker.html">Docker &amp; Portainer</a>
       <a href="webdav.html">Network drive</a>
@@ -38,12 +38,20 @@
       <li>If the folder already has a file with the very same bytes, it is skipped and the upload list says <strong>Already here</strong>.</li>
     </ul>
 
-    <h2 id="rename-move-delete">Rename, move, delete<a class="anchor" href="#rename-move-delete" aria-label="Link to this section">#</a></h2>
+    <h2 id="rename-move-delete">Rename, move, copy<a class="anchor" href="#rename-move-delete" aria-label="Link to this section">#</a></h2>
     <ul>
-      <li><kbd>F2</kbd> renames, <kbd>M</kbd> moves, <kbd>N</kbd> makes a folder. Right-click shows them all.</li>
-      <li><kbd>Delete</kbd> moves things to the volume's trash. <kbd>Ctrl Z</kbd> or <strong>Undo</strong> on the message puts them back.</li>
+      <li><kbd>F2</kbd> renames, <kbd>M</kbd> moves, <kbd>C</kbd> copies, <kbd>N</kbd> makes a folder. Right-click shows them all.</li>
+      <li><strong>Drag</strong> one or more files onto a folder, or onto the path at the top. In the same volume that moves them, and with <kbd>Ctrl</kbd> it copies. To another volume it copies, and with <kbd>Shift</kbd> it moves. The line at the bottom says which.</li>
+      <li>A name that is taken is never overwritten: the new one becomes <code>name (1)</code>.</li>
       <li>Dimmed? Upload, rename and delete are separate permissions: see <a href="config.html#combinations">Combinations</a>.</li>
-      <li>The trash empties itself after 30 days. It is a hidden <code>.trash</code> folder in each volume.</li>
+    </ul>
+
+    <h2 id="trash">Delete and the trash<a class="anchor" href="#trash" aria-label="Link to this section">#</a></h2>
+    <ul>
+      <li><kbd>Delete</kbd> moves things to the trash. <kbd>Ctrl Z</kbd> or <strong>Undo</strong> on the message puts them back.</li>
+      <li><strong>Trash</strong> in the sidebar shows what is in there. Restore one with its button, or tick several. Only people who may delete see it.</li>
+      <li><strong>Older version</strong> means a file with that name is in the folder now. Restoring puts the old one beside it.</li>
+      <li><strong>Remove for good</strong> and <strong>Empty trash</strong> ask first and can't be undone. Left alone, items go after 30 days.</li>
     </ul>
 
     <h2 id="share-links">Share links<a class="anchor" href="#share-links" aria-label="Link to this section">#</a></h2>
@@ -56,6 +64,7 @@
 
     <h2 id="search-and-actions">Search and actions<a class="anchor" href="#search-and-actions" aria-label="Link to this section">#</a></h2>
     <p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens one box. Type a few letters of a name: it matches this folder, every volume you can read, and every action (<em>New folder</em>, <em>Theme: Light</em>, <em>Connect as a drive</em>…). Words can match the folder path too: <code>alex pdf</code>.</p>
+    <p>The row below narrows it down by <strong>type</strong>, <strong>size</strong> and <strong>date</strong>, and puts the biggest or newest first. A name is optional: pick <strong>PDFs</strong> to see all of them, or run <em>Biggest files</em> to find out what fills the disk.</p>
 
     <h2 id="filter-by-type">Show only one type<a class="anchor" href="#filter-by-type" aria-label="Link to this section">#</a></h2>
     <p>A season with 12 episodes and 36 subtitle files? Click the filter button next to <strong>Type</strong>, or press <kbd>T</kbd>, and tick <strong>Videos</strong>. On a phone and in the grid, longer mixed folders have a row of buttons above the files: tap one.</p>
@@ -94,8 +103,23 @@
       <tr><td>Anything else</td><td>Name, size and a Download button. That includes tar, 7z and rar.</td></tr>
     </table>
 
+    <h2 id="edit-text">Edit a text file<a class="anchor" href="#edit-text" aria-label="Link to this section">#</a></h2>
+    <p>Open a note, a config or a script and press <strong>Edit</strong> or <kbd>E</kbd>. <kbd>Ctrl S</kbd> saves, <kbd>Esc</kbd> goes back to reading.</p>
+    <ul>
+      <li>The version before goes to the trash with every save.</li>
+      <li>If someone changed the file meanwhile, nothing is saved until you decide.</li>
+      <li>It needs <code>write</code> and <code>delete</code>, and works for UTF-8 text up to 1 MB. Other files don't offer it, or say why.</li>
+    </ul>
+
     <h2 id="download">Download<a class="anchor" href="#download" aria-label="Link to this section">#</a></h2>
     <p><kbd>D</kbd> downloads the selection: one file as itself, anything more as a single zip that streams as it is made (no waiting, no temp files).</p>
+
+    <h2 id="phone">On the phone<a class="anchor" href="#phone" aria-label="Link to this section">#</a></h2>
+    <ul>
+      <li>One tap opens. <strong>Hold</strong> a file to pick it, then tap others to add them. The bar at the bottom downloads, copies, moves or deletes what is picked.</li>
+      <li>The menu at the top left has your volumes, pins, trash and settings.</li>
+      <li><strong>Install it like an app:</strong> in Chrome or Edge, <strong>Settings → About → Install as an app</strong>. On an iPhone, <strong>Share → Add to Home Screen</strong> in Safari. Browsers allow this only when the address starts with <code>https://</code>.</li>
+    </ul>
 
     <nav class="next" aria-label="Next and previous"><a href="index.html"><span>Previous</span>Getting started</a><a href="config.html"><span>Next</span>Configuration</a></nav>
   </article>

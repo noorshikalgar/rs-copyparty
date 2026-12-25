@@ -6,6 +6,8 @@
 //! 2. Give the copy its real name.
 //! 3. Hide the original, so nobody adds to it, and compare it with what was copied. Changed meanwhile = put it back.
 //! 4. Remove the hidden original.
+//!
+//! Copying uses steps 1 and 2, and takes only what a person can see: no dot files, no links.
 
 use std::{
     collections::HashMap,
@@ -60,7 +62,7 @@ fn look(root: &Path) -> std::io::Result<Seen> {
     Ok(out)
 }
 
-fn copy_file(from: &Path, to: &Path, p: &Progress) -> std::io::Result<()> {
+fn copy_file(from: &Path, to: &Path, p: &Progress, sync: bool) -> std::io::Result<()> {
     let mut src = std::fs::File::open(from)?;
     let meta = src.metadata()?;
     let mut dst = std::fs::File::create_new(to)?;
@@ -76,7 +78,9 @@ fn copy_file(from: &Path, to: &Path, p: &Progress) -> std::io::Result<()> {
         p.done.fetch_add(n as u64, Relaxed);
     }
     // On the disk for real before the original may go.
-    dst.sync_all()?;
+    if sync {
+        dst.sync_all()?;
+    }
     if let Ok(m) = meta.modified() {
         let _ = dst.set_modified(m);
     }
@@ -125,7 +129,7 @@ fn copy_tree(from: &Path, to: &Path, p: &Progress) -> std::io::Result<()> {
         copy_dir_mode(from, to);
         Ok(())
     } else if t.is_file() {
-        copy_file(from, to, p)
+        copy_file(from, to, p, true)
     } else {
         Err(std::io::Error::other(format!(
             "“{}” is not a normal file",
@@ -147,6 +151,64 @@ fn remove(p: &Path) -> std::io::Result<()> {
 /// Bytes a move would copy.
 pub fn size(from: &Path) -> std::io::Result<u64> {
     Ok(look(from)?.iter().map(|x| x.1).sum())
+}
+
+fn unseen(e: &std::fs::DirEntry) -> bool {
+    e.file_name().to_string_lossy().starts_with('.')
+}
+
+/// Bytes a copy would write.
+pub fn seen_size(from: &Path) -> std::io::Result<u64> {
+    let m = std::fs::symlink_metadata(from)?;
+    if !m.is_dir() {
+        return Ok(if m.is_file() { m.len() } else { 0 });
+    }
+    let mut n = 0;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        if !unseen(&e) {
+            n += seen_size(&e.path())?;
+        }
+    }
+    Ok(n)
+}
+
+fn copy_seen(from: &Path, to: &Path, p: &Progress) -> std::io::Result<()> {
+    let t = std::fs::symlink_metadata(from)?.file_type();
+    if t.is_dir() {
+        std::fs::create_dir(to)?;
+        for e in std::fs::read_dir(from)? {
+            let e = e?;
+            if !unseen(&e) {
+                copy_seen(&e.path(), &to.join(e.file_name()), p)?;
+            }
+        }
+        copy_dir_mode(from, to);
+    } else if t.is_file() {
+        copy_file(from, to, p, false)?;
+    }
+    Ok(())
+}
+
+/// Copy `from` into the folder `dir`. Returns the name it got there. It shows up only once it is complete.
+pub fn copy_into(from: &Path, dir: &Path, p: &Progress) -> Result<String, ApiError> {
+    let want = from
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .ok_or(ApiError::BadPath)?;
+    let tmp = dir.join(format!(".copy.{}.part", crate::ops::short_id()));
+    let done = copy_seen(from, &tmp, p).and_then(|_| {
+        let name = free_name(dir, &want, &[]);
+        std::fs::rename(&tmp, dir.join(&name))?;
+        Ok(name)
+    });
+    done.map_err(|e| {
+        let _ = remove(&tmp);
+        match e.kind() {
+            ErrorKind::StorageFull | ErrorKind::QuotaExceeded => ApiError::NoSpace,
+            _ => e.into(),
+        }
+    })
 }
 
 /// Move `from` into the folder `dir` on another disk. Returns the name it got there.
@@ -387,6 +449,24 @@ mod tests {
         assert_eq!(names(&a), ["Trip"]);
         assert_eq!(names(&a.join("Trip")), ["Day 1", "plan.txt"]);
         assert_eq!(names(&b), [""; 0]);
+    }
+
+    #[test]
+    fn a_copy_takes_what_can_be_seen_and_leaves_the_original() {
+        let (_d, a, b) = setup();
+        let p = Progress::default();
+        assert_eq!(
+            seen_size(&a.join("Trip")).unwrap(),
+            4,
+            "plan.txt, not .hidden"
+        );
+        assert_eq!(copy_into(&a.join("Trip"), &b, &p).unwrap(), "Trip");
+        assert_eq!(copy_into(&a.join("Trip"), &b, &p).unwrap(), "Trip (1)");
+        assert_eq!(names(&b.join("Trip/Day 1")), ["empty", "zero"]);
+        assert_eq!(names(&a.join("Trip/Day 1")), [".hidden", "empty", "zero"]);
+        assert_eq!(p.done.load(Relaxed), 8);
+        assert!(copy_into(&a.join("nope"), &b, &p).is_err());
+        assert_eq!(names(&b), ["Trip", "Trip (1)"], "nothing half-made stays");
     }
 
     #[tokio::test]

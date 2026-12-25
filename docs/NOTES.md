@@ -2,6 +2,18 @@
 
 Decisions and findings, newest first. Keep it short.
 
+## 2026-12-25 (seven features at once)
+- **Phone:** one tap opens. A long press picks, then taps add and remove, and a bar at the bottom acts on them. The sidebar's things (volumes, pins, trash, settings) are in a menu, because phones have no sidebar.
+- **Install as an app:** manifest and icons only, no service worker: without the server there is nothing to show. Browsers need https for it (iPhone: Share, Add to Home Screen). Share pages have no manifest.
+- **Copy** (C, or drag with Ctrl): needs `read` there and `write` here. Takes what can be seen: no dot files, no links. A folder that holds a volume can't be copied. Built hidden, then renamed, so a half copy never shows. Runs like a long move, with progress.
+- **Drag:** onto a folder or the path. Same volume moves, another volume copies (Shift: move). Undo with Ctrl Z after a move.
+- **Trash page:** needs `delete`. `purge` takes ids, never "everything", so only what the person saw is removed. Restoring makes a missing folder again and never overwrites.
+- **Search filters:** `ext`, `min`, `max`, `after`, `sort` on `/api/search`, from the index in memory. The page sends the extensions, so types mean the same as in the Type column.
+- **Long folders:** above 400 items only the rows near the window are on the page. 12,000 real files: open in 0.14 s, scrolling at full speed (this PC, debug build).
+- **Text editor:** plain text box, whole UTF-8 files up to 1 MB. Needs `write` and `delete`, like saving over a file on the drive. The page sends the hash of what it opened; a different file by now is refused until the person says so. The old version goes to the trash. Line ends and the hidden mark at the start stay.
+- `bar.view.hold` / `busy` in the viewer: anything that could lose work must go through it (close, next file, Back, folder refresh).
+- Browser tests: `SLOT=1..n` gives a run its own port and demo data, so parts can run side by side with `--shard`.
+
 ## 2026-12-25 (Type column and filter)
 - Why: a season folder with 12 episodes among subtitles and leftovers; the owner had to hunt for the MP4s.
 - `fileType()` names a file by its extension only (nothing is read). `kind()` still decides how a file opens; subtitles and office files have their own type.

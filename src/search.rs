@@ -4,6 +4,7 @@
 //!   A slow full rescan (every 15 min) catches what a watcher can miss (network drives, overflowed event queues).
 //! - Skips dotfiles/dotfolders (so `.trash`), symlinks, and folders another volume is mounted over.
 //! - Results are filtered per user: only volumes they can read.
+//! - Filters: kind of file (by extension), size and date, with or without words.
 //! - Matching: every word of the query must appear in the path (case-insensitive); names that match rank first.
 
 use std::{
@@ -337,7 +338,72 @@ impl Index {
 
 #[derive(Deserialize)]
 pub struct SearchQuery {
+    #[serde(default)]
     q: String,
+    /// "dir", "file", or extensions separated by commas ("jpg,png"). `-` in front means everything but those.
+    #[serde(default)]
+    ext: String,
+    /// Bytes.
+    min: Option<u64>,
+    max: Option<u64>,
+    /// Changed at or after this (Unix ms).
+    after: Option<u64>,
+    /// "size" (biggest first) or "new" (newest first); otherwise the best match first.
+    #[serde(default)]
+    sort: String,
+}
+
+enum Only {
+    Any,
+    Dirs,
+    Files,
+    Ext(Vec<String>),
+    NotExt(Vec<String>),
+}
+
+impl SearchQuery {
+    fn only(&self) -> Only {
+        let list = |s: &str| {
+            s.split(',')
+                .filter(|e| !e.is_empty())
+                .map(|e| format!(".{}", e.to_lowercase()))
+                .collect()
+        };
+        match self.ext.as_str() {
+            "" if self.min.is_some() || self.max.is_some() || self.sort == "size" => Only::Files,
+            "" => Only::Any,
+            "dir" => Only::Dirs,
+            "file" => Only::Files,
+            e => match e.strip_prefix('-') {
+                Some(rest) => Only::NotExt(list(rest)),
+                None => Only::Ext(list(e)),
+            },
+        }
+    }
+
+    /// Nothing asked: an empty answer, not the whole disk.
+    fn idle(&self) -> bool {
+        self.ext.is_empty()
+            && self.min.is_none()
+            && self.max.is_none()
+            && self.after.is_none()
+            && self.sort.is_empty()
+    }
+
+    fn keeps(&self, only: &Only, it: &Item) -> bool {
+        let ends = |l: &[String]| l.iter().any(|e| it.lower.ends_with(e.as_str()));
+        (match only {
+            Only::Any => true,
+            Only::Dirs => it.dir,
+            Only::Files => !it.dir,
+            Only::Ext(l) => !it.dir && ends(l),
+            Only::NotExt(l) => !it.dir && !ends(l),
+        }) && self.min.is_none_or(|n| it.size >= n)
+            && self.max.is_none_or(|n| it.size <= n)
+            && self
+                .after
+                .is_none_or(|t| it.modified.is_some_and(|m| m >= t))
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -359,6 +425,17 @@ pub struct Results {
     pub indexing: bool,
 }
 
+/// Names that match, start with the word, lie high up and are short come first.
+fn score(words: &[String], rel: &str, it: &Item) -> u64 {
+    let name = it.lower.rsplit('/').next().unwrap_or(&it.lower);
+    let in_name = words.iter().filter(|w| name.contains(w.as_str())).count();
+    let starts = words.first().is_some_and(|w| name.starts_with(w.as_str()));
+    ((words.len() - in_name) * 1000
+        + usize::from(!starts) * 500
+        + rel.matches('/').count() * 10
+        + name.len().min(9)) as u64
+}
+
 pub async fn search(
     State(s): State<AppState>,
     Query(q): Query<SearchQuery>,
@@ -371,7 +448,7 @@ pub async fn search(
             .split_whitespace()
             .map(String::from)
             .collect();
-    if words.is_empty() || q.q.len() > 200 {
+    if (words.is_empty() && q.idle()) || q.q.len() > 200 || q.ext.len() > 2000 {
         return Ok(Json(Results {
             hits: vec![],
             more: false,
@@ -392,46 +469,52 @@ pub async fn search(
         .collect();
     let idx = s.index.clone();
     let (hits, more) = tokio::task::spawn_blocking(move || {
-        // (score, path, item): lower score ranks first.
-        let mut found: Vec<(u32, String, Item)> = Vec::new();
-        let mut count = 0usize;
-        for i in readable {
-            let v = &idx.vols[i];
+        let only = q.only();
+        let vols: Vec<_> = readable
+            .into_iter()
+            .map(|i| (&idx.vols[i], idx.vols[i].items.read().expect("lock")))
+            .collect();
+        // (rank, volume, path in it, item): the lowest rank comes first.
+        let mut found: Vec<(u64, &str, &str, &Item)> = Vec::new();
+        for (v, items) in &vols {
             let vurl = v.url.to_lowercase();
-            let items = v.items.read().expect("lock");
             for (rel, it) in items.iter() {
-                if !words
-                    .iter()
-                    .all(|w| it.lower.contains(w.as_str()) || vurl.contains(w.as_str()))
+                if !q.keeps(&only, it)
+                    || !words
+                        .iter()
+                        .all(|w| it.lower.contains(w.as_str()) || vurl.contains(w.as_str()))
                 {
                     continue;
                 }
-                count += 1;
-                let name = it.lower.rsplit('/').next().unwrap_or(&it.lower);
-                let in_name = words.iter().filter(|w| name.contains(w.as_str())).count() as u32;
-                let starts = u32::from(name.starts_with(words[0].as_str()));
-                let score = (words.len() as u32 - in_name) * 1000
-                    + (1 - starts) * 500
-                    + (rel.matches('/').count() as u32) * 10
-                    + (name.len() as u32).min(9);
-                found.push((
-                    score,
-                    if v.url.is_empty() {
-                        rel.clone()
-                    } else {
-                        format!("{}/{rel}", v.url)
-                    },
-                    it.clone(),
-                ));
+                let rank = match q.sort.as_str() {
+                    "size" => u64::MAX - it.size,
+                    "new" => u64::MAX - it.modified.unwrap_or(0),
+                    // Without words there is no best match: newest first.
+                    _ if words.is_empty() => u64::MAX - it.modified.unwrap_or(0),
+                    _ => score(&words, rel, it),
+                };
+                found.push((rank, &v.url, rel, it));
             }
         }
-        found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let count = found.len();
+        let order = |a: &(u64, &str, &str, &Item), b: &(u64, &str, &str, &Item)| {
+            (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2))
+        };
+        // "All pictures" can be a lot: only the ones that are sent need sorting.
+        if count > MAX_RESULTS {
+            found.select_nth_unstable_by(MAX_RESULTS, order);
+            found.truncate(MAX_RESULTS);
+        }
+        found.sort_by(order);
         let hits: Vec<Hit> = found
             .into_iter()
-            .take(MAX_RESULTS)
-            .map(|(_, path, it)| Hit {
-                name: path.rsplit('/').next().unwrap_or(&path).to_string(),
-                path,
+            .map(|(_, url, rel, it)| Hit {
+                name: rel.rsplit('/').next().unwrap_or(rel).to_string(),
+                path: if url.is_empty() {
+                    rel.to_string()
+                } else {
+                    format!("{url}/{rel}")
+                },
                 kind: if it.dir {
                     crate::Kind::Dir
                 } else {

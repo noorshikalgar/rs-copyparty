@@ -438,16 +438,16 @@ test('palette: Ctrl K finds a folder seen before and jumps to it; actions run', 
   await page.goto('/');
   await expect(rows(page).first()).toBeVisible();
   await page.keyboard.press('Control+k');
-  const input = page.getByRole('combobox');
+  const input = page.getByRole('combobox', { name: 'Search' });
   await expect(input).toBeFocused();
   await input.fill('vid');
   await expect(page.locator('.palette .mi.on')).toContainText('Videos');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/Videos/');
   await page.keyboard.press('/');
-  await page.getByRole('combobox').fill('zzzz');
+  await page.getByRole('combobox', { name: 'Search' }).fill('zzzz');
   await expect(page.locator('.palette')).toContainText('Nothing matches');
-  await page.getByRole('combobox').fill('grid');
+  await page.getByRole('combobox', { name: 'Search' }).fill('grid');
   await page.keyboard.press('Enter');
   await expect(page.locator('.rows.grid')).toBeVisible();
 });
@@ -511,7 +511,7 @@ test('copy link gives the full URL of the file', async ({ page }) => {
   await page.keyboard.press('Control+c');
   await expect(page.locator('.toasts')).toContainText('Link copied');
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clip).toBe('http://127.0.0.1:3941/Photos/sunset-goa.jpg');
+  expect(clip).toBe(new URL('/Photos/sunset-goa.jpg', page.url()).href);
 });
 
 test('keys pressed while a folder is still loading never act on the old list', async ({ page }) => {
@@ -1049,7 +1049,7 @@ test('upload-only folder: kim can add files and folders, sees nothing inside', a
   const pick = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload files' }).click();
   await (await pick).setFiles({ name: 'from-kim.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect.poll(() => existsSync('../data/e2e/demo-inbox/from-kim.txt')).toBe(true);
+  await expect.poll(() => existsSync(`../data/e2e${process.env.SLOT ?? ''}/demo-inbox/from-kim.txt`)).toBe(true);
   await expect(page.getByRole('heading', { name: 'You can add files here' })).toBeVisible();
   await page.keyboard.press('n');
   await page.getByRole('dialog').getByRole('textbox').fill('Kim');

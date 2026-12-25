@@ -48,16 +48,18 @@ Then open <http://localhost:3923>. Compose and Portainer: [deploy/README.md](dep
 |---|---|
 | 🗂️ **Browse** | List or photo grid, thumbnails (images, video, HEIC), details panel |
 | 👁️ **Open files** | Full-window viewer: photos with zoom, video with subtitles, PDF with search, code, Markdown, CSV, Word, and what's inside a zip |
+| 📝 **Edit text** | Fix a note or a config in the browser; the version before stays in the trash |
 | 🔐 **Accounts & volumes** | Users, groups and per-folder rights (read, write, move, delete, get-only, admin) in one TOML file |
 | ⬆️ **Uploads that resume** | Files and whole folders by drag and drop; they carry on after a dropped connection or a restart; same bytes are skipped |
-| ✂️ **Organise** | New folder, rename, move, delete to a trash with Undo |
+| ✂️ **Organise** | New folder, rename, move, copy, drag and drop, and a trash you can open, restore from and empty |
 | 📦 **Download** | A file, or a folder or selection as one streamed zip |
 | 🔗 **Share links** | For a file or folder, with an optional password and expiry; visitors see only that |
-| 🔎 **Search** | Every file you can read, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
+| 🔎 **Search** | Every file you can read, by name, type, size and date, from one box (<kbd>Ctrl</kbd> <kbd>K</kbd>) that also runs every action |
 | 🎵 **Music** | Keeps playing while you browse; works with media keys and lock-screen controls |
 | 💽 **Network drive** | WebDAV at `/dav/` for Explorer, Finder and Linux file managers |
 | 🎨 **Themes** | Black metal, graphite, dark, light, or your own from a small `.toml` file |
-| ⌨️ **Keyboard first** | Most actions have a key, and it works on phones too |
+| ⌨️ **Keyboard first** | Most actions have a key |
+| 📱 **On the phone** | One tap opens, a long press picks several, and it installs like an app |
 
 No database, no cloud, nothing phones home. Dotfiles (`.env`, `.git`, `.trash`, …) are never served or listed.
 Deleted items stay in each volume's `.trash` for 30 days.

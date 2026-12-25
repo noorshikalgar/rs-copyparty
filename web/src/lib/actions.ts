@@ -1,10 +1,12 @@
 // What the user can do to items. Menus, keys and buttons all call these, so every path behaves the same.
-import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter } from '@lucide/svelte';
-import { openShare } from './share.svelte';
-import { isPinned, togglePin } from './pins.svelte';
+import { Eye, Play, FolderOpen, Download, Link, Pencil, FolderInput, Trash2, Upload, FolderPlus, LayoutGrid, List, RefreshCw, Lock, LogIn, LogOut, Info, Pin, PinOff, FileArchive, Share2, ListFilter, HardDrive, Settings, Link2, Copy as CopyIcon, MonitorSmartphone } from '@lucide/svelte';
+import { openShare, openShares } from './share.svelte';
+import { canTrash } from './trash.svelte';
+import { install, installApp } from './install.svelte';
+import { isPinned, togglePin, pins } from './pins.svelte';
 import * as api from './api';
 import { app, go, refresh, identityChanged } from './state.svelte';
-import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, type MenuItem } from './layers.svelte';
+import { openMenu, toast, toasts, dismiss, preview, player, signin, nameDlg, moveDlg, settings, trash, type MenuItem } from './layers.svelte';
 import { enqueue } from './upload.svelte';
 import { copyText, download } from './clipboard';
 import { kind, typeNames } from './format';
@@ -71,33 +73,59 @@ export function tryMove() {
   if (why) return readOnlyToast('nothing can be moved', why);
   const p = paths();
   if (!p.length) return;
-  moveDlg.paths = p;
-  moveDlg.open = true;
+  Object.assign(moveDlg, { paths: p, copy: false, open: true });
+}
+
+/** Why these can't be copied, or undefined. The folder they go to is chosen next. */
+function whyCopy(): string | undefined {
+  if (api.shareId || !app.info?.features.includes('copy')) return 'Copying isn’t possible here';
+  if (app.virtual) return 'This folder only holds volumes. Open one first';
+  if (!app.perms.read) return `Your account can’t read files in ${app.volName}`;
+  if (!app.info.volumes.some((v) => v.perms.write)) return app.user ? 'Your account can’t add files anywhere' : 'Visitors can’t add files anywhere';
+}
+export function tryCopy() {
+  const why = whyCopy();
+  if (why) return readOnlyToast('nothing can be copied', why);
+  const p = paths();
+  if (p.length) Object.assign(moveDlg, { paths: p, copy: true, open: true });
 }
 
 type MoveReply = { names: string[] } | { job: string; done: number; total: number };
 
-export async function moveTo(from: string[], to: string) {
-  const what = from.length === 1 ? from[0].split('/').pop()! : `${from.length} items`;
-  const where = to.split('/').pop() || app.rootName;
-  const r = await api.post<MoveReply>('/api/move', { paths: from, to });
-  if ('job' in r) void watchMove(r, what, where, to);
-  else await moved(what, where, to);
+interface Trip { copy: boolean; from: string[]; to: string; what: string; where: string; undo: boolean }
+/** `undo`: offer to take a move back (for drags, which slip). */
+export async function moveTo(from: string[], to: string, { copy = false, undo = false } = {}) {
+  const t: Trip = { copy, from, to, undo, what: from.length === 1 ? from[0].split('/').pop()! : `${from.length} items`, where: to.split('/').pop() || app.rootName };
+  const r = await api.post<MoveReply>(copy ? '/api/copy' : '/api/move', { paths: from, to });
+  if ('job' in r) void watchMove(r, t);
+  else await moved(t, r.names);
 }
 
-async function moved(what: string, where: string, to: string) {
+async function moved({ copy, from, to, undo, what, where }: Trip, names: string[]) {
   await refresh(undefined, false);
-  toast(`Moved ${what} to ${where}`, { icon: FolderInput, kind: 'ok', action: { label: 'Open', run: () => go(to) } });
+  const home = api.parent(from[0]);
+  const back = async () => {
+    await api.post('/api/move', { paths: names.map((n) => api.join(to, n)), to: home }).then(
+      () => toast(`Moved ${what} back`, { icon: FolderInput, kind: 'ok' }),
+      (e) => toast(`Couldn’t move ${what} back. ${(e as Error).message}`, { icon: FolderInput, kind: 'warn' }),
+    );
+    await refresh(undefined, false);
+  };
+  toast(`${copy ? 'Copied' : 'Moved'} ${what} to ${where}`, {
+    icon: copy ? CopyIcon : FolderInput, kind: 'ok',
+    ...(undo && !copy ? { ms: 8000, action: { label: 'Undo', kbd: 'Ctrl Z', run: () => void back() } } : to !== app.path ? { action: { label: 'Open', run: () => void go(to) } } : {}),
+  });
 }
 
-/** A move to another disk copies, so it can take minutes: show how far it is until the server says it is done. */
-async function watchMove(r: MoveReply, what: string, where: string, to: string) {
-  const text = () => `Moving ${what} to ${where}: ${'job' in r && r.total ? Math.floor((r.done / r.total) * 100) : 0}%`;
+/** A copy, or a move to another disk, can take minutes: show how far it is until the server says it is done. */
+async function watchMove(r: MoveReply, t: Trip) {
+  const { copy, what, where } = t;
+  const text = () => `${copy ? 'Copying' : 'Moving'} ${what} to ${where}: ${'job' in r && r.total ? Math.floor((r.done / r.total) * 100) : 0}%`;
   const id = toast(text(), { icon: FolderInput, progress: 0 });
   try {
     while ('job' in r) {
-      const t = toasts.find((x) => x.id === id);
-      if (t) Object.assign(t, { msg: text(), progress: r.total ? r.done / r.total : 0 });
+      const bar = toasts.find((x) => x.id === id);
+      if (bar) Object.assign(bar, { msg: text(), progress: r.total ? r.done / r.total : 0 });
       await new Promise((ok) => setTimeout(ok, 1000));
       const url: string = `/api/move/${r.job}`;
       // Connection lost: the server carries on, so keep asking.
@@ -107,12 +135,12 @@ async function watchMove(r: MoveReply, what: string, where: string, to: string) 
       });
     }
     dismiss(id);
-    await moved(what, where, to);
+    await moved(t, r.names);
   } catch (e) {
     dismiss(id);
     const err = e as api.ApiError;
-    const msg = err.status === 404 ? 'The server was restarted during the move. Check both folders.' : err.message;
-    toast(`Couldn’t move ${what}. ${msg}`, { icon: FolderInput, kind: 'warn', ms: 12000 });
+    const msg = err.status === 404 ? `The server was restarted during the ${copy ? 'copy' : 'move'}. Check both folders.` : err.message;
+    toast(`Couldn’t ${copy ? 'copy' : 'move'} ${what}. ${msg}`, { icon: FolderInput, kind: 'warn', ms: 12000 });
     await refresh(undefined, false);
   }
 }
@@ -256,6 +284,27 @@ export function toggleView() {
   app.savePrefs();
 }
 
+/** Phones: what the sidebar holds on wide screens. */
+export function phoneMenu(x: number, y: number, fromKey = false) {
+  const ro = app.readOnly;
+  const vols = app.info?.volumes ?? [];
+  openMenu(
+    [
+      ...(vols.length > 1 ? vols.map((v): MenuItem => ({ label: v.name, icon: HardDrive, on: app.volume?.url === v.url, run: () => void go(v.url) })) : []),
+      ...(vols.length > 1 ? [{ sep: true }] : []),
+      ...pins.list.map((p): MenuItem => ({ label: p.name, icon: Pin, run: () => void go(p.path) })),
+      ...(pins.list.length ? [{ sep: true }] : []),
+      { label: 'New folder', icon: FolderPlus, disabled: ro, why: ro ? roWhy() : undefined, run: startNewFolder },
+      ...(app.user ? [{ label: 'Your shared links', icon: Link2, run: () => void openShares() }] : []),
+      ...(canTrash() ? [{ label: 'Trash', icon: Trash2, run: () => (trash.open = true) }] : []),
+      { label: 'Settings', icon: Settings, run: () => (settings.open = true) },
+      ...(install.how !== 'none' && install.how !== 'insecure' ? [{ label: 'Install as an app', icon: MonitorSmartphone, run: () => void installApp() }] : []),
+      ...(app.info?.accounts ? [app.user ? { label: `Sign out of ${app.user}`, icon: LogOut, run: () => void signOut() } : { label: 'Sign in', icon: LogIn, run: () => openSignIn() }] : []),
+    ],
+    x, y, { fromKey },
+  );
+}
+
 /** T, or the funnel on the Type heading: tick the types to show. Opens under whichever filter control is on screen. */
 export function filterMenu(at?: HTMLElement, fromKey = true) {
   if (app.stale) return;
@@ -293,6 +342,8 @@ export function itemMenu(x: number, y: number, opts: Parameters<typeof openMenu>
   }
   items.push({ sep: true });
   if (one) items.push({ label: 'Rename', icon: Pencil, kbd: 'F2', disabled: !!mv, why: mv, run: tryRename });
+  const cp = whyCopy();
+  items.push({ label: 'Copy to…', icon: CopyIcon, kbd: 'C', disabled: !!cp, why: cp, run: tryCopy });
   items.push({ label: 'Move to…', icon: FolderInput, kbd: 'M', disabled: !!mv, why: mv, run: tryMove });
   items.push({ label: 'Move to trash', icon: Trash2, kbd: 'Del', danger: !del, disabled: !!del, why: del, run: () => void tryDelete() });
   openMenu(items, x, y, opts);

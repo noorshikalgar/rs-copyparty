@@ -44,9 +44,9 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | Audio player with queue | v1 | browser |
 | Audio transcoding (e.g. FLAC → Opus for phones) | v2 | ffmpeg |
 | Text/code/markdown viewer | v1 | highlight.js, markdown-it |
-| Markdown + text editor | v2 | browser |
+| Markdown + text editor | done | browser |
 | Zip/tar download of folders, streamed | v1 | async-zip |
-| File ops: rename, move, delete to trash | v1 | std::fs |
+| File ops: rename, move, copy, delete to trash, trash page | done | std::fs |
 | Batch rename with patterns/tags | v3 | own |
 | Playlists (m3u) | v3 | own |
 | Themes, multiple languages | v2 | UI |
@@ -55,7 +55,7 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | Feature | Phase | Rust approach |
 |---|---|---|
 | Filename search across volumes | v1 | SQLite FTS |
-| Search by size/date | v2 | SQLite |
+| Search by type/size/date | done | in memory |
 | Media tags (artist, album, duration) indexed + searchable | v2 | lofty / ffprobe |
 | File watcher keeps index fresh | v1 | notify |
 
@@ -74,6 +74,17 @@ Legend: **v1** = first usable release · **v2** = after v1 is solid · **v3** = 
 | SFTP | v2 | russh | medium |
 | TFTP | v3 | small own code | low |
 | SMB | v3 | no mature Rust server exists; copyparty's is also marked experimental | **high** |
+
+## Ideas, not decided (owner, 2026-12-25)
+| Idea | View |
+|---|---|
+| Unzip here / zip here, on the server | Yes, first. Runs like a long move, with progress |
+| Shrink and convert pictures (HEIC to JPG, smaller size) | Yes. Always a new file beside the original |
+| Shrink video | Maybe: heavy for a NAS, needs a queue, one at a time |
+| Numbers for dashboards (Yavka card): free space, files, added today, shared links | Yes, small: one read-only address with its own key, never file names |
+| Split screen: two folders side by side | Yes, as its own step: the app holds one open folder today |
+| Convert documents (Word to PDF) | No: needs LibreOffice, the image gets several times bigger |
+| What fills the disk; find duplicates; phone photo backup; warn when the disk is nearly full | Good next candidates |
 
 ## What "better" means here
 Same power, but: calm UI, every state designed, every option findable, keyboard-first,

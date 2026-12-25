@@ -28,6 +28,8 @@ pub enum ApiError {
     BadName,
     #[error("Something with that name is already here.")]
     Exists,
+    #[error("Someone changed this file after you opened it.")]
+    Changed,
     #[error("Not enough free space on the server’s disk for this file.")]
     NoSpace,
     #[error("A chunk arrived damaged. It will be sent again.")]
@@ -63,6 +65,7 @@ impl ApiError {
             ApiError::Banned(_) => (StatusCode::TOO_MANY_REQUESTS, "banned"),
             ApiError::BadName => (StatusCode::BAD_REQUEST, "bad_name"),
             ApiError::Exists => (StatusCode::CONFLICT, "exists"),
+            ApiError::Changed => (StatusCode::CONFLICT, "changed"),
             ApiError::NoSpace => (StatusCode::INSUFFICIENT_STORAGE, "no_space"),
             ApiError::HashMismatch => (StatusCode::UNPROCESSABLE_ENTITY, "hash_mismatch"),
             ApiError::UploadGone => (StatusCode::GONE, "upload_gone"),

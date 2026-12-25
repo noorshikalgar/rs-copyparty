@@ -220,6 +220,10 @@ async fn no_address_opens_a_locked_folder_for_others() {
             "/api/zip?dir=media&n=Family",
             "/api/search?q=salary",
             "/api/search?q=will.txt",
+            "/api/search?q=&ext=txt",
+            "/api/search?q=&sort=size",
+            "/api/search?q=&ext=dir&sort=new",
+            "/api/trash",
         ] {
             clean(&format!("{who} {uri}"), &get(&e.app, who, uri).await.1);
         }
@@ -293,6 +297,35 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
         )
         .await;
         assert!(!s.is_success(), "move {p}: {s}");
+        // Copying the folder around it would hand out what is inside.
+        let (s, b) = call(
+            &e.app,
+            "mel",
+            "POST",
+            "/api/copy",
+            &[],
+            &j(serde_json::json!({"paths": [p], "to": "media/Movies"})),
+        )
+        .await;
+        assert!(!s.is_success(), "copy {p}: {s}");
+        clean("copy", &b);
+    }
+    for p in [
+        "media/Private/salary.txt",
+        "media/private/salary.txt",
+        "media/Family/wills/will.txt",
+    ] {
+        for (uri, b) in [
+            ("/api/save", serde_json::json!({"path": p, "text": "x"})),
+            (
+                "/api/copy",
+                serde_json::json!({"paths": [p], "to": "media/Movies"}),
+            ),
+        ] {
+            let (s, b) = call(&e.app, "mel", "POST", uri, &[], &j(b)).await;
+            assert!(!s.is_success(), "{uri} {p}: {s}");
+            clean(uri, &b);
+        }
     }
     for p in ["media/Private", "media/private", "media/Family/wills"] {
         for (uri, b) in [
@@ -302,6 +335,12 @@ async fn others_cant_move_the_lock_away_or_change_what_is_inside() {
                 "/api/move",
                 serde_json::json!({"paths": ["media/Movies/film.txt"], "to": p}),
             ),
+            (
+                "/api/copy",
+                serde_json::json!({"paths": ["media/Movies/film.txt"], "to": p}),
+            ),
+            ("/api/restore", serde_json::json!({"dir": p, "ids": []})),
+            ("/api/purge", serde_json::json!({"dir": p, "ids": []})),
         ] {
             let (s, _) = call(&e.app, "mel", "POST", uri, &[], &j(b)).await;
             assert!(!s.is_success(), "{uri} {p}: {s}");

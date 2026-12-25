@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight, Download } from '@lucide/svelte';
-  import { app, go } from '../lib/state.svelte';
+  import { HardDrive, ChevronRight, Search, List, LayoutGrid, FolderPlus, Upload, Ellipsis, Folder, PanelRight, Download, ChevronLeft, Menu } from '@lucide/svelte';
+  import { app, go, up } from '../lib/state.svelte';
   import { openMenu, palette } from '../lib/layers.svelte';
-  import { pickFiles, startNewFolder, toggleDetails, downloadShown } from '../lib/actions';
+  import { pickFiles, startNewFolder, toggleDetails, downloadShown, phoneMenu } from '../lib/actions';
   import { shareId } from '../lib/api';
+  import { drag, dragOver, dropOn } from '../lib/drag.svelte';
   import { visit, untilText } from '../lib/share.svelte';
 
   const parts = $derived(app.path ? app.path.split('/') : []);
@@ -22,8 +23,17 @@
 </script>
 
 <header class="top">
+  {#if !shareId}
+    <!-- Phones have no sidebar: this menu holds what lives there. -->
+    <button class="btn phone" aria-haspopup="menu" aria-label="Menu" data-tip="Volumes, trash, settings"
+      onclick={(e) => { const r = e.currentTarget.getBoundingClientRect(); phoneMenu(r.left, r.bottom + 4, e.detail === 0); }}><Menu size={18} /></button>
+  {/if}
+  <div class="phone where">
+    {#if parts.length}<button class="btn" onclick={up} aria-label="Back to {parts.at(-2) ?? app.rootName}" data-tip="Back to {parts.at(-2) ?? app.rootName}"><ChevronLeft size={18} /></button>{/if}
+    <span class="trunc">{parts.at(-1) ?? app.rootName}</span>
+  </div>
   <nav class="crumbs" aria-label="Folder path">
-    <button class="crumb" class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
+    <button class="crumb" class:drop={drag.over === ''} ondragover={(e) => dragOver(e, '')} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, '')} class:here={!parts.length} aria-current={!parts.length ? 'page' : undefined} onclick={() => parts.length && go('')}>
       <HardDrive size={16} strokeWidth={1.75} />{app.rootName}
     </button>
     {#each shown as c (c.path)}
@@ -33,7 +43,7 @@
         <button class="crumb" onclick={more} data-tip="Show the {hidden.length} folders in between" aria-label="Show the {hidden.length} folders in between"><Ellipsis size={16} /></button>
         <span class="sep" aria-hidden="true"><ChevronRight size={14} strokeWidth={1.75} /></span>
       {/if}
-      <button class="crumb trunc" class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
+      <button class="crumb trunc" class:drop={drag.over === c.path} ondragover={(e) => dragOver(e, c.path)} ondragleave={() => (drag.over = null)} ondrop={(e) => dropOn(e, c.path)} class:here={last} aria-current={last ? 'page' : undefined} onclick={() => !last && go(c.path)}>{c.name}</button>
     {/each}
   </nav>
 
@@ -53,13 +63,13 @@
   </button>
   {:else}
   <!-- Disabled buttons stay hoverable (aria-disabled, not disabled) so their tooltip can say why. -->
-  <button class="btn" aria-disabled={app.readOnly} onclick={startNewFolder}
+  <button class="btn mkdir" aria-disabled={app.readOnly} onclick={startNewFolder}
     data-tip={app.writeWhy ?? 'New folder'} data-kbd={app.readOnly ? undefined : 'N'} aria-label="New folder">
     <FolderPlus size={16} strokeWidth={1.75} />
   </button>
   <button class="btn primary" aria-disabled={app.readOnly} onclick={pickFiles}
-    data-tip={app.writeWhy ?? 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'}>
-    <Upload size={16} strokeWidth={1.75} />Upload
+    data-tip={app.writeWhy ?? 'Upload files, or drop them anywhere'} data-kbd={app.readOnly ? undefined : 'U'} aria-label="Upload">
+    <Upload size={16} strokeWidth={1.75} /><span class="up">Upload</span>
   </button>
   {/if}
   {#if app.slow}<div class="progress" role="progressbar" aria-label="Loading"></div>{/if}
@@ -73,6 +83,7 @@
   .crumb:hover { background: var(--hover); color: var(--text); }
   .crumb.here { color: var(--text); font-weight: 600; cursor: default; flex: 0 1 auto; }
   .crumb.here:hover { background: none; }
+  .crumb.drop, .crumb.here.drop { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .sep { color: var(--text3); display: flex; flex: none; }
   .search { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border: 1px solid var(--line2); border-radius: var(--r2); color: var(--text3); width: 220px; flex: none; }
   .search span { flex: 1; text-align: left; }
@@ -86,6 +97,19 @@
   .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
   .progress::after { content: ''; position: absolute; inset: 0; width: 30%; background: var(--accent); animation: slide 1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+  .phone { display: none; }
+  .where { flex: 1; min-width: 0; align-items: center; font-weight: 600; font-size: 15px; }
+  .where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* No sidebar here: a menu, the way back and the folder's name, which matters more than the whole path. */
+  @media (max-width: 760px) {
+    .top { gap: 4px; padding: 8px; }
+    .phone { display: flex; }
+    .crumbs, .mkdir, .up { display: none; }
+    .btn { min-width: 36px; height: 36px; }
+    .btn.primary { padding: 0 10px; }
+    .seg .btn { min-width: 32px; height: 32px; }
+    .search { height: 36px; border-color: transparent; }
+  }
   @media (max-width: 760px) { .search { width: 36px; padding: 0; justify-content: center; } .search span, .search kbd { display: none; } }
   .shared { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
   .btn.primary { flex: none; white-space: nowrap; }

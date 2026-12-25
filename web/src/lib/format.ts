@@ -57,6 +57,17 @@ export function kind(e: Pick<Entry, 'name' | 'kind'>): FileKind {
 /** What the Type column and the filter call a file. Finer than `kind`, which only decides how a file opens. */
 export type FileType = FileKind | 'sub';
 const SUBS = /\.(srt|vtt|ass|ssa|sub|idx|sbv|smi)$/i;
+const OFFICE_EXT = 'doc docx odt rtf pages xls xlsx xlsm ods numbers ppt pptx odp epub mobi azw3';
+const SUB_EXT = 'srt vtt ass ssa sub idx sbv smi';
+/** A type as the server's search takes it: a list of extensions. */
+export function typeExt(t: FileType): string {
+  if (t === 'dir') return 'dir';
+  if (t === 'sub') return SUB_EXT.replaceAll(' ', ',');
+  if (t === 'doc') return OFFICE_EXT.replaceAll(' ', ',');
+  const other = new Set(`${SUB_EXT} ${OFFICE_EXT}`.split(' '));
+  if (t === 'file') return '-' + [...new Set([...Object.keys(EXT), ...other])].join(',');
+  return Object.keys(EXT).filter((e) => EXT[e] === t && !other.has(e)).join(',');
+}
 const OFFICE = /\.(docx?|odt|rtf|pages|xlsx?|xlsm|ods|numbers|pptx?|odp|epub|mobi|azw3)$/i;
 /** Fixed order for menus and sorting: what people look for first. */
 export const TYPES: [FileType, one: string, many: string][] = [

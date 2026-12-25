@@ -66,6 +66,7 @@ export function applyTheme(pref: string, sys: 'dark' | 'light'): Builtin {
     }
   }
   root.dataset.theme = base;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--surface').trim());
   return base;
 }
 

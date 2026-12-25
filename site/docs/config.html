@@ -120,7 +120,7 @@ docker run --rm -i ghcr.io/noorshikalgar/rs-copyparty --hash-password</pre>
       <tr><td><code>read</code></td><td><code>r</code></td><td>See folders, open, download, zip, search. Signed-in users can also make <a href="guide.html#share-links">share links</a></td><td>Changing anything</td><td>Viewers</td></tr>
       <tr><td><code>write</code> or <code>upload</code></td><td><code>w</code></td><td>Upload files, make folders, receive moved items</td><td>Seeing the folder, renaming, moving away, deleting</td><td>Together with <code>r</code>, or alone as a drop box</td></tr>
       <tr><td><code>move</code></td><td><code>m</code></td><td>Rename. Move items away, if you also have <code>w</code> where they go</td><td>Seeing, uploading, deleting</td><td>Together with <code>rw</code></td></tr>
-      <tr><td><code>delete</code></td><td><code>d</code></td><td>Move items to the trash, and undo it</td><td>Seeing, renaming. Emptying the trash</td><td>Together with <code>rw</code> or <code>rwm</code></td></tr>
+      <tr><td><code>delete</code></td><td><code>d</code></td><td>Move items to the trash, restore them, empty the trash. With <code>write</code>: edit text files</td><td>Seeing, renaming</td><td>Together with <code>rw</code> or <code>rwm</code></td></tr>
       <tr><td><code>get</code></td><td><code>g</code></td><td>Open a file by its exact link</td><td>Seeing the folder, zip, search</td><td>Files you hand out by link</td></tr>
       <tr><td><code>admin</code></td><td><code>a</code></td><td>See and remove everyone's share links on this volume</td><td>Everything else, even reading</td><td>Together with <code>rwmd</code></td></tr>
       <tr><td><code>all</code></td><td><code>A</code></td><td>All of the above</td><td></td><td>Owners</td></tr>
